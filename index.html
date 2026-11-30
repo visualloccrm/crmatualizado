@@ -510,45 +510,144 @@ button.tcheck:hover { border-color: var(--ok); }
 (() => {
 "use strict";
 const CFG = window.VL_CONFIG || {};
-const PEND = "vl-convite-pendente";
 const recovering = /type=recovery/.test(location.hash);
-{ const m = location.hash.match(/^#convite-([a-z0-9]{12,40})$/);
-  if (m) { try { localStorage.setItem(PEND, m[1]); } catch {} try { history.replaceState(null, "", location.pathname + location.search); } catch {} } }
-const pendingInvite = () => { try { return localStorage.getItem(PEND); } catch { return null; } };
-const dropInvite = () => { try { localStorage.removeItem(PEND); } catch {} };
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const ROLE = { admin: "Administrador", vendedor: "Vendedor", tecnico: "Técnico" };
 const here = () => location.origin + location.pathname;
 
-/* ---------- tela de entrada ---------- */
+/* ---------- tela de entrada: parede de LED ---------- */
 const css = document.createElement("style");
-css.textContent = `#vl-gate{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:20px;background:var(--bg,#edf1f7);font-family:var(--font-body,system-ui,sans-serif);color:var(--ink,#0f1b2e);overflow:auto}
-#vl-gate .box{width:100%;max-width:400px;background:var(--surface,#fff);border:1px solid var(--line,#d8e0eb);border-radius:16px;padding:26px 22px;box-shadow:var(--shadow,0 4px 14px rgb(0 0 0/8%))}
-#vl-gate h1{font-family:var(--font-display,system-ui);font-size:22px;margin:0 0 4px}#vl-gate h1 span{color:var(--accent,#1d4ff2)}
-#vl-gate p{margin:8px 0;line-height:1.45;font-size:14.5px;color:var(--muted,#5a6880)}#vl-gate p strong{color:var(--ink,#0f1b2e)}
-#vl-gate form{display:grid;gap:12px;margin-top:16px}#vl-gate label{display:grid;gap:5px;font-size:13px;font-weight:600;color:var(--muted,#5a6880)}
-#vl-gate input{font:inherit;font-size:16px;padding:11px 12px;border:1px solid var(--line,#d8e0eb);border-radius:10px;background:var(--surface,#fff);color:var(--ink,#0f1b2e)}
-#vl-gate input:focus{outline:2px solid var(--accent,#1d4ff2);outline-offset:1px}
-#vl-gate button{font:inherit;font-weight:600;font-size:15px;padding:12px;border-radius:10px;border:0;cursor:pointer;background:var(--accent,#1d4ff2);color:var(--accent-ink,#fff)}
-#vl-gate button:disabled{opacity:.6;cursor:wait}#vl-gate .link{background:none;color:var(--accent,#1d4ff2);padding:4px;font-weight:600;font-size:14px}
-#vl-gate .msg{font-size:14px;padding:10px 12px;border-radius:10px;margin:12px 0 0;background:var(--accent-soft,#e7edff);color:var(--ink,#0f1b2e)}#vl-gate .msg.err{background:#fde8eb;color:var(--late,#b3243a)}
-#vl-gate .row{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:10px}#vl-gate code{font-size:12.5px;word-break:break-all}`;
+css.textContent = `#vl-gate{--led:#1fd8c6;--led-deep:#06302c;--g-ink:#fff;--g-muted:#9fb4b1;--g-line:rgb(255 255 255/14%);position:fixed;inset:0;z-index:9999;background:#000;color:var(--g-ink);font-family:var(--font-body,"DM Sans",system-ui,sans-serif);overflow:auto;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(340px,1fr);color-scheme:dark}
+#vl-gate canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#vl-gate .vl-stage{position:relative;min-height:100vh;display:grid;place-items:center;pointer-events:none}
+#vl-gate .vl-mark{width:min(30vw,240px);height:auto;filter:drop-shadow(0 0 30px rgb(31 216 198/35%));opacity:0;transform:translateY(10px);animation:vlIn .9s .25s cubic-bezier(.2,.7,.2,1) forwards}
+#vl-gate .vl-side{position:relative;display:flex;flex-direction:column;justify-content:center;gap:26px;padding:48px clamp(24px,5vw,72px) 48px clamp(20px,3vw,40px);min-height:100vh;box-sizing:border-box;opacity:0;animation:vlIn .9s .1s cubic-bezier(.2,.7,.2,1) forwards}
+#vl-gate .vl-wm{font-family:var(--font-display,"Sora",system-ui,sans-serif);font-weight:700;font-size:15px;letter-spacing:.01em;color:var(--g-muted)}#vl-gate .vl-wm b{color:var(--led);font-weight:700}
+#vl-gate h1{font-family:var(--font-display,"Sora",system-ui,sans-serif);font-weight:700;font-size:clamp(30px,3.4vw,46px);line-height:1.08;letter-spacing:-.02em;margin:0;max-width:13ch}
+#vl-gate .vl-lead{margin:0;max-width:40ch;font-size:15.5px;line-height:1.5;color:var(--g-muted)}
+#vl-gate .vl-box{width:100%;max-width:380px}
+#vl-gate .vl-box>p{margin:0 0 10px;line-height:1.45;font-size:14.5px;color:var(--g-muted)}#vl-gate .vl-box p strong{color:var(--g-ink)}
+#vl-gate form{display:grid;gap:12px;margin-top:6px}#vl-gate label{display:grid;gap:6px;font-size:13px;font-weight:600;color:var(--g-muted)}
+#vl-gate input{font:inherit;font-size:16px;padding:12px 14px;border:1px solid var(--g-line);border-radius:10px;background:rgb(255 255 255/4%);color:var(--g-ink);transition:border-color .15s,box-shadow .15s}
+#vl-gate input:focus{outline:none;border-color:var(--led);box-shadow:0 0 0 3px rgb(31 216 198/22%)}
+#vl-gate button{font:inherit;font-weight:700;font-size:15px;padding:12px 16px;border-radius:10px;border:1px solid var(--led);cursor:pointer;background:var(--led);color:#00211d;transition:box-shadow .2s,background .2s}
+#vl-gate button:hover{box-shadow:0 0 22px rgb(31 216 198/45%)}#vl-gate button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+#vl-gate button:disabled{opacity:.55;cursor:wait;box-shadow:none}
+#vl-gate .vl-link{background:none;border-color:transparent;color:var(--led);padding:6px 2px;font-size:14px}#vl-gate .vl-link:hover{box-shadow:none;text-decoration:underline}
+#vl-gate .vl-gbtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin-top:4px;background:transparent;color:var(--g-ink);border-color:var(--g-line)}#vl-gate .vl-gbtn:hover{border-color:var(--led);box-shadow:0 0 18px rgb(31 216 198/25%)}#vl-gate .vl-gbtn svg{width:18px;height:18px}
+#vl-gate .vl-ou{display:flex;align-items:center;gap:10px;margin:14px 0 2px!important;font-size:13px}#vl-gate .vl-ou::before,#vl-gate .vl-ou::after{content:"";flex:1;height:1px;background:var(--g-line)}
+#vl-gate .vl-msg{font-size:14px;padding:10px 12px;border-radius:10px;margin:12px 0 0;background:rgb(31 216 198/12%);border:1px solid rgb(31 216 198/35%);color:var(--g-ink)}#vl-gate .vl-msg.err{background:rgb(255 90 110/12%);border-color:rgb(255 90 110/45%);color:#ffb3bd}
+#vl-gate .vl-row{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:10px}#vl-gate code{font-size:12.5px;word-break:break-all;color:var(--led)}
+@keyframes vlIn{to{opacity:1;transform:none}}
+@media (max-width:820px){#vl-gate{grid-template-columns:1fr}#vl-gate .vl-stage{min-height:34vh;padding-top:env(safe-area-inset-top,0px)}#vl-gate .vl-mark{width:min(34vw,150px)}#vl-gate .vl-side{min-height:0;justify-content:flex-start;padding:8px 22px calc(36px + env(safe-area-inset-bottom,0px));gap:20px}#vl-gate h1{max-width:none}}
+@media (prefers-reduced-motion:reduce){#vl-gate .vl-mark,#vl-gate .vl-side{animation:none;opacity:1;transform:none}}`;
 document.head.appendChild(css);
 const gate = document.createElement("div");
 gate.id = "vl-gate";
+gate.innerHTML = `<canvas aria-hidden="true"></canvas>
+  <div class="vl-stage"><svg class="vl-mark" viewBox="0 0 224 226" role="img" aria-label="VisualLoc"><path fill="#fff" d="M0 0h55l55 169H55z"/><path fill="#fff" d="M112 114h55v55h-55zM169 57h55v55h-55zM169 171h55v55h-55z"/></svg></div>
+  <div class="vl-side"><div class="vl-wm">Visual<b>Loc</b> CRM</div><h1>Cada painel aceso começa aqui.</h1><p class="vl-lead">Pedidos, agenda, instalações e estoque da equipe VisualLoc, num lugar só.</p><div class="vl-box"></div></div>`;
 document.body.appendChild(gate);
-const head = `<h1>Visual<span>Loc</span> CRM</h1>`;
-function screen(html, mount) { gate.innerHTML = `<div class="box">${head}${html}</div>`; mount?.(gate); gate.querySelector("input")?.focus(); }
-function say(text, err) { let m = gate.querySelector(".msg"); if (!m) { m = document.createElement("p"); gate.querySelector(".box").appendChild(m); } m.className = "msg" + (err ? " err" : ""); m.textContent = text; }
+const panel = gate.querySelector(".vl-box");
+function screen(html, mount) { panel.innerHTML = html; mount?.(gate); panel.querySelector("input")?.focus({ preventScroll: true }); }
+try { ledWall(gate.querySelector("canvas")); } catch (e) { console.warn("Efeito de luzes desligado:", e); }
+
+function ledWall(cv) {
+  const ctx = cv.getContext("2d"), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!ctx) return;
+  let W = 0, H = 0, dpr = 1, cols = [], bokeh = [], ptr = { x: -9999, y: -9999, s: 0 }, last = 0;
+  function build() {
+    dpr = Math.min(devicePixelRatio || 1, 2);
+    W = innerWidth; H = innerHeight;
+    cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const mobile = W < 820, wallW = mobile ? W : W * 0.62, wallH = mobile ? H * 0.4 : H;
+    const base = mobile ? 13 : 15;
+    cols = [];
+    // parede em perspectiva: colunas mais largas à esquerda, fugindo para a direita
+    let x = -base, i = 0;
+    while (x < wallW + base * 2) {
+      const u = Math.min(1, Math.max(0, x / wallW)), sc = 1.7 - 1.25 * u;
+      const step = base * sc * 0.82, rows = [];
+      const cy = wallH * (mobile ? 0.55 : 0.5), gap = base * sc;
+      for (let y = cy % gap - gap; y < wallH + gap; y += gap) rows.push(y);
+      cols.push({ x, u, sc, rows, i: i++ });
+      x += step;
+    }
+    bokeh = Array.from({ length: mobile ? 7 : 12 }, (_, k) => ({
+      x: Math.random() * wallW * 0.7, y: Math.random() * wallH, r: (mobile ? 10 : 14) + Math.random() * (mobile ? 18 : 30),
+      v: 4 + Math.random() * 10, p: Math.random() * 6.28, a: 0.25 + Math.random() * 0.35
+    }));
+    cv.dataset.wallW = wallW; cv.dataset.wallH = wallH;
+  }
+  function frame(t) {
+    if (!cv.isConnected) return;
+    if (!still) requestAnimationFrame(frame);
+    if (t - last < 33 && !still) return; last = t;
+    const s = t / 1000, wallW = +cv.dataset.wallW, wallH = +cv.dataset.wallH;
+    ctx.globalCompositeOperation = "source-over";
+    ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
+    ptr.s += ((ptr.x > -999 ? 1 : 0) - ptr.s) * 0.08;
+    const sweep = ((s * 0.16) % 1.6) - 0.3;
+    ctx.globalCompositeOperation = "lighter";
+    for (const c of cols) {
+      const fade = Math.pow(1 - c.u, 0.9) * (c.x < 0 ? 0.6 : 1);
+      if (fade <= 0.02) continue;
+      const r = Math.max(0.6, 1.9 * c.sc);
+      for (let j = 0; j < c.rows.length; j++) {
+        const y = c.rows[j];
+        const vy = Math.min(y, wallH - y) / (wallH * 0.5);
+        let k = 0.5 + 0.5 * Math.sin(s * 1.3 + c.i * 0.32 - j * 0.11) * Math.sin(s * 0.47 + j * 0.05 + c.i * 0.07);
+        k = 0.16 + 0.84 * k * k;
+        const d = (c.u - sweep + (y / wallH - 0.5) * 0.18) * 7; k += 0.95 * Math.exp(-d * d);
+        if (ptr.s > 0.01) { const dx = c.x - ptr.x, dy = y - ptr.y; k += ptr.s * 1.4 * Math.exp(-(dx * dx + dy * dy) / 9000); }
+        const a = Math.min(1, 1.25 * k * fade * (0.35 + 0.65 * Math.min(1, vy * 1.6)));
+        if (a < 0.03) continue;
+        ctx.fillStyle = `rgba(31,216,198,${a * 0.22})`;
+        ctx.beginPath(); ctx.arc(c.x, y, r * 2.4, 0, 6.283); ctx.fill();
+        ctx.fillStyle = `rgba(${120 + 135 * Math.min(1, k - 0.6 > 0 ? (k - 0.6) * 2 : 0)},236,222,${a})`;
+        ctx.beginPath(); ctx.arc(c.x, y, r, 0, 6.283); ctx.fill();
+      }
+    }
+    for (const b of bokeh) {
+      const y = (b.y - s * b.v) % (wallH + 80); const yy = y < -40 ? y + wallH + 80 : y;
+      const al = b.a * (0.6 + 0.4 * Math.sin(s * 0.8 + b.p));
+      const g = ctx.createRadialGradient(b.x, yy, 0, b.x, yy, b.r);
+      g.addColorStop(0, `rgba(80,240,225,${al})`); g.addColorStop(0.55, `rgba(31,216,198,${al * 0.45})`); g.addColorStop(1, "rgba(31,216,198,0)");
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(b.x, yy, b.r, 0, 6.283); ctx.fill();
+    }
+    // brilho de canto à direita, como no site
+    ctx.globalCompositeOperation = "source-over";
+    const fx = ctx.createLinearGradient(wallW * 0.55, 0, wallW * 1.05, 0);
+    fx.addColorStop(0, "rgba(0,0,0,0)"); fx.addColorStop(1, "rgba(0,0,0,1)");
+    ctx.fillStyle = fx; ctx.fillRect(0, 0, W, wallH);
+    if (W >= 820) {
+      const gl = ctx.createRadialGradient(W, H * 0.15, 0, W, H * 0.15, H * 0.9);
+      gl.addColorStop(0, "rgba(10,90,82,.35)"); gl.addColorStop(1, "rgba(10,90,82,0)");
+      ctx.fillStyle = gl; ctx.fillRect(0, 0, W, H);
+    } else {
+      const fy = ctx.createLinearGradient(0, wallH * 0.7, 0, wallH);
+      fy.addColorStop(0, "rgba(0,0,0,0)"); fy.addColorStop(1, "rgba(0,0,0,1)");
+      ctx.fillStyle = fy; ctx.fillRect(0, wallH * 0.7, W, H);
+    }
+  }
+  build();
+  addEventListener("resize", () => { build(); if (still) frame(performance.now()); });
+  if (!still) {
+    addEventListener("pointermove", e => { ptr.x = e.clientX; ptr.y = e.clientY; }, { passive: true });
+    document.addEventListener("pointerleave", () => { ptr.x = ptr.y = -9999; });
+  }
+  requestAnimationFrame(frame);
+}
+function say(text, err) { let m = panel.querySelector(".vl-msg"); if (!m) { m = document.createElement("p"); panel.appendChild(m); } m.className = "vl-msg" + (err ? " err" : ""); m.textContent = text; }
 function busy(form, on) { form.querySelectorAll("button,input").forEach(b => { b.disabled = on; }); }
 function ptErr(e) {
   const t = String(e?.message || e || "");
-  if (/invalid login credentials/i.test(t)) return "E-mail ou senha incorretos.";
-  if (/email not confirmed/i.test(t)) return "Confirme seu e-mail primeiro: abra o link que enviamos para a sua caixa de entrada.";
+  if (/invalid login credentials/i.test(t)) return "E-mail vl-ou senha incorretos.";
+  if (/email not confirmed/i.test(t)) return "Confirme seu e-mail primeiro: abra o vl-link que enviamos para a sua caixa de entrada.";
   if (/already registered|already been registered/i.test(t)) return "Este e-mail já tem conta. Use “Entrar”.";
   if (/at least 6|password should/i.test(t)) return "A senha precisa ter pelo menos 6 caracteres.";
   if (/rate limit|too many|seconds/i.test(t)) return "Muitas tentativas seguidas. Espere alguns minutos e tente de novo.";
   if (/invalid.*email|email.*invalid/i.test(t)) return "E-mail inválido.";
+  if (/provider is not enabled|unsupported provider/i.test(t)) return "O login com Google ainda não foi ativado no Supabase. Use e-mail e senha por enquanto.";
   if (/fetch|network/i.test(t)) return "Sem conexão com o servidor. Verifique a internet.";
   return t || "Algo deu errado. Tente de novo.";
 }
@@ -565,15 +664,20 @@ window.VL_LOGOUT = async () => { try { await sb.auth.signOut(); } catch {} locat
 
 function loginScreen(mode = "entrar", note = "") {
   const sign = mode === "criar", reset = mode === "senha";
-  screen(`<p>${reset ? "Informe seu e-mail para receber um link de nova senha." : sign ? "Crie sua conta com seu e-mail e uma senha." : "Entre com seu e-mail e senha."}</p>
-    ${pendingInvite() && !reset ? `<p class="msg">Você abriu um convite. ${sign ? "Crie sua conta" : "Entre ou crie sua conta"} para aceitar.</p>` : ""}
+  screen(`<p>${reset ? "Informe seu e-mail para receber um vl-link de nova senha." : sign ? "Crie sua conta com seu e-mail e uma senha." : "Entre com seu e-mail e senha."}</p>
+    ${reset ? "" : `<button type="button" class="vl-gbtn" data-google><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.6c0-1.6-.1-3.1-.4-4.6H24v9h12.4c-.5 2.9-2.2 5.3-4.6 7l7.2 5.6c4.2-3.9 7.1-9.7 7.1-17z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.2-5.6c-2 1.4-4.8 2.4-8.7 2.4-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>Entrar com Google</button><p class="vl-ou">ou com e-mail</p>`}
     <form novalidate>
       <label>E-mail<input name="email" type="email" autocomplete="email" inputmode="email" required></label>
       ${reset ? "" : `<label>Senha<input name="senha" type="password" autocomplete="${sign ? "new-password" : "current-password"}" minlength="6" required></label>`}
-      <button type="submit">${reset ? "Enviar link" : sign ? "Criar conta" : "Entrar"}</button>
+      <button type="submit">${reset ? "Enviar vl-link" : sign ? "Criar conta" : "Entrar"}</button>
     </form>
-    <div class="row">${mode !== "entrar" ? `<button type="button" class="link" data-m="entrar">Já tenho conta</button>` : `<button type="button" class="link" data-m="criar">Criar conta</button>`}${mode !== "senha" ? `<button type="button" class="link" data-m="senha">Esqueci a senha</button>` : ""}</div>`, g => {
+    <div class="vl-row">${mode !== "entrar" ? `<button type="button" class="vl-link" data-m="entrar">Já tenho conta</button>` : `<button type="button" class="vl-link" data-m="criar">Criar conta</button>`}${mode !== "senha" ? `<button type="button" class="vl-link" data-m="senha">Esqueci a senha</button>` : ""}</div>`, g => {
     g.querySelectorAll("[data-m]").forEach(b => b.addEventListener("click", () => loginScreen(b.dataset.m)));
+    g.querySelector("[data-google]")?.addEventListener("click", async e => {
+      e.currentTarget.disabled = true;
+      const { error } = await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: here() } });
+      if (error) { say(ptErr(error), true); e.currentTarget.disabled = false; }
+    });
     const f = g.querySelector("form");
     f.addEventListener("submit", async e => {
       e.preventDefault();
@@ -585,13 +689,13 @@ function loginScreen(mode = "entrar", note = "") {
         if (reset) {
           const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: here() });
           if (error) throw error;
-          say("Pronto! Se o e-mail tiver conta, chega um link em alguns minutos. Confira também o spam.");
+          say("Pronto! Se o e-mail tiver conta, chega um vl-link em alguns minutos. Confira também o spam.");
         } else if (sign) {
           const { data, error } = await sb.auth.signUp({ email, password: senha, options: { emailRedirectTo: here() } });
           if (error) throw error;
           if (data.session) return start();
           if (data.user && Array.isArray(data.user.identities) && !data.user.identities.length) throw new Error("already registered");
-          say("Conta criada! Enviamos um e-mail de confirmação. Clique no link e você volta direto para cá.");
+          say("Conta criada! Enviamos um e-mail de confirmação. Clique no vl-link e você volta direto para cá.");
         } else {
           const { error } = await sb.auth.signInWithPassword({ email, password: senha });
           if (error) throw error;
@@ -618,49 +722,21 @@ function newPasswordScreen() {
   });
 }
 
-function outButton() { return `<div class="row"><span></span><button type="button" class="link" data-out>Sair</button></div>`; }
+function outButton() { return `<div class="vl-row"><span></span><button type="button" class="vl-link" data-out>Sair</button></div>`; }
 function wireOut(g) { g.querySelector("[data-out]")?.addEventListener("click", () => window.VL_LOGOUT()); }
-
-async function inviteScreen(token, session) {
-  const { data: c, error } = await sb.rpc("ver_convite", { token });
-  if (error) { screen(`<p>Não foi possível abrir o convite: ${esc(ptErr(error))}</p>${outButton()}`, wireOut); return false; }
-  if (!c || c.usado) {
-    dropInvite();
-    screen(`<p><strong>${c ? "Este convite já foi usado por outra pessoa." : "Este convite não existe mais ou foi cancelado."}</strong></p><p>Peça um novo link ao administrador.</p>${outButton()}`, wireOut);
-    return false;
-  }
-  return new Promise(res => screen(`<p>Você foi convidado como <strong>${esc(ROLE[c.papel] || "membro da equipe")}</strong>. Confira seu nome: ele aparece em tudo o que você lançar ou alterar.</p>
-    <form novalidate><label>Seu nome<input name="nome" value="${esc(c.nome || "")}" maxlength="80" autocomplete="name" required></label><button type="submit">Entrar no CRM</button></form>
-    <p style="font-size:13px">Conta: ${esc(session.user.email)}</p>${outButton()}`, g => {
-    wireOut(g);
-    const f = g.querySelector("form");
-    f.addEventListener("submit", async e => {
-      e.preventDefault();
-      const nome = f.nome.value.trim();
-      if (!nome) { say("Informe seu nome.", true); return; }
-      busy(f, true);
-      const { error: er } = await sb.rpc("aceitar_convite", { token, nome });
-      if (er) { say(ptErr(er), true); busy(f, false); return; }
-      dropInvite(); res(true);
-    });
-  }));
-}
 
 let started = false;
 async function start() {
   if (started) return;
   const { data: { session } } = await sb.auth.getSession();
-  if (!session) { loginScreen(pendingInvite() ? "criar" : "entrar"); return; }
+  if (!session) { loginScreen("entrar"); return; }
   if (recovering && !start.pwDone) { start.pwDone = true; newPasswordScreen(); return; }
   screen(`<p>Carregando…</p>`);
   let acc;
-  try { const { data, error } = await sb.rpc("meu_acesso"); if (error) throw error; acc = data || {}; }
+  try { const { data, error } = await sb.rpc("sincronizar_acesso"); if (error) throw error; acc = data || {}; }
   catch (e) { screen(`<p>Não foi possível verificar seu acesso: ${esc(ptErr(e))}</p><form><button type="submit">Tentar de novo</button></form>${outButton()}`, g => { wireOut(g); g.querySelector("form").addEventListener("submit", ev => { ev.preventDefault(); start(); }); }); return; }
-  const tok = pendingInvite();
-  if (tok && (acc.dono || acc.membro)) dropInvite();
-  else if (tok) { if (!(await inviteScreen(tok, session))) return; acc = { dono: false, membro: true }; }
   if (!acc.membro) {
-    screen(`<p><strong>Sua conta ainda não tem acesso.</strong></p><p>Peça ao administrador um link de convite e abra esse link estando conectado como <strong>${esc(session.user.email)}</strong>.</p><p style="font-size:13px">É o administrador e está configurando agora? Rode o passo final do <code>supabase.sql</code> com este e-mail e recarregue a página.</p>${outButton()}`, wireOut);
+    screen(`<p><strong>Este e-mail não está autorizado.</strong></p><p>Você entrou como <strong>${esc(session.user.email)}</strong>. Peça ao administrador do CRM para liberar este e-mail e depois recarregue a página.</p><p style="font-size:13px">É o master e está configurando agora? Rode o passo final do <code>supabase.sql</code> com este e-mail e recarregue a página.</p><form><button type="submit">Já fui liberado, tentar de novo</button></form>${outButton()}`, g => { wireOut(g); g.querySelector("form").addEventListener("submit", ev => { ev.preventDefault(); start(); }); });
     return;
   }
   started = true;
@@ -885,7 +961,7 @@ const baseCent = p => p.produtoCent !== undefined ? centOf(p.produtoCent) : Math
 const S = {
   data: { clientes: [], agenda: [], pedidos: [], tarefas: [], sugestoes: [], produtos: [], movimentos: [] }, lembrados: new Set(), avisoTarefas: false,
   mode: "loading", ready: false, got: new Set(), db: null, user: null, uid: null, owner: false,
-  readOnly: false, role: "admin", viewAs: null, papeis: {}, perms: {}, empresa: {}, convites: {}, finalizing: new Set(), inviteShown: false, members: [], names: {}, asked: new Set(),
+  readOnly: false, role: "admin", viewAs: null, papeis: {}, perms: {}, empresa: {}, convites: {}, acessos: {}, finalizing: new Set(), inviteShown: false, members: [], names: {}, asked: new Set(),
   localFotos: {}, downloads: null, syncNote: "", localWarn: "",
   route: "inicio", pedidosView: "quadro", stageFilter: "", alertFilter: "", search: "",
   agendaDay: today(), agendaMode: "dia", kindFilter: ""
@@ -1069,6 +1145,7 @@ async function boot() {
   db.doc("config/permissoes").onSnapshot(s => { S.perms = (s.exists && s.data()) || {}; scheduleRender(); }, () => {});
   db.collection("membros").onSnapshot(s => { S.members = s.docs.map(d => ({ ...d.data(), id: d.id })); computeRole(); wantNames(); finalizeInvites(); maybeShowInvite(); scheduleRender(); }, () => {});
   db.collection("convites").onSnapshot(s => { S.convites = Object.fromEntries(s.docs.map(d => [d.id, d.data()])); S.convitesLoaded = true; computeRole(); finalizeInvites(); maybeShowInvite(); scheduleRender(); }, () => { S.convitesLoaded = true; maybeShowInvite(); });
+  if (S.owner) db.collection("acessos").onSnapshot(s => { S.acessos = Object.fromEntries(s.docs.map(d => [d.id, d.data()])); scheduleRender(); }, () => {});
   if (S.uid && !S.readOnly) {
     try { const me = db.collection("membros").doc(S.uid); const s = await me.get(); if (!s.exists && !INVITE_HASH) await me.set({ desde: today() }); }
     catch (e) { if (e?.code === "invalid_argument") { S.readOnly = true; scheduleRender(); } }
@@ -1138,6 +1215,62 @@ function shNovoConvite() {
       const ok = await guard(() => S.db.collection("convites").doc(t).set({ nome: v.nome, papel: v.papel || "vendedor", email: v.email || "", telefone: v.telefone || "", criadoEm: nowStamp(), usadoPor: "" }));
       if (!ok) return;
       closeSheet(); openSheet(shConviteLink(t));
+    })
+  };
+}
+/* ---------- acesso por e-mail (master) ---------- */
+const acessoEntrou = em => S.members.some(m => String(m.email || "").toLowerCase() === em);
+const acessoMsg = (a, em) => `Olá, ${a.nome}! Seu acesso ao CRM da VisualLoc como ${ROLE_NAME[a.papel] || "Técnico"} está liberado:\n${APP_URL}\n\nEntre com a sua conta Google ou crie uma senha usando este e-mail: ${em}`;
+const papelRadios = cur => `<fieldset class="wide"><legend>Perfil</legend><div class="radios">${["vendedor", "tecnico", "admin"].map(k => `<label><input type="radio" name="papel" value="${k}"${k === cur ? " checked" : ""}>${ROLE_NAME[k]}</label>`).join("")}</div></fieldset>`;
+function shNovoAcesso() {
+  return {
+    form: true,
+    title: () => "Autorizar e-mail",
+    body: () => `<form id="sheet-form" class="form" novalidate>
+      ${fld("Nome da pessoa *", "nome", "", 'required autocomplete="off" maxlength="80"', "wide")}
+      ${fld("E-mail que ela vai usar para entrar *", "email", "", 'required type="email" inputmode="email" autocomplete="off" maxlength="160"', "wide")}
+      ${papelRadios("vendedor")}
+      ${fld("WhatsApp da pessoa (opcional)", "telefone", "", 'type="tel" inputmode="tel"', "wide")}
+      <p class="tip wide" style="margin:0">Para entrar com Google, use o e-mail da conta Google da pessoa (Gmail ou e-mail da empresa no Google).</p></form>`,
+    foot: () => saveFoot("Autorizar"),
+    mount: w => w.querySelector("#sheet-form").addEventListener("submit", async e => {
+      e.preventDefault();
+      const v = formVals(e.target), em = String(v.email || "").toLowerCase();
+      if (!v.nome) { toast("Informe o nome da pessoa.", true); return; }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) { toast("Informe um e-mail válido.", true); return; }
+      if (S.acessos[em]) { toast("Este e-mail já está na lista.", true); return; }
+      const ok = await guard(() => S.db.collection("acessos").doc(em).set({ nome: v.nome, email: em, papel: v.papel || "vendedor", telefone: v.telefone || "", criadoEm: nowStamp() }), "E-mail autorizado.");
+      if (!ok) return;
+      closeSheet(); openSheet(shAcesso(em));
+    })
+  };
+}
+function shAcesso(em) {
+  return {
+    form: true,
+    title: () => "Acesso ao CRM",
+    body: () => {
+      const a = S.acessos[em]; if (!a) return gone();
+      const msg = acessoMsg(a, em);
+      const wa = digits(a.telefone).length >= 8 ? waLink(a.telefone) + "?text=" + encodeURIComponent(msg) : "https://wa.me/?text=" + encodeURIComponent(msg);
+      return `<div class="hero"><strong style="font-size:17px">${esc(a.nome || em)}</strong><div class="sub">${esc(em)}</div><div class="chips">${acessoEntrou(em) ? '<span class="chip ok">Já entrou</span>' : '<span class="chip warn">Ainda não entrou</span>'}</div></div>
+        <form id="sheet-form" class="form" novalidate>
+          ${fld("Nome", "nome", a.nome || "", 'required maxlength="80"', "wide")}
+          ${papelRadios(a.papel || "tecnico")}
+          ${fld("WhatsApp (opcional)", "telefone", a.telefone || "", 'type="tel" inputmode="tel"', "wide")}
+        </form>
+        <h3 class="sec">Avisar a pessoa</h3>
+        <textarea id="acc-msg" readonly rows="5" style="width:100%;font:inherit;font-size:13px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink)">${esc(msg)}</textarea>
+        <div class="cbar"><button type="button" class="cbtn" data-act="copy-acc">Copiar mensagem</button><a class="cbtn" href="${esc(wa)}" target="_blank" rel="noopener">${ic("chat")}<span>Enviar no WhatsApp</span></a></div>
+        <p class="tip">A pessoa precisa entrar exatamente com este e-mail. Mudar o perfil ou remover o acesso vale na hora.</p>`;
+    },
+    foot: () => S.acessos[em] ? saveFoot("Salvar", `<button type="button" class="btn danger" data-act="del-acc" data-id="${esc(em)}">Remover acesso</button>`) : "",
+    mount: w => w.querySelector("#sheet-form")?.addEventListener("submit", async e => {
+      e.preventDefault();
+      const v = formVals(e.target), cur = S.acessos[em];
+      if (!cur) return;
+      if (!v.nome) { toast("Informe o nome.", true); return; }
+      if (await guard(() => S.db.collection("acessos").doc(em).set({ ...cur, nome: v.nome, papel: v.papel || cur.papel || "tecnico", telefone: v.telefone || "" }), "Acesso atualizado.")) closeSheet();
     })
   };
 }
@@ -2207,17 +2340,12 @@ function viewMais() {
     ? (S.readOnly ? "Você pode ver os dados, mas não alterar. Fale com o administrador." : "Os dados ficam salvos na nuvem e aparecem na hora para todos da equipe que usam este aplicativo, no celular ou no computador.")
     : "Modo de teste: os dados ficam só neste navegador.";
   const pend = Object.entries(S.convites).filter(([, c]) => !c.usadoPor).sort((a, b) => String(b[1].criadoEm).localeCompare(String(a[1].criadoEm)));
-  const members = cloud && S.owner ? `<section class="card"><div class="sec-h"><h2>Equipe e perfis</h2><button type="button" class="btn primary" data-act="new-inv">${ic("plus")}Convidar pessoa</button></div>
-      <p class="tip" style="margin:0 0 10px">Gere um link para cada pessoa, já com o nome e o perfil dela. Tudo o que ela fizer fica registrado com o nome.</p>
-      ${S.members.map(m => {
-        const me = m.id === S.uid;
-        const r = me ? "admin" : (S.papeis[m.id] || inviteRole(m.id) || "tecnico");
-        const nm = me ? (m.nome ? m.nome + " (dono)" : "Você (dono)") : nameOf(m.id);
-        return `<div class="member"><span class="avatar">${esc(initials(nm))}</span><div><strong>${esc(nm)}</strong><div class="sub">Entrou em ${br(m.desde)}${m.convite ? " · por convite" : ""}</div></div>
-          ${me ? `<span class="chip s1">Administrador</span>` : `<select data-member="${esc(m.id)}" aria-label="Perfil de ${esc(nm)}">${Object.entries(ROLE_NAME).map(([k, v]) => `<option value="${k}"${k === r ? " selected" : ""}>${v}</option>`).join("")}</select>`}</div>`;
-      }).join("") || '<p class="muted">Ninguém da equipe entrou ainda.</p>'}
-      ${pend.length ? `<h3 class="sec" style="margin:14px 0 6px">Convites aguardando</h3>${pend.map(([t, c]) => `<button type="button" class="row" data-act="open-inv" data-id="${esc(t)}" style="margin-bottom:6px"><span class="avatar">${esc(initials(c.nome))}</span><span class="row-main"><strong>${esc(c.nome)}</strong><span class="sub">${esc(ROLE_NAME[c.papel] || "")} · criado em ${esc(fmtStamp(c.criadoEm))}</span></span>${ic("chevR")}</button>`).join("")}` : ""}
-      <p class="tip" style="margin-top:10px">Quem abrir o aplicativo sem convite entra como Técnico até você mudar o perfil.</p></section>` : "";
+  const accList = Object.entries(S.acessos).sort((a, b) => String(a[1].nome || a[0]).localeCompare(String(b[1].nome || b[0]), "pt-BR"));
+  const meNm = memberOf(S.uid)?.nome || "Você";
+  const members = cloud && S.owner ? `<section class="card"><div class="sec-h"><h2>Acesso ao CRM</h2><button type="button" class="btn primary" data-act="new-inv">${ic("plus")}Autorizar e-mail</button></div>
+      <p class="tip" style="margin:0 0 10px">Só entram no CRM os e-mails desta lista, com a conta Google ou com e-mail e senha. Para tirar alguém, abra o nome e toque em Remover acesso: a pessoa sai na hora.</p>
+      <div class="member"><span class="avatar">${esc(initials(meNm))}</span><div><strong>${esc(meNm)} (master)</strong><div class="sub">${esc(window.claude?.email || "")}</div></div><span class="chip s1">Administrador</span></div>
+      ${accList.map(([em, a]) => `<button type="button" class="row" data-act="open-acc" data-id="${esc(em)}" style="margin-bottom:6px"><span class="avatar">${esc(initials(a.nome || em))}</span><span class="row-main"><strong>${esc(a.nome || em)}</strong><span class="sub">${esc(em)} · ${esc(ROLE_NAME[a.papel] || "Técnico")} · ${acessoEntrou(em) ? "já entrou" : "ainda não entrou"}</span></span>${ic("chevR")}</button>`).join("") || '<p class="muted">Nenhum e-mail autorizado ainda.</p>'}</section>` : "";
   const viewAs = (S.owner || !cloud) ? `<section class="card"><h2>Ver o aplicativo como</h2><p class="tip" style="margin:6px 0 10px">Confira o que cada perfil enxerga. Só muda a sua tela.</p>
       <div class="seg wide" role="group" aria-label="Perfil">${Object.entries(ROLE_NAME).map(([k, v]) => `<button type="button" data-act="view-as" data-v="${k}" aria-pressed="${role() === k}">${v}</button>`).join("")}</div></section>` : "";
   const permCard = canEditPerms() ? `<section class="card"><h2>O que cada perfil pode usar</h2>
@@ -3227,7 +3355,10 @@ document.addEventListener("click", async e => {
     case "doc-pdf": pdfDoc(id, el); break;
     case "send-ped": if (ped(id) && can("valores") && canWrite()) { closeDoc(); openSheet(shEnviar(id)); } break;
     case "empresa": if (canEditPerms()) openSheet(shEmpresa()); break;
-    case "new-inv": if (S.owner && S.mode === "cloud") openSheet(shNovoConvite()); break;
+    case "new-inv": if (S.owner && S.mode === "cloud") openSheet(shNovoAcesso()); break;
+    case "open-acc": if (S.acessos[id]) openSheet(shAcesso(id)); break;
+    case "del-acc": if (S.owner && S.acessos[id] && (await ask(`Remover o acesso de ${S.acessos[id].nome || id}? A pessoa não consegue mais entrar.`, "Remover acesso", true))) { if (await guard(() => S.db.collection("acessos").doc(id).delete(), "Acesso removido.")) closeAll(); } break;
+    case "copy-acc": { const t = $("#acc-msg"); try { await navigator.clipboard.writeText(t.value); toast("Mensagem copiada."); } catch { t.select(); toast("Pressione Ctrl+C para copiar."); } break; }
     case "open-inv": if (S.convites[id]) openSheet(shConviteLink(id)); break;
     case "copy-inv": { const inp = $("#inv-link"); try { await navigator.clipboard.writeText(inp.value); toast("Link copiado."); } catch { inp.select(); toast("Pressione Ctrl+C para copiar."); } break; }
     case "del-inv": if (S.owner && (await ask("Cancelar este convite? O link deixa de funcionar.", "Cancelar convite", true))) { if (await guard(() => S.db.collection("convites").doc(id).delete(), "Convite cancelado.")) closeAll(); } break;
