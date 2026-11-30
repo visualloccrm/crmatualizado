@@ -674,9 +674,14 @@ function loginScreen(mode = "entrar", note = "") {
     <div class="vl-row">${mode !== "entrar" ? `<button type="button" class="vl-link" data-m="entrar">Já tenho conta</button>` : `<button type="button" class="vl-link" data-m="criar">Criar conta</button>`}${mode !== "senha" ? `<button type="button" class="vl-link" data-m="senha">Esqueci a senha</button>` : ""}</div>`, g => {
     g.querySelectorAll("[data-m]").forEach(b => b.addEventListener("click", () => loginScreen(b.dataset.m)));
     g.querySelector("[data-google]")?.addEventListener("click", async e => {
-      e.currentTarget.disabled = true;
+      const btn = e.currentTarget; btn.disabled = true;
+      try {
+        const r = await fetch(CFG.supabaseUrl.replace(/\/+$/, "") + "/auth/v1/settings", { headers: { apikey: CFG.supabaseAnonKey } });
+        const st = r.ok ? await r.json() : null;
+        if (st && st.external && !st.external.google) { say("O login com Google ainda não foi ativado. Use e-mail e senha por enquanto.", true); btn.disabled = false; return; }
+      } catch {}
       const { error } = await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: here() } });
-      if (error) { say(ptErr(error), true); e.currentTarget.disabled = false; }
+      if (error) { say(ptErr(error), true); btn.disabled = false; }
     });
     const f = g.querySelector("form");
     f.addEventListener("submit", async e => {
