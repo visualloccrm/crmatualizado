@@ -2,6 +2,7 @@
 -- VisualLoc CRM — banco de dados no Supabase
 -- Rode este arquivo inteiro UMA vez em: Supabase > SQL Editor > New query
 -- (pode rodar de novo sem problema: ele não apaga dados)
+-- Versão 2: acesso por lista de e-mails autorizados, gerenciada pelo master
 -- =====================================================================
 
 -- 1) Tabela única onde ficam todos os registros do CRM
@@ -15,10 +16,15 @@ create table if not exists public.docs (
 );
 alter table public.docs replica identity full;
 
--- 2) Donos do CRM (administradores principais). Preenchido no passo final do LEIA-ME.
+-- 2) Master do CRM (quem gerencia os e-mails autorizados). Preenchido no passo final do LEIA-ME.
 create table if not exists public.donos (
   user_id uuid primary key references auth.users (id) on delete cascade
 );
+
+-- acesso pela API (as regras de segurança abaixo decidem o que cada um vê)
+grant select, insert, update, delete on public.docs to authenticated;
+revoke all on public.docs  from anon;
+revoke all on public.donos from anon, authenticated;
 
 alter table public.docs  enable row level security;
 alter table public.donos enable row level security;   -- sem políticas: ninguém lê/escreve direto
@@ -29,20 +35,27 @@ language sql stable security definer set search_path = public as $$
   select exists (select 1 from public.donos where user_id = auth.uid());
 $$;
 
+-- E-mail da conta logada, só se já foi confirmado (Google ou link de confirmação)
+create or replace function public.meu_email() returns text
+language sql stable security definer set search_path = public as $$
+  select lower(u.email) from auth.users u
+  where u.id = auth.uid() and u.email_confirmed_at is not null;
+$$;
+
+-- Membro = master ou e-mail confirmado que está na lista de acessos
 create or replace function public.e_membro() returns boolean
 language sql stable security definer set search_path = public as $$
-  select public.e_dono() or coalesce((
-    select (d.data -> 'papeis') ? auth.uid()::text
-    from public.docs d where d.col = 'config' and d.id = 'papeis'
-  ), false);
+  select public.e_dono() or exists (
+    select 1 from public.docs d where d.col = 'acessos' and d.id = public.meu_email()
+  );
 $$;
 
 -- Regra de escrita: membros gravam os dados do dia a dia;
--- configurações, convites e perfis só o dono; cada pessoa edita o próprio cadastro.
+-- configurações, lista de e-mails e perfis só o master; cada pessoa edita o próprio cadastro.
 create or replace function public.pode_gravar(c text, i text) returns boolean
 language sql stable security definer set search_path = public as $$
   select public.e_membro() and (
-    c not in ('config', 'convites', 'membros')
+    c not in ('config', 'convites', 'membros', 'acessos')
     or public.e_dono()
     or (c = 'membros' and i = auth.uid()::text)
   );
@@ -54,7 +67,7 @@ drop policy if exists "membros inserem"  on public.docs;
 drop policy if exists "membros alteram"  on public.docs;
 drop policy if exists "membros apagam"   on public.docs;
 
-create policy "membros leem"    on public.docs for select to authenticated using (public.e_membro());
+create policy "membros leem"    on public.docs for select to authenticated using (public.e_membro() and (col <> 'acessos' or public.e_dono()));
 create policy "membros inserem" on public.docs for insert to authenticated with check (public.pode_gravar(col, id));
 create policy "membros alteram" on public.docs for update to authenticated using (public.pode_gravar(col, id)) with check (public.pode_gravar(col, id));
 create policy "membros apagam"  on public.docs for delete to authenticated using (public.pode_gravar(col, id));
@@ -65,43 +78,28 @@ language sql stable security definer set search_path = public as $$
   select json_build_object('dono', public.e_dono(), 'membro', public.e_membro());
 $$;
 
--- Mostra o convite (nome e perfil) para quem abriu o link, antes de virar membro
-create or replace function public.ver_convite(token text) returns json
-language plpgsql stable security definer set search_path = public as $$
-declare c jsonb;
-begin
-  select d.data into c from public.docs d where d.col = 'convites' and d.id = token;
-  if c is null then return null; end if;
-  return json_build_object(
-    'nome',  c ->> 'nome',
-    'papel', c ->> 'papel',
-    'usado', coalesce(c ->> 'usadoPor', '') not in ('', coalesce(auth.uid()::text, ''))
-  );
-end $$;
-
--- Aceita o convite: libera o acesso com o perfil definido pelo dono
-create or replace function public.aceitar_convite(token text, nome text) returns text
+-- Chamado a cada login: confere a lista e aplica o perfil definido pelo master
+create or replace function public.sincronizar_acesso() returns json
 language plpgsql volatile security definer set search_path = public as $$
 declare
-  c     jsonb;
   uid   text := auth.uid()::text;
+  em    text := public.meu_email();
+  a     jsonb;
   papel text;
-  agora text := to_char(now() at time zone 'America/Sao_Paulo', 'YYYY-MM-DD HH24:MI');
+  hoje  text := to_char(now() at time zone 'America/Sao_Paulo', 'YYYY-MM-DD');
 begin
-  if uid is null then raise exception 'Faça login antes de aceitar o convite.'; end if;
-  nome := left(btrim(coalesce(nome, '')), 80);
-  if nome = '' then raise exception 'Informe seu nome.'; end if;
+  if uid is null then return json_build_object('dono', false, 'membro', false); end if;
+  if public.e_dono() then
+    insert into public.docs (col, id, data)
+    values ('membros', uid, jsonb_build_object('desde', hoje, 'email', coalesce(em, '')))
+    on conflict (col, id) do nothing;
+    return json_build_object('dono', true, 'membro', true, 'email', em);
+  end if;
 
-  select d.data into c from public.docs d where d.col = 'convites' and d.id = token for update;
-  if c is null then raise exception 'Convite não encontrado ou cancelado.'; end if;
-  if coalesce(c ->> 'usadoPor', '') not in ('', uid) then raise exception 'Este convite já foi usado por outra pessoa.'; end if;
+  select d.data into a from public.docs d where d.col = 'acessos' and d.id = em;
+  if a is null then return json_build_object('dono', false, 'membro', false, 'email', em); end if;
 
-  papel := c ->> 'papel';
-  if papel is null or papel not in ('admin', 'vendedor', 'tecnico') then papel := 'tecnico'; end if;
-
-  update public.docs
-     set data = c || jsonb_build_object('usadoPor', uid, 'usadoEm', agora), updated_at = now()
-   where col = 'convites' and id = token;
+  papel := case when a ->> 'papel' in ('admin', 'vendedor', 'tecnico') then a ->> 'papel' else 'tecnico' end;
 
   insert into public.docs (col, id, data)
   values ('config', 'papeis', jsonb_build_object('papeis', jsonb_build_object(uid, papel)))
@@ -111,24 +109,59 @@ begin
         updated_at = now();
 
   insert into public.docs (col, id, data)
-  values ('membros', uid, jsonb_build_object(
-            'desde',   left(agora, 10),
-            'nome',    nome,
-            'convite', token,
-            'email',   coalesce(auth.jwt() ->> 'email', '')))
+  values ('membros', uid, jsonb_build_object('desde', hoje, 'nome', coalesce(a ->> 'nome', ''), 'email', em))
   on conflict (col, id) do update
-    set data = public.docs.data || jsonb_build_object('nome', nome, 'convite', token),
+    set data = public.docs.data || jsonb_build_object('email', em)
+               || case when coalesce(public.docs.data ->> 'nome', '') = ''
+                       then jsonb_build_object('nome', coalesce(a ->> 'nome', '')) else '{}'::jsonb end,
         updated_at = now();
 
-  return papel;
+  return json_build_object('dono', false, 'membro', true, 'email', em, 'papel', papel);
 end $$;
 
-revoke all on function public.aceitar_convite(text, text) from public, anon;
-revoke all on function public.ver_convite(text)            from public, anon;
-revoke all on function public.meu_acesso()                 from public, anon;
-grant execute on function public.aceitar_convite(text, text) to authenticated;
-grant execute on function public.ver_convite(text)            to authenticated;
-grant execute on function public.meu_acesso()                 to authenticated;
+-- Quando o master muda o perfil ou remove um e-mail, vale na hora
+create or replace function public.acessos_aplicar() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare em text; uid text; p text;
+begin
+  if tg_op = 'DELETE' then
+    if old.col <> 'acessos' then return null; end if;
+    em := old.id;
+  else
+    if new.col <> 'acessos' then return null; end if;
+    em := new.id;
+  end if;
+  select u.id::text into uid from auth.users u
+   where lower(u.email) = em and u.email_confirmed_at is not null limit 1;
+  if uid is null then return null; end if;
+  if tg_op = 'DELETE' then
+    update public.docs set data = jsonb_set(data, '{papeis}', coalesce(data -> 'papeis', '{}'::jsonb) - uid), updated_at = now()
+     where col = 'config' and id = 'papeis';
+  else
+    p := case when new.data ->> 'papel' in ('admin', 'vendedor', 'tecnico') then new.data ->> 'papel' else 'tecnico' end;
+    insert into public.docs (col, id, data)
+    values ('config', 'papeis', jsonb_build_object('papeis', jsonb_build_object(uid, p)))
+    on conflict (col, id) do update
+      set data = jsonb_set(public.docs.data, '{papeis}',
+                   coalesce(public.docs.data -> 'papeis', '{}'::jsonb) || jsonb_build_object(uid, p)),
+          updated_at = now();
+  end if;
+  return null;
+end $$;
+
+drop trigger if exists acessos_aplicar on public.docs;
+create trigger acessos_aplicar after insert or update or delete on public.docs
+  for each row execute function public.acessos_aplicar();
+
+-- Sistema antigo de convites por link (substituído pela lista de e-mails)
+drop function if exists public.aceitar_convite(text, text);
+drop function if exists public.ver_convite(text);
+
+revoke all on function public.sincronizar_acesso() from public, anon;
+revoke all on function public.meu_acesso()         from public, anon;
+revoke all on function public.acessos_aplicar()    from public, anon, authenticated;
+grant execute on function public.sincronizar_acesso() to authenticated;
+grant execute on function public.meu_acesso()         to authenticated;
 
 -- 6) Atualização em tempo real (mudanças aparecem na hora para toda a equipe)
 do $$
@@ -140,7 +173,8 @@ begin
 end $$;
 
 -- =====================================================================
--- PASSO FINAL (depois de criar SUA conta no site):
+-- PASSO FINAL (depois de criar SUA conta no site e confirmar o e-mail):
+-- isto torna você o MASTER, que gerencia os e-mails autorizados.
 -- troque o e-mail abaixo pelo seu, selecione só estas linhas e rode.
 --
 -- insert into public.donos (user_id)
