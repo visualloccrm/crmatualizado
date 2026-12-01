@@ -84,6 +84,8 @@ svg { width: 20px; height: 20px; flex: none; }
 .sync::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--tone, var(--ok)); }
 .view { padding: 4px clamp(16px, 4vw, 40px) 120px; display: grid; gap: 22px; max-width: 1480px; }
 .view > *, .stack > *, .card, #results { min-width: 0; }
+.cadbar { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 4px 0; color: inherit; font: inherit; cursor: pointer; }
+.cadbar:hover { opacity: .8; }
 .cap::first-letter { text-transform: uppercase; }
 
 .tabbar { display: none; }
@@ -271,6 +273,23 @@ progress { width: 100%; height: 10px; accent-color: var(--accent); }
 .member div { flex: 1; min-width: 0; }
 .member select { border: 1px solid var(--line); border-radius: 9px; padding: 8px; background: var(--surface); }
 .stack { display: grid; gap: 12px; }
+.acc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.acc { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; gap: 2px 10px; align-items: center; text-align: left; border: 1px solid var(--line); background: var(--surface-2); border-radius: 12px; padding: 12px; color: var(--ink); }
+.acc:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.acc-ic { grid-row: 1 / 3; width: 40px; height: 40px; border-radius: 11px; display: grid; place-items: center; font-weight: 800; font-size: 13px; background: #c8102e; color: #fff; }
+.acc-ic.cx { background: #e8b10a; color: #1b1300; }
+.acc-nm { font-weight: 600; font-size: 14px; }
+.acc strong { font-size: 18px; font-variant-numeric: tabular-nums; }
+.dre td { text-align: left !important; }
+.dre td:last-child { text-align: right !important; font-variant-numeric: tabular-nums; }
+.dre .dre-in { padding-left: 18px; display: inline-block; color: var(--muted); }
+.dre tr.dre-tot td { border-top: 2px solid var(--ink); }
+.fin-val { font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; font-size: 15px; }
+.trow.done-soft { opacity: .72; }
+.lg { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; }
+.lg i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.ext td { vertical-align: top; }
+.ext td:nth-child(2), .ext th:nth-child(2), .ext td:nth-child(3), .ext th:nth-child(3) { text-align: left; }
 .draft-note { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; border-radius: 12px; padding: 10px 12px; background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line)); }
 .draft-note span { flex: 1; min-width: 200px; }
 .draft-note svg { color: var(--accent); }
@@ -890,6 +909,7 @@ const ROUTES = {
   agenda: { label: "Agenda", icon: "cal" },
   tarefas: { label: "Tarefas", icon: "check" },
   estoque: { label: "Estoque", icon: "box" },
+  financeiro: { label: "Financeiro", icon: "money" },
   relatorios: { label: "Relatórios", icon: "chart" },
   clientes: { label: "Clientes", icon: "users" },
   mais: { label: "Mais", icon: "more" }
@@ -918,7 +938,8 @@ const ICONS = {
   clip: "M9 4h6v3H9zM7 5H5v16h14V5h-2",
   edit: "M4 20h4L19 9l-4-4L4 16zM14 6l4 4",
   chart: "M4 20V11M10 20V5M16 20v-6M2 20h20",
-  box: "M3 7.5l9-4.5 9 4.5v9L12 21l-9-4.5zM3 7.5l9 4.5 9-4.5M12 12v9"
+  box: "M3 7.5l9-4.5 9 4.5v9L12 21l-9-4.5zM3 7.5l9 4.5 9-4.5M12 12v9",
+  money: "M2.5 6.5h19v11h-19zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM6 12h.01M18 12h.01"
 };
 const ic = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${name === "more" ? 3.2 : 1.8}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
 
@@ -964,7 +985,7 @@ const baseCent = p => p.produtoCent !== undefined ? centOf(p.produtoCent) : Math
 
 /* ---------- estado ---------- */
 const S = {
-  data: { clientes: [], agenda: [], pedidos: [], tarefas: [], sugestoes: [], produtos: [], movimentos: [] }, lembrados: new Set(), avisoTarefas: false,
+  data: { clientes: [], agenda: [], pedidos: [], tarefas: [], sugestoes: [], produtos: [], movimentos: [], lancamentos: [], contas: [], cadastros: [] }, lembrados: new Set(), avisoTarefas: false,
   mode: "loading", ready: false, got: new Set(), db: null, user: null, uid: null, owner: false,
   readOnly: false, role: "admin", viewAs: null, papeis: {}, perms: {}, empresa: {}, convites: {}, acessos: {}, finalizing: new Set(), inviteShown: false, members: [], names: {}, asked: new Set(),
   localFotos: {}, downloads: null, syncNote: "", localWarn: "",
@@ -977,12 +998,13 @@ const PERM_GROUPS = [
   ["Clientes", [["clientes", "Ver clientes"], ["editarCli", "Cadastrar e editar clientes"]]],
   ["Agenda", [["agenda", "Ver a agenda"], ["tipo:Visita", "Ver e atender visitas"], ["tipo:Montagem", "Ver e atender montagens"], ["tipo:Instalação", "Ver e atender instalações"], ["tipo:Manutenção", "Ver e atender manutenções"], ["agendar", "Criar, editar e cancelar agendamentos"], ["concluir", "Concluir atendimentos com foto"]]],
   ["Tarefas", [["tarefas", "Ver as próprias tarefas"], ["todasTarefas", "Ver as tarefas de toda a equipe"], ["criarTarefa", "Criar e passar tarefas para outras pessoas"]]],
+  ["Financeiro", [["financeiro", "Ver o financeiro (contas a pagar e a receber, saldos)"], ["editarFinanceiro", "Lançar, editar e dar baixa no financeiro"]]],
   ["Estoque", [["estoque", "Ver o estoque e as locações"], ["movEstoque", "Dar entrada, baixa e registrar retorno de locação"], ["editarProdutos", "Cadastrar e editar produtos"]]],
   ["Outros", [["relatorios", "Ver relatórios de vendas e produtividade da equipe"], ["exportar", "Exportar backup dos dados"]]]
 ];
 const PERM_KEYS = PERM_GROUPS.flatMap(([, l]) => l.map(([k]) => k));
 const DEFAULT_PERMS = {
-  vendedor: { ...Object.fromEntries(PERM_KEYS.map(k => [k, true])), relatorios: false },
+  vendedor: { ...Object.fromEntries(PERM_KEYS.map(k => [k, true])), relatorios: false, financeiro: false, editarFinanceiro: false },
   tecnico: { inicio: true, pedidos: false, valores: false, lancar: false, etapa: false, clicksize: false, cancelar: false, clientes: false, editarCli: false, agenda: true, "tipo:Visita": true, "tipo:Montagem": true, "tipo:Instalação": true, "tipo:Manutenção": false, agendar: false, concluir: true, exportar: false, estoque: true, movEstoque: true, editarProdutos: false, tarefas: true, todasTarefas: false, criarTarefa: false }
 };
 const permOf = (r, k) => { const v = S.perms?.[r]?.[k]; return typeof v === "boolean" ? v : !!DEFAULT_PERMS[r]?.[k]; };
@@ -1050,10 +1072,10 @@ function loadLocal() {
     const raw = localStorage.getItem(LKEY);
     if (raw) {
       const p = JSON.parse(raw);
-      if (TYPES.every(t => Array.isArray(p[t]))) { S.data = { clientes: p.clientes, agenda: p.agenda, pedidos: p.pedidos, tarefas: Array.isArray(p.tarefas) ? p.tarefas : [], sugestoes: Array.isArray(p.sugestoes) ? p.sugestoes : [], produtos: Array.isArray(p.produtos) ? p.produtos : [], movimentos: Array.isArray(p.movimentos) ? p.movimentos : [] }; S.localFotos = p.fotos || {}; return; }
+      if (TYPES.every(t => Array.isArray(p[t]))) { S.data = { clientes: p.clientes, agenda: p.agenda, pedidos: p.pedidos, tarefas: Array.isArray(p.tarefas) ? p.tarefas : [], sugestoes: Array.isArray(p.sugestoes) ? p.sugestoes : [], produtos: Array.isArray(p.produtos) ? p.produtos : [], movimentos: Array.isArray(p.movimentos) ? p.movimentos : [], lancamentos: Array.isArray(p.lancamentos) ? p.lancamentos : [], contas: Array.isArray(p.contas) ? p.contas : [], cadastros: Array.isArray(p.cadastros) ? p.cadastros : [] }; S.localFotos = p.fotos || {}; return; }
     }
   } catch {}
-  S.data = { ...exemplos(), tarefas: [], sugestoes: [], produtos: [], movimentos: [] };
+  S.data = { ...exemplos(), tarefas: [], sugestoes: [], produtos: [], movimentos: [], lancamentos: [], contas: [], cadastros: [] };
 }
 function persistLocal() {
   try { localStorage.setItem(LKEY, JSON.stringify({ ...S.data, fotos: S.localFotos })); S.localWarn = ""; }
@@ -1142,7 +1164,7 @@ async function boot() {
       wantNames(); scheduleRender();
     }, e => { clearTimeout(timer); S.ready = true; S.syncNote = "Sem sincronização: " + errText(e); scheduleRender(); });
   }
-  for (const col of ["produtos", "movimentos"]) db.collection(col).onSnapshot(snap => { S.data[col] = snap.docs.map(d => ({ ...d.data(), id: d.id })); scheduleRender(); }, () => {});
+  for (const col of ["produtos", "movimentos", "lancamentos", "contas", "cadastros"]) db.collection(col).onSnapshot(snap => { S.data[col] = snap.docs.map(d => ({ ...d.data(), id: d.id })); scheduleRender(); }, () => {});
   db.collection("sugestoes").onSnapshot(snap => { S.data.sugestoes = snap.docs.map(d => ({ ...d.data(), id: d.id })); scheduleRender(); }, () => {});
   db.collection("tarefas").onSnapshot(snap => { S.data.tarefas = snap.docs.map(d => ({ ...d.data(), id: d.id })); scheduleRender(); }, () => {});
   db.doc("config/papeis").onSnapshot(s => { S.papeis = (s.exists && s.data().papeis) || {}; computeRole(); scheduleRender(); }, () => {});
@@ -1323,6 +1345,7 @@ function renderChrome() {
     agenda: ["Agenda", "Visitas, instalações e manutenções"],
     tarefas: ["Tarefas", "Lembretes e tarefas da equipe"],
     estoque: ["Estoque", "Produtos, entradas e locações"],
+    financeiro: ["Financeiro", "Entradas, saídas, contas a pagar e a receber"],
     relatorios: ["Relatórios", "Vendas por vendedor e produtividade"],
     clientes: ["Clientes", "Clientes de instalação fixa"],
     mais: ["Mais", "Equipe, perfis e dados"]
@@ -1345,7 +1368,7 @@ function render() {
   checkLembretes();
   const f = document.activeElement, keep = f?.id === "q" ? [f.selectionStart, f.selectionEnd] : null;
   renderChrome();
-  const v = { inicio: viewHome, pedidos: viewPedidos, agenda: viewAgenda, tarefas: viewTarefas, estoque: viewEstoque, relatorios: viewRelatorios, clientes: viewClientes, mais: viewMais }[S.route] || viewHome;
+  const v = { inicio: viewHome, pedidos: viewPedidos, agenda: viewAgenda, tarefas: viewTarefas, estoque: viewEstoque, financeiro: viewFinanceiro, relatorios: viewRelatorios, clientes: viewClientes, mais: viewMais }[S.route] || viewHome;
   $("#view").innerHTML = S.ready ? v() : skeleton();
   if (keep && $("#q")) { const q = $("#q"); q.focus(); try { q.setSelectionRange(...keep); } catch {} }
   refreshSheet();
@@ -1964,7 +1987,7 @@ function retChip(m) {
 function locRow(m) {
   const pd = m.pedido ? ped(m.pedido) : null;
   return `<div class="trow${pendLoc(m) > 0 && isoOk(m.retornoPrevisto) && m.retornoPrevisto < today() ? " urgent" : ""}"><span class="row-main"><strong>${qtdTxt(pendLoc(m) || m.qtd)}× ${esc(prodNome(m.produto))}</strong>
-    <span class="sub">${esc(m.cliente ? cliName(m.cliente) : (m.obs || "Sem cliente"))}${pd ? " · Pedido Nº " + esc(pd.numero) : ""} · saiu em ${br(m.data)}</span><span class="chips">${retChip(m)}</span></span>
+    <span class="sub">${esc(m.cliente ? cliName(m.cliente) : (m.obs || "Sem cliente"))}${pd ? ` · ${can("pedidos") ? `<button type="button" class="link" style="padding:0;min-height:0;font-size:inherit" data-act="open-pedido" data-id="${esc(pd.id)}">Pedido Nº ${esc(pd.numero)}</button>` : "Pedido Nº " + esc(pd.numero)}` : " · Saída avulsa"} · saiu em ${br(m.data)}</span><span class="chips">${retChip(m)}</span></span>
     ${pendLoc(m) > 0 && can("movEstoque") && canWrite() ? `<button type="button" class="btn" data-act="retorno" data-id="${esc(m.id)}">Registrar devolução</button>` : ""}</div>`;
 }
 function prodRow(pr) {
@@ -1978,10 +2001,17 @@ function viewEstoque() {
   const tab = S.estTab || "produtos", q = norm(S.search);
   const prods = S.data.produtos.filter(x => !q || norm([x.nome, x.codigo, x.categoria].join(" ")).includes(q)).sort((a, b) => String(a.nome).localeCompare(String(b.nome), "pt-BR"));
   const loc = locAtivas(), atras = loc.filter(m => isoOk(m.retornoPrevisto) && m.retornoPrevisto < today()).length;
-  const tabs = `<div class="seg" role="group" aria-label="Estoque"><button type="button" data-act="est-tab" data-v="produtos" aria-pressed="${tab === "produtos"}">Produtos</button><button type="button" data-act="est-tab" data-v="locacoes" aria-pressed="${tab === "locacoes"}">Locações${loc.length ? " · " + loc.length : ""}</button><button type="button" data-act="est-tab" data-v="movs" aria-pressed="${tab === "movs"}">Movimentações</button></div>`;
+  const tabs = `<div class="seg" role="group" aria-label="Estoque"><button type="button" data-act="est-tab" data-v="produtos" aria-pressed="${tab === "produtos"}">Produtos</button><button type="button" data-act="est-tab" data-v="locacoes" aria-pressed="${tab === "locacoes"}">Locados · onde está${loc.length ? " · " + loc.length : ""}</button><button type="button" data-act="est-tab" data-v="movs" aria-pressed="${tab === "movs"}">Movimentações</button></div>`;
   const acts = `${can("movEstoque") && canWrite() && S.data.produtos.length ? `<button type="button" class="btn" data-act="entrada">${ic("plus")}Dar entrada</button>` : ""}${can("editarProdutos") && canWrite() ? `<button type="button" class="btn primary" data-act="new-prod">${ic("plus")}Novo produto</button>` : ""}`;
   let body;
-  if (tab === "locacoes") body = `${atras ? `<p class="tip" style="color:var(--late);font-weight:700">${pl(atras, "locação está", "locações estão")} com a devolução atrasada.</p>` : ""}<div class="list">${loc.map(locRow).join("") || emptyBox("Nenhum produto locado no momento.")}</div>`;
+  if (tab === "locacoes") {
+    const lf = loc.filter(m => { if (!q) return true; const pd = m.pedido ? ped(m.pedido) : null; const pr = prodById(m.produto) || {}; return norm([pr.nome, pr.codigo, pr.categoria, m.cliente ? cliName(m.cliente) : "", pd ? "pedido " + pd.numero + " " + pd.numero : "", m.obs].join(" ")).includes(q); });
+    const grupos = {}; lf.forEach(m => (grupos[m.produto] = grupos[m.produto] || []).push(m));
+    const gs = Object.entries(grupos).sort((a, b) => prodNome(a[0]).localeCompare(prodNome(b[0]), "pt-BR"));
+    body = `<label class="search" for="q">${ic("search")}<input id="q" type="search" placeholder="Onde está? Busque produto, cliente ou nº do pedido" value="${esc(S.search)}" autocomplete="off"></label>
+      ${atras ? `<p class="tip" style="color:var(--late);font-weight:700">${pl(atras, "locação está", "locações estão")} com a devolução atrasada.</p>` : ""}
+      ${gs.map(([pid, ms]) => { const fora = ms.reduce((a, m) => a + pendLoc(m), 0); return `<section class="card"><div class="sec-h"><h2>${esc(prodNome(pid))}</h2><span class="sub"><b style="color:var(--ink)">${qtdTxt(fora)}</b> fora em ${pl(new Set(ms.map(m => m.pedido || m.id)).size, "lugar", "lugares")} · ${qtdTxt(saldo(pid))} no estoque</span></div><div class="list">${ms.sort((a, b) => String(a.retornoPrevisto || "9").localeCompare(String(b.retornoPrevisto || "9"))).map(locRow).join("")}</div></section>`; }).join("") || emptyBox(loc.length ? "Nada encontrado com essa busca." : "Nenhum produto locado no momento.")}`;
+  }
   else if (tab === "movs") body = `<div class="list">${[...S.data.movimentos].sort((a, b) => String(b.em).localeCompare(String(a.em))).slice(0, 150).map(m => { const pd = m.pedido ? ped(m.pedido) : null; const sinal = ["entrada", "estorno", "retorno"].includes(m.tipo) ? "+" : m.tipo === "ajuste" ? (m.qtd >= 0 ? "+" : "") : "−"; return `<div class="row" style="cursor:default"><span class="row-main"><strong>${esc(prodNome(m.produto))}</strong><span class="sub">${esc(MOV[m.tipo] || m.tipo)}${pd ? " · Pedido Nº " + esc(pd.numero) : ""}${m.cliente ? " · " + esc(cliName(m.cliente)) : ""}${m.origem ? " · " + esc(m.origem) : ""}${m.obs ? " · " + esc(m.obs) : ""}</span><span class="sub">${br(m.data)} · ${esc(m.porNome || nameOf(m.por) || "")}</span></span><span class="row-end" style="color:${sinal === "+" ? "var(--ok)" : "var(--late)"}">${sinal}${qtdTxt(Math.abs(Number(m.qtd) || 0))}</span></div>`; }).join("") || emptyBox("Nenhuma movimentação ainda.")}</div>`;
   else body = `<label class="search" for="q">${ic("search")}<input id="q" type="search" placeholder="Buscar produto, código ou categoria" value="${esc(S.search)}" autocomplete="off"></label>
     <div id="results"><div class="list">${prods.map(prodRow).join("") || emptyBox(S.data.produtos.length ? "Nenhum produto encontrado." : "Nenhum produto cadastrado. Toque em Novo produto para começar.")}</div></div>`;
@@ -2000,7 +2030,7 @@ function shProduto(id) {
         ${can("movEstoque") && canWrite() ? `<div class="cbar"><button type="button" class="btn primary" style="flex:1" data-act="entrada" data-id="${esc(id)}">${ic("plus")}Dar entrada</button><button type="button" class="btn" style="flex:1" data-act="saida" data-id="${esc(id)}">Saída avulsa</button><button type="button" class="btn" style="flex:1" data-act="ajuste" data-id="${esc(id)}">Ajustar contagem</button></div>` : ""}
         ${can("valores") && (pr.precoVenda || pr.precoLocacao) ? `<dl class="facts">${pr.precoVenda ? `<div><dt>Preço de venda</dt><dd>${money(pr.precoVenda)}</dd></div>` : ""}${pr.precoLocacao ? `<div><dt>Preço de locação</dt><dd>${money(pr.precoLocacao)}</dd></div>` : ""}</dl>` : ""}
         ${pr.obs ? `<p class="note">${esc(pr.obs)}</p>` : ""}
-        ${fora ? `<h3 class="sec">Locados agora</h3><div class="list">${locAtivas().filter(m => m.produto === id).map(locRow).join("")}</div>` : ""}
+        ${fora ? `<h3 class="sec">Onde está agora (${qtdTxt(fora)} locado${fora === 1 ? "" : "s"})</h3><div class="list">${locAtivas().filter(m => m.produto === id).map(locRow).join("")}</div>` : ""}
         <h3 class="sec">Movimentações</h3><div class="list">${movs.map(m => { const pd = m.pedido ? ped(m.pedido) : null; const plus = ["entrada", "estorno", "retorno"].includes(m.tipo) || (m.tipo === "ajuste" && m.qtd >= 0); return `<div class="row" style="cursor:default;min-height:0"><span class="row-main"><strong>${esc(MOV[m.tipo] || m.tipo)}</strong><span class="sub">${br(m.data)}${pd ? " · Pedido Nº " + esc(pd.numero) : ""}${m.cliente ? " · " + esc(cliName(m.cliente)) : ""}${m.origem ? " · " + esc(m.origem) : ""}${m.obs ? " · " + esc(m.obs) : ""} · ${esc(m.porNome || nameOf(m.por) || "")}</span></span><span class="row-end" style="color:${plus ? "var(--ok)" : "var(--late)"}">${plus ? "+" : "−"}${qtdTxt(Math.abs(Number(m.qtd) || 0))}</span></div>`; }).join("") || '<p class="muted">Nenhuma movimentação.</p>'}</div>`;
     },
     foot: () => can("editarProdutos") && canWrite() && prodById(id) ? `${isAdmin() && !S.data.movimentos.some(m => m.produto === id) ? `<button type="button" class="btn danger" data-act="del-prod" data-id="${esc(id)}">Excluir</button>` : ""}<button type="button" class="btn primary" data-act="edit-prod" data-id="${esc(id)}">${ic("edit")}Editar produto</button>` : ""
@@ -2112,6 +2142,419 @@ function shRetorno(movId) {
       });
       if (!ok) return;
       closeSheet(); toast(v.disponivel ? "Devolução registrada. Os produtos voltaram ao estoque." : "Devolução registrada (fora do estoque disponível).");
+    })
+  };
+}
+
+/* ---------- financeiro ---------- */
+const CAT_REC = ["Vendas e locações (pedidos)", "Venda de produtos", "Locação", "Serviços / instalação", "Manutenção", "Outras receitas"];
+const CAT_DESP = ["Compra de material / fornecedores", "Folha e diárias", "Comissões", "Combustível e frota", "Aluguel", "Água, luz, telefone e internet", "Impostos e taxas", "Marketing", "Manutenção e ferramentas", "Tarifas bancárias", "Pró-labore", "Outras despesas"];
+const CAD = {
+  carro: { t: "Carros", s: "Carro", det: "Placa / modelo", ph: "Ex.: Saveiro", phd: "Ex.: ABC-1234", cat: "Combustível e frota", ic: "🚗" },
+  funcionario: { t: "Funcionários", s: "Funcionário", det: "Função", ph: "Ex.: João", phd: "Ex.: Técnico, motorista", cat: "Folha e diárias", ic: "👷" },
+  material: { t: "Materiais", s: "Material", det: "Unidade / fornecedor", ph: "Ex.: Cabo de força", phd: "Ex.: metro, Loja X", cat: "Compra de material / fornecedores", ic: "📦" },
+  outro: { t: "Outros gastos", s: "Outro gasto", det: "Detalhe", ph: "Ex.: Escritório, Galpão", phd: "", cat: "Outras despesas", ic: "🧾" }
+};
+const cadById = id => S.data.cadastros.find(c => c.id === id);
+const cadAtivos = tipo => S.data.cadastros.filter(c => c.tipo === tipo && !c.inativo).sort((a, b) => String(a.nome).localeCompare(String(b.nome), "pt-BR"));
+const catsExtra = () => S.data.cadastros.filter(c => c.tipo === "categoria").map(c => c.nome).sort((a, b) => a.localeCompare(b, "pt-BR"));
+const catsDesp = () => [...CAT_DESP.slice(0, -1), ...catsExtra().filter(c => !CAT_DESP.includes(c)), CAT_DESP.at(-1)];
+const cadNome = id => { const c = cadById(id); return c ? `${CAD[c.tipo]?.ic || ""} ${c.nome}`.trim() : ""; };
+const ymOf = iso => String(iso || "").slice(0, 7);
+const ymAdd = (ym, n) => { const d = new Date(ym + "-15T12:00:00Z"); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 7); };
+const ymLabel = ym => dateFmt({ month: "long", year: "numeric" }).format(new Date(ym + "-15T12:00:00Z"));
+const contasFin = () => S.data.contas.length ? [...S.data.contas].sort((a, b) => ((b.padrao ? 1 : 0) - (a.padrao ? 1 : 0)) || ((a.tipo === "caixa" ? 1 : 0) - (b.tipo === "caixa" ? 1 : 0)) || String(a.nome).localeCompare(String(b.nome), "pt-BR")) : [{ id: "caixa", nome: "Caixa", saldoInicial: 0, virtual: true }];
+const contaPadrao = () => (contasFin().find(c => c.padrao) || contasFin().find(c => c.tipo !== "caixa") || contasFin()[0]).id;
+const contaNome = id => contasFin().find(c => c.id === id)?.nome || contasFin()[0].nome;
+function pedReceb() {
+  return livePeds().filter(p => stageOf(p) !== "Orçamento").flatMap(p => { const ps = parcelasOf(p); return ps.map((x, i) => ({ id: `ped:${p.id}:${i}`, virtual: true, tipo: "receita", descricao: `Pedido Nº ${p.numero}`, parcela: ps.length > 1 ? `${i + 1}/${ps.length}` : "", contato: cliName(p.cliente), categoria: "Vendas e locações (pedidos)", valorCent: x.valorCent, venc: x.venc, pago: !!x.pago, pagoEm: x.pagoEm || "", conta: x.conta || x.contaPrevista || "", pedido: p.id, idx: i, forma: p.pagamento?.forma || "" })); });
+}
+const allLanc = () => [...S.data.lancamentos, ...pedReceb()];
+const lancById = id => allLanc().find(x => x.id === id);
+const lStatus = x => x.pago ? "pago" : (x.venc < today() ? "vencido" : "aberto");
+function saldoConta(id) {
+  const c = contasFin().find(k => k.id === id); if (!c) return 0;
+  const pad = contaPadrao();
+  const desde = x => !isoOk(c.dataInicial) || String(x.pagoEm) >= c.dataInicial;
+  return centOf(c.saldoInicial) + allLanc().filter(x => x.pago && desde(x)).reduce((s2, x) => s2 + efeitoConta(x, id, pad), 0);
+}
+function efeitoConta(x, id, pad = contaPadrao()) {
+  const v = centOf(x.valorPagoCent ?? x.valorCent);
+  if (x.tipo === "transferencia") return (x.para === id ? v : 0) - (x.de === id ? v : 0);
+  if ((x.conta || pad) !== id) return 0;
+  return x.tipo === "receita" ? v : -v;
+}
+const efeitoGrupo = (x, ids) => ids.reduce((a, id) => a + efeitoConta(x, id), 0);
+const saldoTotal = () => contasFin().reduce((s2, c) => s2 + saldoConta(c.id), 0);
+const valorEf = x => centOf(x.pago ? (x.valorPagoCent ?? x.valorCent) : x.valorCent);
+function finStatusChip(x) {
+  const st = lStatus(x), rec = x.tipo === "receita";
+  if (st === "pago") return `<span class="chip ok">${rec ? "Recebido" : "Pago"}${isoOk(x.pagoEm) ? " " + br(x.pagoEm).slice(0, 5) : ""}</span>`;
+  const d = diffDays(x.venc, today());
+  if (d < 0) return `<span class="chip urg">Vencido ${pl(-d, "dia", "dias")}</span>`;
+  if (d === 0) return `<span class="chip warn">Vence hoje</span>`;
+  return `<span class="chip">Vence ${br(x.venc).slice(0, 5)}</span>`;
+}
+function lancRow(x) {
+  const rec = x.tipo === "receita", st = lStatus(x), ed = can("editarFinanceiro") && canWrite();
+  return `<div class="trow fin-row${st === "vencido" ? " urgent" : ""}${st === "pago" ? " done-soft" : ""}">${ed ? `<button type="button" class="tcheck${x.pago ? " on" : ""}" data-act="fin-quick" data-id="${esc(x.id)}" aria-label="${x.pago ? "Desfazer baixa" : rec ? "Marcar como recebido" : "Marcar como pago"}: ${esc(x.descricao)}">${x.pago ? ic("check") : ""}</button>` : ""}
+    <button type="button" class="trow-main" data-act="fin-open" data-id="${esc(x.id)}"><strong>${esc(x.descricao)}${x.parcela ? ` <span class="sub">(${esc(x.parcela)})</span>` : ""}</strong>
+      <span class="sub">${esc([x.vinculo ? cadNome(x.vinculo) : "", x.contato, x.categoria, x.pago ? contaNome(x.conta) : ""].filter(Boolean).join(" · "))}</span><span class="chips">${finStatusChip(x)}${x.virtual ? '<span class="chip s1">Pedido</span>' : ""}${x.recorrente ? '<span class="chip">Mensal</span>' : ""}</span></button>
+    <span class="fin-val" style="color:${rec ? "var(--ok)" : "var(--late)"}">${rec ? "+" : "−"} ${money(valorEf(x))}</span></div>`;
+}
+function finChart(endYm) {
+  const months = [...Array(6)].map((_, i) => ymAdd(endYm, i - 3));
+  const L = allLanc(), cur = ymOf(today());
+  const data = months.map(m => {
+    const rr = L.filter(x => x.tipo === "receita" && x.pago && ymOf(x.pagoEm) === m).reduce((a, x) => a + valorEf(x), 0);
+    const rp = L.filter(x => x.tipo === "receita" && !x.pago && ymOf(x.venc) === m).reduce((a, x) => a + valorEf(x), 0);
+    const dr = L.filter(x => x.tipo === "despesa" && x.pago && ymOf(x.pagoEm) === m).reduce((a, x) => a + valorEf(x), 0);
+    const dp = L.filter(x => x.tipo === "despesa" && !x.pago && ymOf(x.venc) === m).reduce((a, x) => a + valorEf(x), 0);
+    return { m, rr, rp, dr, dp };
+  });
+  const max = Math.max(1, ...data.map(d => Math.max(d.rr + d.rp, d.dr + d.dp)));
+  const mag = Math.pow(10, Math.floor(Math.log10(max))), f = max / mag, step = mag * (f > 5 ? 2 : f > 2 ? 1 : 0.5), top = Math.ceil(max / step) * step;
+  const W = 720, H = 270, Lm = 76, B = 30, T = 14, ph = H - B - T, band = (W - Lm - 8) / 6, bw = Math.min(30, band * 0.3);
+  const y = v => T + ph - v / top * ph;
+  const bar = (x, a, b, col, tipA, tipB) => { const h1 = y(0) - y(a), h2 = y(a) - y(a + b); return `${a ? `<rect x="${x}" y="${y(a)}" width="${bw}" height="${Math.max(1, h1)}" rx="3" fill="${col}"></rect>` : ""}${b ? `<rect x="${x}" y="${y(a + b)}" width="${bw}" height="${Math.max(1, h2 - (a ? 2 : 0))}" rx="3" fill="${col}" opacity=".38"></rect>` : ""}`; };
+  const ticks = [...Array(Math.round(top / step) + 1)].map((_, i) => i * step);
+  return `<div class="legend" style="margin-bottom:8px"><span class="lg"><i style="background:var(--ok)"></i>Entradas</span><span class="lg"><i style="background:var(--late)"></i>Saídas</span><span class="lg"><i style="background:var(--muted);opacity:.38"></i>Parte clara: ainda previsto (não pago)</span></div>
+    <div class="chart-wrap"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Entradas e saídas por mês" style="width:100%;height:auto">
+    ${ticks.map(v => `<line x1="${Lm}" x2="${W - 8}" y1="${y(v)}" y2="${y(v)}" class="grid"></line><text x="${Lm - 8}" y="${y(v) + 4}" text-anchor="end" class="ax">${compactMoney(v)}</text>`).join("")}
+    ${data.map((d, i) => { const x0 = Lm + band * i + band / 2 - bw - 2; return `${bar(x0, d.rr, d.rp, "var(--ok)")}${bar(x0 + bw + 4, d.dr, d.dp, "var(--late)")}<text x="${Lm + band * i + band / 2}" y="${H - 10}" text-anchor="middle" class="ax${d.m === cur ? " val" : ""}">${monthShort(d.m)}</text>
+      <rect class="hit" x="${Lm + band * i}" y="${T}" width="${band}" height="${ph}" fill="transparent" data-tip="${ymLabel(d.m)}\nEntradas: ${money(d.rr)} recebido${d.rp ? " + " + money(d.rp) + " previsto" : ""}\nSaídas: ${money(d.dr)} pago${d.dp ? " + " + money(d.dp) + " previsto" : ""}\nResultado: ${money(d.rr + d.rp - d.dr - d.dp)}"></rect>`; }).join("")}
+    </svg><div class="ctip" hidden></div></div>
+    <div style="overflow-x:auto;margin-top:10px"><table class="perms rel"><thead><tr><th scope="col">Mês</th>${data.map(d => `<th scope="col" style="text-align:right">${monthShort(d.m)}</th>`).join("")}</tr></thead><tbody>
+      <tr><td>Entradas</td>${data.map(d => `<td style="text-align:right">${money(d.rr + d.rp)}</td>`).join("")}</tr>
+      <tr><td>Saídas</td>${data.map(d => `<td style="text-align:right">${money(d.dr + d.dp)}</td>`).join("")}</tr>
+      <tr><td><strong>Resultado</strong></td>${data.map(d => { const r2 = d.rr + d.rp - d.dr - d.dp; return `<td style="text-align:right;font-weight:700;color:${r2 >= 0 ? "var(--ok)" : "var(--late)"}">${r2 < 0 ? "− " : ""}${money(Math.abs(r2))}</td>`; }).join("")}</tr></tbody></table></div>`;
+}
+function catBars(list, cor) {
+  const by = {}; list.forEach(x => { const k = x.categoria || "Sem categoria"; by[k] = (by[k] || 0) + valorEf(x); });
+  const arr = Object.entries(by).sort((a, b) => b[1] - a[1]), tot = arr.reduce((a, [, v]) => a + v, 0), max = arr[0]?.[1] || 1;
+  return arr.length ? `<div class="stack">${arr.map(([k, v]) => `<div><div style="display:flex;justify-content:space-between;gap:10px;font-size:13.5px"><span>${esc(k)}</span><span class="sub"><b style="color:var(--ink);font-variant-numeric:tabular-nums">${money(v)}</b> · ${pct(v, tot)}</span></div><div style="height:8px;border-radius:99px;background:var(--surface-2);margin-top:5px;overflow:hidden"><div style="height:100%;width:${Math.max(2, v / max * 100)}%;background:${cor};border-radius:99px"></div></div></div>`).join("")}</div>` : '<p class="muted">Nada no mês.</p>';
+}
+function viewFinanceiro() {
+  const tab = S.finTab || "geral", ym = S.finMes || ymOf(today()), L = allLanc();
+  const ed = can("editarFinanceiro") && canWrite();
+  const tabs = `<div class="seg" role="group" aria-label="Financeiro">${[["geral", "Visão geral"], ["receber", "A receber"], ["pagar", "A pagar"], ["extrato", "Extrato"], ["cadastros", "Cadastros"], ["contas", "Contas"]].map(([k, t]) => `<button type="button" data-act="fin-tab" data-v="${k}" aria-pressed="${tab === k}">${t}</button>`).join("")}</div>`;
+  const acts = ed ? `<button type="button" class="btn" style="color:var(--ok)" data-act="fin-new" data-v="receita">${ic("plus")}Receita</button><button type="button" class="btn" style="color:var(--late)" data-act="fin-new" data-v="despesa">${ic("plus")}Despesa</button>` : "";
+  const monthNav = `<div class="month" style="justify-content:flex-start;gap:8px"><button type="button" class="icon-btn" data-act="fin-mes" data-n="-1" aria-label="Mês anterior">${ic("chevL")}</button><h2 class="cap" style="min-width:170px;text-align:center">${ymLabel(ym)}</h2><button type="button" class="icon-btn" data-act="fin-mes" data-n="1" aria-label="Próximo mês">${ic("chevR")}</button>${ym !== ymOf(today()) ? `<button type="button" class="link" data-act="fin-mes" data-n="0">Mês atual</button>` : ""}</div>`;
+  let body = "";
+  if (tab === "geral") {
+    const noMes = x => (x.pago ? ymOf(x.pagoEm) : ymOf(x.venc)) === ym;
+    const rec = L.filter(x => x.tipo === "receita" && noMes(x)), desp = L.filter(x => x.tipo === "despesa" && noMes(x));
+    const sum = l => l.reduce((a, x) => a + valorEf(x), 0);
+    const recR = sum(rec.filter(x => x.pago)), recA = sum(rec.filter(x => !x.pago)), despR = sum(desp.filter(x => x.pago)), despA = sum(desp.filter(x => !x.pago));
+    const venR = L.filter(x => x.tipo === "receita" && lStatus(x) === "vencido"), venP = L.filter(x => x.tipo === "despesa" && lStatus(x) === "vencido");
+    const fimMes = ymAdd(ym, 1) + "-01";
+    const prev = saldoTotal() + L.filter(x => !x.pago && x.venc < fimMes).reduce((a, x) => a + (x.tipo === "receita" ? 1 : -1) * valorEf(x), 0);
+    body = `${venR.length || venP.length ? `<div class="alerts">${venR.length ? `<button type="button" class="alert late" data-act="fin-go" data-v="receber" data-f="vencido">${ic("alert")}${pl(venR.length, "recebimento vencido", "recebimentos vencidos")} · ${money(sum(venR))}</button>` : ""}${venP.length ? `<button type="button" class="alert late" data-act="fin-go" data-v="pagar" data-f="vencido">${ic("alert")}${pl(venP.length, "conta vencida a pagar", "contas vencidas a pagar")} · ${money(sum(venP))}</button>` : ""}</div>` : ""}
+      ${monthNav}
+      <div class="kpis">
+        <div class="kpi"><span>Saldo em contas hoje</span><strong style="color:${saldoTotal() < 0 ? "var(--late)" : "var(--ink)"}">${money(saldoTotal())}</strong><small>${contasFin().length === 1 ? esc(contasFin()[0].nome) : pl(contasFin().length, "conta", "contas")}</small></div>
+        <div class="kpi"><span>Entradas do mês</span><strong style="color:var(--ok)">${money(recR + recA)}</strong><small>${money(recR)} recebido · ${money(recA)} a receber</small></div>
+        <div class="kpi"><span>Saídas do mês</span><strong style="color:var(--late)">${money(despR + despA)}</strong><small>${money(despR)} pago · ${money(despA)} a pagar</small></div>
+        <div class="kpi"><span>Resultado do mês</span><strong style="color:${recR + recA - despR - despA >= 0 ? "var(--ok)" : "var(--late)"}">${money(recR + recA - despR - despA)}</strong><small>Saldo previsto no fim do mês: ${money(prev)}</small></div></div>
+      <section class="card"><div class="sec-h"><h2>Saldo por conta</h2>${ed ? `<button type="button" class="btn" data-act="fin-transf">⇄ Transferir entre contas</button>` : ""}</div>
+        <div class="acc-grid">${contasFin().map(c => `<button type="button" class="acc" data-act="fin-acc" data-id="${esc(c.id)}"><span class="acc-ic ${c.tipo === "caixa" ? "cx" : ""}" style="${c.tipo === "caixa" ? "" : `background:${/santander/i.test(c.nome) ? "#c8102e" : /sicoob/i.test(c.nome) ? "#00897b" : "var(--accent)"}`}">${c.tipo === "caixa" ? "R$" : esc(initials(c.nome))}</span><span class="acc-nm">${esc(c.nome)}${c.padrao ? ' <span class="chip">principal</span>' : ""}</span><strong style="color:${saldoConta(c.id) < 0 ? "var(--late)" : "var(--ink)"}">${money(saldoConta(c.id))}</strong></button>`).join("")}</div></section>
+      <section class="card"><div class="sec-h"><h2>Fluxo de caixa</h2><span class="tip">3 meses antes e 2 depois de ${ymLabel(ym)}</span></div>${finChart(ym)}</section>
+      <section class="card"><div class="sec-h"><h2>Demonstrativo do mês (DRE simplificado)</h2><span class="tip">regime de caixa: o que foi recebido e pago no mês</span></div>${dreTable(L, ym)}</section>
+      ${desp.some(x => x.vinculo) ? `<section class="card"><div class="sec-h"><h2>Gastos do mês por carro, funcionário e material</h2><button type="button" class="link" data-act="fin-tab" data-v="cadastros">Ver cadastros</button></div>${cadBars(desp.filter(x => x.vinculo))}</section>` : ""}
+      <div class="grid2"><section class="card"><h2 style="margin-bottom:12px">Entradas por categoria</h2>${catBars(rec, "var(--ok)")}</section><section class="card"><h2 style="margin-bottom:12px">Saídas por categoria</h2>${catBars(desp, "var(--late)")}</section></div>
+      <div class="grid2"><section class="card"><div class="sec-h"><h2>Próximos recebimentos</h2><button type="button" class="link" data-act="fin-tab" data-v="receber">Ver todos</button></div><div class="list">${L.filter(x => x.tipo === "receita" && !x.pago).sort((a, b) => a.venc.localeCompare(b.venc)).slice(0, 6).map(lancRow).join("") || emptyBox("Nada a receber.")}</div></section>
+      <section class="card"><div class="sec-h"><h2>Próximos pagamentos</h2><button type="button" class="link" data-act="fin-tab" data-v="pagar">Ver todos</button></div><div class="list">${L.filter(x => x.tipo === "despesa" && !x.pago).sort((a, b) => a.venc.localeCompare(b.venc)).slice(0, 6).map(lancRow).join("") || emptyBox("Nada a pagar.")}</div></section></div>`;
+  } else if (tab === "receber" || tab === "pagar") {
+    const tipo = tab === "receber" ? "receita" : "despesa", fl = S.finFiltro || "mes", q = norm(S.search);
+    let l = L.filter(x => x.tipo === tipo);
+    if (fl === "mes") l = l.filter(x => ymOf(x.venc) === ym);
+    if (fl === "vencido") l = l.filter(x => lStatus(x) === "vencido");
+    if (fl === "aberto") l = l.filter(x => !x.pago);
+    if (fl === "pago") l = l.filter(x => x.pago && ymOf(x.pagoEm) === ym);
+    if (q) l = l.filter(x => norm([x.descricao, x.contato, x.categoria].join(" ")).includes(q));
+    if (S.finContaL && S.finContaL !== "todas") l = l.filter(x => (x.conta || contaPadrao()) === S.finContaL);
+    l.sort((a, b) => a.venc.localeCompare(b.venc));
+    const tot = l.reduce((a, x) => a + valorEf(x), 0), ab = l.filter(x => !x.pago).reduce((a, x) => a + valorEf(x), 0);
+    const filtros = [["mes", "Vencimento no mês"], ["aberto", "Todos em aberto"], ["vencido", "Vencidos"], ["pago", tipo === "receita" ? "Recebidos no mês" : "Pagos no mês"]];
+    body = `${fl === "mes" || fl === "pago" ? monthNav : ""}<div class="toolbar"><div class="fchips" role="group" aria-label="Filtro">${filtros.map(([k, t]) => `<button type="button" data-act="fin-filtro" data-v="${k}" aria-pressed="${fl === k}">${t}</button>`).join("")}</div>
+      <label class="search" for="fin-cl" style="flex:0 1 200px;min-width:160px">Conta<select id="fin-cl" style="border:0;background:none;padding:10px 0;width:100%;color:var(--ink)"><option value="todas">Todas</option>${contasFin().map(c => `<option value="${esc(c.id)}"${S.finContaL === c.id ? " selected" : ""}>${esc(c.nome)}</option>`).join("")}</select></label>
+      <label class="search" for="q">${ic("search")}<input id="q" type="search" placeholder="Buscar descrição, ${tipo === "receita" ? "cliente" : "fornecedor"} ou categoria" value="${esc(S.search)}" autocomplete="off"></label></div>
+      <p class="tip">${pl(l.length, "lançamento", "lançamentos")} · total ${money(tot)}${ab ? ` · <b style="color:${tipo === "receita" ? "var(--ok)" : "var(--late)"}">${money(ab)} ${tipo === "receita" ? "a receber" : "a pagar"}</b>` : ""}. Toque no círculo para dar baixa.</p>
+      <div class="list">${l.map(lancRow).join("") || emptyBox("Nenhum lançamento aqui.")}</div>`;
+  } else if (tab === "extrato") {
+    const cs = contasFin(), cid = S.finConta || "todas";
+    const pad = contaPadrao();
+    const ids = cid === "todas" ? cs.map(c => c.id) : [cid];
+    const toca = x => x.tipo === "transferencia" ? (ids.includes(x.de) || ids.includes(x.para)) : ids.includes(x.conta || pad);
+    const pagos = L.filter(x => x.pago && toca(x) && ymOf(x.pagoEm) === ym).sort((a, b) => String(a.pagoEm).localeCompare(String(b.pagoEm)) || String(a.criadoEm || "").localeCompare(String(b.criadoEm || "")));
+    const ini = cs.filter(c => ids.includes(c.id)).reduce((a, c) => a + centOf(c.saldoInicial) + L.filter(x => x.pago && (!isoOk(c.dataInicial) || String(x.pagoEm) >= c.dataInicial) && String(x.pagoEm) < ym + "-01").reduce((b2, x) => b2 + efeitoConta(x, c.id, pad), 0), 0);
+    const entM = pagos.reduce((a, x) => a + Math.max(0, efeitoGrupo(x, ids)), 0), saiM = pagos.reduce((a, x) => a + Math.min(0, efeitoGrupo(x, ids)), 0);
+    let run = ini;
+    body = `${monthNav}<div class="fchips" role="group" aria-label="Conta"><button type="button" data-act="fin-conta" data-v="todas" aria-pressed="${cid === "todas"}">Todas as contas</button>${cs.map(c => `<button type="button" data-act="fin-conta" data-v="${esc(c.id)}" aria-pressed="${cid === c.id}">${esc(c.nome)}</button>`).join("")}</div>
+      <section class="card"><div style="overflow-x:auto"><table class="perms rel ext"><thead><tr><th scope="col">Data</th><th scope="col">Descrição</th><th scope="col">Conta</th><th scope="col" style="text-align:right">Valor</th><th scope="col" style="text-align:right">Saldo</th></tr></thead><tbody>
+        <tr><td>${br(ym + "-01")}</td><td colspan="3" class="sub">Saldo anterior</td><td style="text-align:right;font-weight:700">${money(ini)}</td></tr>
+        ${pagos.map(x => { const v = efeitoGrupo(x, ids); run += v; const tr = x.tipo === "transferencia"; return `<tr><td>${br(x.pagoEm)}</td><td><button type="button" class="link" style="padding:0;text-align:left" data-act="fin-open" data-id="${esc(x.id)}">${tr ? "⇄ Transferência" : esc(x.descricao)}${x.parcela ? " (" + esc(x.parcela) + ")" : ""}</button><div class="sub">${tr ? esc(contaNome(x.de) + " → " + contaNome(x.para)) + (x.descricao ? " · " + esc(x.descricao) : "") : esc([x.contato, x.categoria].filter(Boolean).join(" · "))}</div></td><td>${tr ? esc(contaNome(x.de)) + " → " + esc(contaNome(x.para)) : esc(contaNome(x.conta))}</td><td style="text-align:right;color:${v > 0 ? "var(--ok)" : v < 0 ? "var(--late)" : "var(--muted)"};font-weight:600">${v > 0 ? "+ " : v < 0 ? "− " : ""}${money(Math.abs(v || valorEf(x)))}${v === 0 ? '<div class="sub">entre contas</div>' : ""}</td><td style="text-align:right">${money(run)}</td></tr>`; }).join("")}
+        <tr><td></td><td colspan="2" class="sub">Entradas ${money(entM)} · Saídas ${money(Math.abs(saiM))}</td><td></td><td></td></tr>
+        <tr><td></td><td colspan="3"><strong>Saldo no fim do período</strong></td><td style="text-align:right;font-weight:800">${money(run)}</td></tr></tbody></table></div></section>`;
+  } else if (tab === "cadastros") {
+    body = viewCadastros(ym, monthNav, ed);
+  } else {
+    body = `<section class="card"><div class="sec-h"><h2>Contas bancárias e caixa</h2>${ed ? `<button type="button" class="btn primary" data-act="fin-conta-new">${ic("plus")}Nova conta</button>` : ""}</div>
+      <div class="list">${contasFin().map(c => `<div class="row" style="cursor:default"><span class="avatar">${ic("money")}</span><span class="row-main"><strong>${esc(c.nome)}</strong><span class="sub">${c.virtual ? "Conta padrão. Cadastre suas contas bancárias para separar os saldos." : `Saldo inicial ${money(c.saldoInicial)}${isoOk(c.dataInicial) ? " em " + br(c.dataInicial) : ""}`}</span></span><span class="row-end" style="color:${saldoConta(c.id) < 0 ? "var(--late)" : "var(--ink)"}">${money(saldoConta(c.id))}</span>${ed && !c.virtual ? `<button type="button" class="icon-btn" data-act="fin-conta-edit" data-id="${esc(c.id)}" aria-label="Editar ${esc(c.nome)}">${ic("edit")}</button>` : ""}</div>`).join("")}</div>
+      <p class="tip" style="margin-top:10px">Saldo total: <strong>${money(saldoTotal())}</strong></p></section>`;
+  }
+  return `<div class="toolbar">${tabs}<span style="flex:1"></span>${acts}</div>${body}`;
+}
+function vincSel(val) {
+  const grp = Object.entries(CAD).map(([k, d]) => { const l = cadAtivos(k).concat(val && cadById(val)?.tipo === k && cadById(val).inativo ? [cadById(val)] : []); return l.length ? `<optgroup label="${esc(d.t)}">${l.map(c => `<option value="${esc(c.id)}"${c.id === val ? " selected" : ""}>${esc(c.nome)}${c.detalhe ? " · " + esc(c.detalhe) : ""}</option>`).join("")}</optgroup>` : ""; }).join("");
+  return `<label for="f-vinculo">Ligado a (carro, funcionário, material)<select id="f-vinculo" name="vinculo"><option value="">Nenhum</option>${grp}</select>${grp ? "" : `<span class="tip" style="margin:4px 0 0">Cadastre em Financeiro › Cadastros.</span>`}</label>`;
+}
+const gastoCad = (id, filt = () => true) => S.data.lancamentos.filter(x => x.tipo === "despesa" && x.vinculo === id && filt(x)).reduce((a, x) => a + valorEf(x), 0);
+function cadBars(list) {
+  const by = {}; list.forEach(x => { by[x.vinculo] = (by[x.vinculo] || 0) + valorEf(x); });
+  const arr = Object.entries(by).sort((a, b) => b[1] - a[1]), max = arr[0]?.[1] || 1, tot = arr.reduce((a, [, v]) => a + v, 0);
+  return `<div class="stack">${arr.map(([id, v]) => `<button type="button" class="cadbar" data-act="cad-open" data-id="${esc(id)}"><div style="display:flex;justify-content:space-between;gap:10px;font-size:13.5px"><span>${esc(cadNome(id) || "(removido)")} <span class="sub">${esc(CAD[cadById(id)?.tipo]?.s || "")}</span></span><span class="sub"><b style="color:var(--ink);font-variant-numeric:tabular-nums">${money(v)}</b> · ${pct(v, tot)}</span></div><div style="height:8px;border-radius:99px;background:var(--surface-2);margin-top:5px;overflow:hidden"><div style="height:100%;width:${Math.max(2, v / max * 100)}%;background:var(--late);border-radius:99px"></div></div></button>`).join("")}</div>`;
+}
+function viewCadastros(ym, monthNav, ed) {
+  const noMes = x => (x.pago ? ymOf(x.pagoEm) : ymOf(x.venc)) === ym, ano = ym.slice(0, 4), noAno = x => (x.pago ? x.pagoEm : x.venc).slice(0, 4) === ano;
+  const sec = (k, d) => {
+    const l = S.data.cadastros.filter(c => c.tipo === k).sort((a, b) => (a.inativo ? 1 : 0) - (b.inativo ? 1 : 0) || String(a.nome).localeCompare(String(b.nome), "pt-BR"));
+    const totM = l.reduce((a, c) => a + gastoCad(c.id, noMes), 0);
+    return `<section class="card"><div class="sec-h"><h2>${d.ic} ${esc(d.t)}</h2>${ed ? `<button type="button" class="btn" data-act="cad-new" data-v="${k}">${ic("plus")}${esc(d.s)}</button>` : ""}</div>
+      <div class="list">${l.map(c => { const m = gastoCad(c.id, noMes), a = gastoCad(c.id, noAno); return `<button type="button" class="row" data-act="cad-open" data-id="${esc(c.id)}"><span class="row-main"><strong>${esc(c.nome)}${c.inativo ? ' <span class="chip">inativo</span>' : ""}</strong><span class="sub">${esc([c.detalhe, `${ano}: ${money(a)}`].filter(Boolean).join(" · "))}</span></span><span class="row-end" style="text-align:right;color:${m ? "var(--late)" : "var(--muted)"}">${money(m)}<br><span class="sub">no mês</span></span>${ic("chevR")}</button>`; }).join("") || emptyBox(`Nenhum ${d.s.toLowerCase()} cadastrado.`)}</div>
+      ${l.length ? `<p class="tip" style="margin-top:8px">Total do mês: <strong>${money(totM)}</strong></p>` : ""}</section>`;
+  };
+  const extras = S.data.cadastros.filter(c => c.tipo === "categoria").sort((a, b) => String(a.nome).localeCompare(String(b.nome), "pt-BR"));
+  return `${monthNav}<p class="tip">Cadastre carros, funcionários, materiais e outros gastos. Ao lançar uma despesa, escolha em <b>Ligado a</b> e o sistema soma quanto cada um custa por mês.</p>
+    <div class="grid2">${Object.entries(CAD).map(([k, d]) => sec(k, d)).join("")}</div>
+    <section class="card"><div class="sec-h"><h2>Categorias de despesa próprias</h2>${ed ? `<button type="button" class="btn" data-act="cad-new" data-v="categoria">${ic("plus")}Categoria</button>` : ""}</div>
+      <p class="tip">Além das categorias padrão (${esc(CAT_DESP.slice(0, 4).join(", "))}…). As novas aparecem na hora de lançar uma despesa.</p>
+      <div class="fchips">${extras.map(c => `<button type="button" data-act="${ed ? "cad-edit" : "noop"}" data-id="${esc(c.id)}">${esc(c.nome)} · ${money(S.data.lancamentos.filter(x => x.tipo === "despesa" && x.categoria === c.nome && noMes(x)).reduce((a, x) => a + valorEf(x), 0))}</button>`).join("") || '<span class="muted">Nenhuma ainda.</span>'}</div></section>`;
+}
+function shCadastro(id) {
+  return {
+    title: () => cadById(id)?.nome || "Cadastro",
+    body: () => {
+      const c = cadById(id); if (!c) return gone();
+      const d = CAD[c.tipo] || CAD.outro;
+      const L = S.data.lancamentos.filter(x => x.tipo === "despesa" && x.vinculo === id).sort((a, b) => String(b.pago ? b.pagoEm : b.venc).localeCompare(String(a.pago ? a.pagoEm : a.venc)));
+      const cur = ymOf(today()), months = [...Array(6)].map((_, i) => ymAdd(cur, i - 5));
+      const by = months.map(m => [m, L.filter(x => ymOf(x.pago ? x.pagoEm : x.venc) === m).reduce((a, x) => a + valorEf(x), 0)]), max = Math.max(1, ...by.map(b => b[1]));
+      const cats = {}; L.filter(x => (x.pago ? x.pagoEm : x.venc).slice(0, 4) === cur.slice(0, 4)).forEach(x => { const k = x.categoria || "Sem categoria"; cats[k] = (cats[k] || 0) + valorEf(x); });
+      const ab = L.filter(x => !x.pago).reduce((a, x) => a + valorEf(x), 0);
+      return `<div class="hero"><div class="chips"><span class="chip">${d.ic} ${esc(d.s)}</span>${c.inativo ? '<span class="chip">inativo</span>' : ""}</div><strong style="font-size:18px">${esc(c.nome)}</strong>${c.detalhe ? `<div class="sub">${esc(d.det)}: ${esc(c.detalhe)}</div>` : ""}
+          <div class="big" style="color:var(--late)">${money(by.at(-1)[1])}</div><div class="sub">gasto em ${ymLabel(cur)} · ${money(gastoCad(id, x => (x.pago ? x.pagoEm : x.venc).slice(0, 4) === cur.slice(0, 4)))} no ano${ab ? ` · ${money(ab)} a pagar` : ""}</div></div>
+        ${can("editarFinanceiro") && canWrite() ? `<button type="button" class="btn primary block" data-act="cad-desp" data-id="${esc(id)}">${ic("plus")}Lançar despesa para ${esc(c.nome)}</button>` : ""}
+        <h3 class="sec">Últimos 6 meses</h3><div class="stack">${by.map(([m, v]) => `<div><div style="display:flex;justify-content:space-between;font-size:13.5px"><span>${ymLabel(m)}</span><b style="font-variant-numeric:tabular-nums">${money(v)}</b></div><div style="height:8px;border-radius:99px;background:var(--surface-2);margin-top:5px;overflow:hidden"><div style="height:100%;width:${v ? Math.max(2, v / max * 100) : 0}%;background:var(--late);border-radius:99px"></div></div></div>`).join("")}</div>
+        ${Object.keys(cats).length ? `<h3 class="sec">Por categoria no ano</h3><dl class="facts">${Object.entries(cats).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${money(v)}</dd></div>`).join("")}</dl>` : ""}
+        ${c.obs ? `<p class="note">${esc(c.obs)}</p>` : ""}
+        <h3 class="sec">Despesas</h3><div class="list">${L.slice(0, 60).map(lancRow).join("") || emptyBox("Nenhuma despesa ligada ainda.")}</div>`;
+    },
+    foot: () => can("editarFinanceiro") && canWrite() && cadById(id) ? `<button type="button" class="btn primary" data-act="cad-edit" data-id="${esc(id)}">${ic("edit")}Editar</button>` : ""
+  };
+}
+function shFormCad(tipo, id) {
+  const r = id ? cadById(id) : { tipo }, t = r.tipo, cat = t === "categoria", d = CAD[t] || {};
+  return {
+    form: true,
+    title: () => cat ? (id ? "Editar categoria" : "Nova categoria de despesa") : (id ? "Editar " : "Cadastrar ") + (d.s || "").toLowerCase(),
+    body: () => `<form id="sheet-form" class="form" novalidate>
+      ${fld(cat ? "Nome da categoria *" : "Nome *", "nome", r.nome, `required maxlength="80" placeholder="${cat ? "Ex.: Alimentação da equipe" : esc(d.ph)}"`, "wide")}
+      ${cat ? "" : fld(d.det, "detalhe", r.detalhe, `maxlength="80" placeholder="${esc(d.phd)}"`, "wide")}
+      ${cat ? "" : area("Observações", "obs", r.obs, 2)}
+      ${id && !cat ? `<label class="wide" style="display:flex;align-items:center;gap:10px;color:var(--ink)"><input type="checkbox" name="inativo" value="sim"${r.inativo ? " checked" : ""} style="width:20px;min-height:20px"> Inativo (vendido, desligado, não usa mais). O histórico continua.</label>` : ""}</form>`,
+    foot: () => `${id && isAdmin() && (cat || !S.data.lancamentos.some(x => x.vinculo === id)) ? `<button type="button" class="btn danger" data-act="cad-del" data-id="${esc(id)}">Excluir</button>` : ""}${saveFoot(id ? "Salvar" : "Cadastrar")}`,
+    mount: w => w.querySelector("#sheet-form").addEventListener("submit", async e => {
+      e.preventDefault();
+      const v = formVals(e.target);
+      if (!v.nome) { toast("Informe o nome.", true); return; }
+      const dup = S.data.cadastros.find(c => c.tipo === t && c.id !== id && norm(c.nome) === norm(v.nome)) || (cat && CAT_DESP.some(c => norm(c) === norm(v.nome)));
+      if (dup) { toast("Já existe um cadastro com esse nome.", true); return; }
+      const old = r.nome;
+      const saved = await guard(() => saveRec("cadastros", { ...r, tipo: t, nome: v.nome, detalhe: v.detalhe || "", obs: v.obs || "", inativo: !!v.inativo }, id ? "Editou o cadastro" : "Cadastrou"));
+      if (!saved) return;
+      if (cat && id && old !== v.nome) await guard(async () => { for (const x of S.data.lancamentos.filter(x => x.tipo === "despesa" && x.categoria === old)) await putRec("lancamentos", { ...x, categoria: v.nome }); });
+      closeSheet(); toast(id ? "Cadastro atualizado." : "Cadastrado.");
+    })
+  };
+}
+function shLanc(tipo, id, preset = {}) {
+  const r = id ? S.data.lancamentos.find(x => x.id === id) : { tipo, venc: today(), conta: contaPadrao(), categoria: preset.vinculo && cadById(preset.vinculo) ? CAD[cadById(preset.vinculo).tipo]?.cat || "" : "", vinculo: preset.vinculo || "" };
+  const t = r.tipo || tipo, rec = t === "receita";
+  const cats = rec ? CAT_REC.filter(c => c !== "Vendas e locações (pedidos)") : catsDesp();
+  const contatos = [...new Set(S.data.lancamentos.filter(x => x.tipo === t).map(x => x.contato).filter(Boolean).concat(rec ? S.data.clientes.map(c => c.nome) : []))].sort();
+  return {
+    form: true,
+    title: () => id ? (rec ? "Editar receita" : "Editar despesa") : (rec ? "Nova receita" : "Nova despesa"),
+    body: () => `<form id="sheet-form" class="form" novalidate>
+      ${fld("Descrição *", "descricao", r.descricao, `required maxlength="120" placeholder="${rec ? "Ex.: Locação de painel para evento" : "Ex.: Compra de módulos P3"}"`, "wide")}
+      ${fld(id ? "Valor (R$) *" : "Valor total (R$) *", "valor", r.valorCent ? fmtInput(r.valorCent) : "", 'required inputmode="decimal" placeholder="0,00"')}
+      ${fld("Vencimento *", "venc", r.venc, 'type="date" required')}
+      ${sel("Categoria", "categoria", [["", "Escolha a categoria"], ...[...new Set([...cats, ...(r.categoria ? [r.categoria] : [])])].map(c => [c, c])], r.categoria || "")}
+      ${rec ? "" : vincSel(r.vinculo)}
+      ${fld(rec ? "Cliente / origem" : "Fornecedor / favorecido", "contato", r.contato, 'list="fin-contatos" autocomplete="off"')}<datalist id="fin-contatos">${contatos.map(n => `<option value="${esc(n)}"></option>`).join("")}</datalist>
+      ${sel("Forma de pagamento", "forma", [["", "—"], ...FORMAS_PAG.map(x => [x, x])], r.forma || "")}
+      ${sel("Conta", "conta", contasFin().map(c => [c.id, c.nome]), r.conta || contaPadrao())}
+      ${id ? "" : `<fieldset class="wide"><legend>Repetição</legend><div class="radios">${[["unica", "Uma vez"], ["parcelado", "Parcelado"], ["mensal", "Repetir todo mês"]].map(([k, tt], i) => `<label><input type="radio" name="rep" value="${k}"${i === 0 ? " checked" : ""}>${tt}</label>`).join("")}</div></fieldset>
+        <div class="wide" id="rep-box" hidden>${fld("Quantas vezes", "vezes", "2", 'type="number" min="2" max="60" inputmode="numeric"')}<p class="tip" id="rep-tip" style="margin:6px 0 0"></p></div>
+        <label class="wide" style="display:flex;align-items:center;gap:10px;color:var(--ink)"><input type="checkbox" name="jaPago" value="sim" style="width:20px;min-height:20px"> Já ${rec ? "recebido" : "pago"} (dá baixa na 1ª parcela com a data de vencimento)</label>`}
+      ${area("Observações", "obs", r.obs, 2)}</form>`,
+    foot: () => id ? `${isAdmin() || can("editarFinanceiro") ? `<button type="button" class="btn danger" data-act="fin-del" data-id="${esc(id)}">Excluir</button>` : ""}${saveFoot("Salvar")}` : saveFoot(rec ? "Lançar receita" : "Lançar despesa"),
+    mount: w => {
+      const f = w.querySelector("#sheet-form");
+      const sync = () => { const box = f.querySelector("#rep-box"); if (!box) return; const rep = f.elements.rep.value; box.hidden = rep === "unica"; const n = parseInt(f.elements.vezes.value, 10) || 2, v = parseMoney(f.elements.valor.value); f.querySelector("#rep-tip").textContent = rep === "parcelado" ? (Number.isFinite(v) ? `${n}x de ${money(Math.floor(v / n))}, uma por mês a partir do vencimento.` : "O valor total é dividido nas parcelas, uma por mês.") : rep === "mensal" ? (Number.isFinite(v) ? `${n} lançamentos de ${money(v)}, um por mês (ex.: aluguel, internet).` : "O mesmo valor se repete todo mês.") : ""; };
+      f.addEventListener("input", sync); f.addEventListener("change", sync); sync();
+      f.elements.vinculo?.addEventListener("change", () => { const c = cadById(f.elements.vinculo.value); if (c && CAD[c.tipo] && (!f.elements.categoria.value || Object.values(CAD).some(k => k.cat === f.elements.categoria.value))) f.elements.categoria.value = CAD[c.tipo].cat; });
+      f.addEventListener("submit", async e => {
+        e.preventDefault();
+        const v = formVals(f), val = parseMoney(v.valor);
+        if (!v.descricao) { toast("Escreva a descrição.", true); return; }
+        if (!Number.isFinite(val) || val <= 0) { toast("Informe o valor, por exemplo 1.500,00.", true); return; }
+        if (!isoOk(v.venc)) { toast("Informe o vencimento.", true); return; }
+        const base = { tipo: t, descricao: v.descricao, categoria: v.categoria || "", vinculo: rec ? "" : (v.vinculo || ""), contato: v.contato || "", forma: v.forma || "", conta: v.conta || contaPadrao(), obs: v.obs || "" };
+        if (id) { if (await guard(() => saveRec("lancamentos", { ...r, ...base, valorCent: val, venc: v.venc }, "Editou o lançamento"), "Lançamento atualizado.")) closeSheet(); return; }
+        const rep = v.rep || "unica", n = rep === "unica" ? 1 : Math.min(60, Math.max(2, parseInt(v.vezes, 10) || 2));
+        const vals = rep === "parcelado" ? (() => { const b = Math.floor(val / n), rest = val - b * n; return [...Array(n)].map((_, i) => b + (i === 0 ? rest : 0)); })() : [...Array(n)].fill(val);
+        const datas = genParcelas(val, n, v.venc, 30).map(x => x.venc), grupo = n > 1 ? newId() : "";
+        const ok = await guard(async () => { for (let i = 0; i < n; i++) await saveRec("lancamentos", { ...base, valorCent: vals[i], venc: datas[i], grupo, parcela: n > 1 && rep === "parcelado" ? `${i + 1}/${n}` : "", recorrente: rep === "mensal", pago: !!(v.jaPago && i === 0), pagoEm: v.jaPago && i === 0 ? v.venc : "", valorPagoCent: v.jaPago && i === 0 ? vals[0] : null }, n > 1 ? `Lançou (${rep === "parcelado" ? "parcela " + (i + 1) + "/" + n : "mês " + (i + 1) + " de " + n})` : "Lançou"); });
+        if (ok) { closeSheet(); toast(n > 1 ? `${n} lançamentos criados.` : (rec ? "Receita lançada." : "Despesa lançada.")); }
+      });
+    }
+  };
+}
+function shLancView(id) {
+  return {
+    title: () => { const x = lancById(id); return x ? (x.tipo === "receita" ? "Receita" : "Despesa") : "Lançamento"; },
+    body: () => {
+      const x = lancById(id); if (!x) return gone();
+      if (x.tipo === "transferencia") return `<div class="hero"><strong style="font-size:18px">⇄ Transferência entre contas</strong><div class="big">${money(valorEf(x))}</div><div class="sub">${esc(contaNome(x.de))} → ${esc(contaNome(x.para))} em ${br(x.pagoEm)}</div></div>${x.descricao ? `<p class="note">${esc(x.descricao)}</p>` : ""}${histBlock(x)}`;
+      const rec = x.tipo === "receita", ed = can("editarFinanceiro") && canWrite();
+      const grp = x.grupo ? S.data.lancamentos.filter(k => k.grupo === x.grupo).sort((a, b) => a.venc.localeCompare(b.venc)) : [];
+      return `<div class="hero"><div class="chips">${finStatusChip(x)}${x.virtual ? '<span class="chip s1">Parcela de pedido</span>' : ""}</div><strong style="font-size:18px">${esc(x.descricao)}${x.parcela ? " (" + esc(x.parcela) + ")" : ""}</strong><div class="big" style="color:${rec ? "var(--ok)" : "var(--late)"}">${rec ? "+" : "−"} ${money(valorEf(x))}</div></div>
+        <dl class="facts"><div><dt>Vencimento</dt><dd>${br(x.venc)}</dd></div><div><dt>${rec ? "Recebido em" : "Pago em"}</dt><dd>${x.pago ? br(x.pagoEm) : "—"}</dd></div><div><dt>Categoria</dt><dd>${esc(x.categoria || "—")}</dd></div>${x.vinculo ? `<div><dt>${esc(CAD[cadById(x.vinculo)?.tipo]?.s || "Ligado a")}</dt><dd><button type="button" class="link" style="padding:0" data-act="cad-open" data-id="${esc(x.vinculo)}">${esc(cadNome(x.vinculo) || "(removido)")}</button></dd></div>` : ""}<div><dt>${rec ? "Cliente" : "Fornecedor"}</dt><dd>${esc(x.contato || "—")}</dd></div><div><dt>Conta</dt><dd>${esc(contaNome(x.conta))}</dd></div><div><dt>Forma</dt><dd>${esc(x.forma || "—")}</dd></div></dl>
+        ${x.obs ? `<p class="note">${esc(x.obs)}</p>` : ""}
+        ${x.virtual && can("pedidos") ? `<button type="button" class="btn block" data-act="open-pedido" data-id="${esc(x.pedido)}">Abrir pedido</button>` : ""}
+        ${ed ? `<button type="button" class="btn ${x.pago ? "" : "primary"} block" data-act="${x.pago ? "fin-quick" : "fin-baixa"}" data-id="${esc(id)}">${ic("check")}${x.pago ? "Desfazer baixa" : rec ? "Registrar recebimento" : "Registrar pagamento"}</button>` : ""}
+        ${grp.length > 1 ? `<h3 class="sec">${x.recorrente ? "Repetições" : "Todas as parcelas"}</h3><div class="list">${grp.map(lancRow).join("")}</div>` : ""}
+        ${x.virtual ? "" : histBlock(x)}`;
+    },
+    foot: () => { const x = lancById(id); if (!x || x.virtual || !can("editarFinanceiro") || !canWrite()) return ""; return x.tipo === "transferencia" ? `<button type="button" class="btn danger" data-act="fin-del" data-id="${esc(id)}">Excluir transferência</button>` : `<button type="button" class="btn primary" data-act="fin-edit" data-id="${esc(id)}">${ic("edit")}Editar</button>`; }
+  };
+}
+function shBaixa(id) {
+  const x = lancById(id), rec = x?.tipo === "receita";
+  return {
+    form: true,
+    title: () => rec ? "Registrar recebimento" : "Registrar pagamento",
+    body: () => !x ? gone() : `<form id="sheet-form" class="form" novalidate><p class="wide" style="margin:0"><strong>${esc(x.descricao)}${x.parcela ? " (" + esc(x.parcela) + ")" : ""}</strong> · vencimento ${br(x.venc)} · ${money(x.valorCent)}</p>
+      ${fld("Data *", "data", today(), 'type="date" required')}${fld("Valor " + (rec ? "recebido" : "pago") + " (R$) *", "valor", fmtInput(x.valorCent), 'inputmode="decimal" required')}
+      ${sel("Conta", "conta", contasFin().map(c => [c.id, c.nome]), x.conta || contaPadrao(), "", "wide")}
+      <p class="tip wide">Se o valor for diferente (juros, multa ou desconto), coloque o valor que realmente ${rec ? "entrou" : "saiu"}.</p></form>`,
+    foot: () => saveFoot(rec ? "Confirmar recebimento" : "Confirmar pagamento"),
+    mount: w => w.querySelector("#sheet-form")?.addEventListener("submit", async e => {
+      e.preventDefault();
+      const v = formVals(e.target), val = parseMoney(v.valor);
+      if (!isoOk(v.data)) { toast("Informe a data.", true); return; }
+      if (!Number.isFinite(val) || val <= 0) { toast("Valor inválido.", true); return; }
+      if (await baixar(id, true, { data: v.data, valor: val, conta: v.conta })) closeSheet();
+    })
+  };
+}
+async function baixar(id, pagar, o = {}) {
+  const x = lancById(id); if (!x || !can("editarFinanceiro") || !canWrite()) return false;
+  const data = o.data || today(), conta = o.conta || x.conta || x.contaPrevista || contaPadrao(), rec = x.tipo === "receita";
+  if (x.virtual) {
+    const p2 = ped(x.pedido); if (!p2) return false;
+    const ps = parcelasOf(p2).map(k => ({ ...k })), k = ps[x.idx]; if (!k) return false;
+    k.pago = pagar; k.pagoEm = pagar ? data : ""; k.conta = pagar ? conta : "";
+    return guard(() => saveRec("pedidos", { ...p2, pagamento: { ...p2.pagamento, parcelas: ps } }, pagar ? `Recebeu ${x.parcela ? "parcela " + x.parcela : "pagamento"} (${money(k.valorCent)}) no financeiro` : "Desfez recebimento no financeiro"), pagar ? "Recebimento registrado." : "Baixa desfeita.");
+  }
+  const r = S.data.lancamentos.find(k => k.id === id);
+  return guard(() => saveRec("lancamentos", { ...r, pago: pagar, pagoEm: pagar ? data : "", conta, valorPagoCent: pagar ? (o.valor ?? r.valorCent) : null }, pagar ? (rec ? "Registrou recebimento" : "Registrou pagamento") : "Desfez a baixa"), pagar ? (rec ? "Recebimento registrado." : "Pagamento registrado.") : "Baixa desfeita.");
+}
+function dreTable(L, ym) {
+  const rec = L.filter(x => x.tipo === "receita" && x.pago && ymOf(x.pagoEm) === ym), desp = L.filter(x => x.tipo === "despesa" && x.pago && ymOf(x.pagoEm) === ym);
+  const grp = l => { const m = {}; l.forEach(x => { const k = x.categoria || "Sem categoria"; m[k] = (m[k] || 0) + valorEf(x); }); return Object.entries(m).sort((a, b) => b[1] - a[1]); };
+  const tr = rec.reduce((a, x) => a + valorEf(x), 0), td = desp.reduce((a, x) => a + valorEf(x), 0), res = tr - td;
+  const row = (k, v, cls = "") => `<tr class="${cls}"><td>${k}</td><td style="text-align:right">${v}</td></tr>`;
+  return `<div style="overflow-x:auto"><table class="perms rel dre"><tbody>
+    ${row("<strong>(+) Receitas recebidas</strong>", `<strong style="color:var(--ok)">${money(tr)}</strong>`)}
+    ${grp(rec).map(([k, v]) => row(`<span class="dre-in">${esc(k)}</span>`, money(v))).join("") || row('<span class="dre-in sub">Nenhuma</span>', "")}
+    ${row("<strong>(−) Despesas pagas</strong>", `<strong style="color:var(--late)">${money(td)}</strong>`)}
+    ${grp(desp).map(([k, v]) => row(`<span class="dre-in">${esc(k)}</span>`, money(v))).join("") || row('<span class="dre-in sub">Nenhuma</span>', "")}
+    ${row("<strong>(=) Resultado do mês</strong>", `<strong style="color:${res >= 0 ? "var(--ok)" : "var(--late)"}">${res < 0 ? "− " : ""}${money(Math.abs(res))}</strong>`, "dre-tot")}
+    ${tr ? row('<span class="sub">Margem (resultado ÷ receitas)</span>', `<span class="sub">${pct(res, tr)}</span>`) : ""}</tbody></table></div>`;
+}
+function shTransf() {
+  const cs = contasFin();
+  return {
+    form: true,
+    title: () => "Transferir entre contas",
+    body: () => `<form id="sheet-form" class="form" novalidate>
+      ${sel("De (sai de) *", "de", cs.map(c => [c.id, `${c.nome} · ${money(saldoConta(c.id))}`]), contaPadrao())}
+      ${sel("Para (entra em) *", "para", cs.map(c => [c.id, c.nome]), (cs.find(c => c.tipo === "caixa") || cs[1] || cs[0]).id)}
+      ${fld("Valor (R$) *", "valor", "", 'inputmode="decimal" required')}${fld("Data *", "data", today(), 'type="date" required')}
+      ${fld("Descrição", "descricao", "", 'placeholder="Ex.: Saque para a caixinha"', "wide")}
+      <p class="tip wide">Transferência não é receita nem despesa: só move o dinheiro de uma conta para a outra.</p></form>`,
+    foot: () => saveFoot("Transferir"),
+    mount: w => w.querySelector("#sheet-form").addEventListener("submit", async e => {
+      e.preventDefault();
+      const v = formVals(e.target), val = parseMoney(v.valor);
+      if (v.de === v.para) { toast("Escolha contas diferentes.", true); return; }
+      if (!Number.isFinite(val) || val <= 0) { toast("Informe o valor.", true); return; }
+      if (!isoOk(v.data)) { toast("Informe a data.", true); return; }
+      if (await guard(() => saveRec("lancamentos", { tipo: "transferencia", de: v.de, para: v.para, valorCent: val, venc: v.data, pago: true, pagoEm: v.data, descricao: v.descricao || "" }, `Transferiu ${money(val)} de ${contaNome(v.de)} para ${contaNome(v.para)}`), "Transferência registrada.")) closeSheet();
+    })
+  };
+}
+function shPagPedido(id, novaEtapa) {
+  const p = ped(id);
+  return {
+    form: true,
+    title: () => `Pagamento do pedido Nº ${p?.numero || ""}`,
+    body: () => !p ? gone() : `<form id="sheet-form" class="form" novalidate>
+      <p class="wide" style="margin:0">${novaEtapa ? `Para fechar o pedido e passar para <strong>${esc(novaEtapa)}</strong>, informe a data de pagamento.` : "Informe como o cliente vai pagar."} As parcelas entram no <strong>financeiro</strong> (contas a receber). Total: <strong>${money(p.centavos)}</strong>.</p>
+      ${sel("Forma de pagamento *", "forma", [["", "Escolha"], ...FORMAS_PAG.map(x => [x, x])], p.pagamento?.forma || "")}
+      ${fld("Em quantas vezes *", "n", "1", 'type="number" min="1" max="48" inputmode="numeric"')}
+      ${fld("Data do pagamento (1ª parcela) *", "data", p.prazo && p.prazo >= today() ? p.prazo : today(), 'type="date"')}
+      ${sel("Intervalo", "intv", [["30", "Mensal"], ["15", "A cada 15 dias"], ["7", "Semanal"]], "30")}
+      ${sel("Conta que vai receber", "conta", contasFin().map(c => [c.id, c.nome]), contaPadrao(), "", "wide")}</form>`,
+    foot: () => `<button type="button" class="btn" data-act="sheet-back">Cancelar</button><button type="submit" class="btn primary" form="sheet-form">${novaEtapa ? "Fechar pedido e lançar no financeiro" : "Lançar no financeiro"}</button>`,
+    mount: w => w.querySelector("#sheet-form")?.addEventListener("submit", async e => {
+      e.preventDefault();
+      const v = formVals(e.target), n = Math.min(48, Math.max(1, parseInt(v.n, 10) || 1)), cur = ped(id);
+      if (!v.forma) { toast("Escolha a forma de pagamento.", true); return; }
+      if (!isoOk(v.data)) { toast("Informe a data do pagamento.", true); return; }
+      const parcelas = genParcelas(centOf(cur.centavos), n, v.data, Number(v.intv) || 30).map(x => ({ venc: x.venc, valorCent: parseMoney(x.valor), pago: false, pagoEm: "", conta: "", contaPrevista: v.conta }));
+      const upd = { ...cur, pagamento: { forma: v.forma, intervalo: Number(v.intv) || 30, parcelas } };
+      if (novaEtapa) upd.etapa = novaEtapa;
+      if (novaEtapa === "Concluído") upd.concluidoEm = today();
+      const ok = await guard(() => saveRec("pedidos", upd, `${novaEtapa ? `Fechou o pedido (${stageOf(cur)} → ${novaEtapa}). ` : ""}Pagamento: ${v.forma}, ${n}x a partir de ${br(v.data)}`), `${novaEtapa ? "Pedido fechado e lançado" : "Lançado"} no financeiro: ${n === 1 ? "à vista" : n + " parcelas"}.`);
+      if (!ok) return;
+      closeSheet();
+      if (novaEtapa && ["Instalação pendente", "Concluído"].includes(novaEtapa) && precisaBaixa(upd) && can("movEstoque") && (await ask(`Dar baixa dos produtos do pedido Nº ${cur.numero} no estoque agora?`, "Dar baixa"))) baixaPedido(id);
+    })
+  };
+}
+function shConta(id) {
+  const r = id ? S.data.contas.find(c => c.id === id) : { saldoInicial: 0, dataInicial: today() };
+  return {
+    form: true,
+    title: () => id ? "Editar conta" : "Nova conta",
+    body: () => `<form id="sheet-form" class="form" novalidate>${fld("Nome da conta *", "nome", r.nome, 'required placeholder="Ex.: Santander, Sicoob, Caixinha"', "wide")}
+      <fieldset class="wide"><legend>Tipo</legend><div class="radios">${[["banco", "Conta bancária"], ["caixa", "Caixinha / dinheiro"]].map(([k, t]) => `<label><input type="radio" name="tipo" value="${k}"${(r.tipo || "banco") === k ? " checked" : ""}>${t}</label>`).join("")}</div></fieldset>
+      <label class="wide" style="display:flex;align-items:center;gap:10px;color:var(--ink)"><input type="checkbox" name="padrao" value="sim"${r.padrao ? " checked" : ""} style="width:20px;min-height:20px"> Conta principal (usada quando não escolher outra)</label>${fld("Saldo na data de início (R$)", "saldo", fmtInput(centOf(r.saldoInicial)), 'inputmode="decimal"')}${fld("Data de início", "dataInicial", r.dataInicial, 'type="date"')}<p class="tip wide">Coloque o saldo que a conta tinha nessa data. Só entram no saldo os lançamentos baixados a partir dela.</p></form>`,
+    foot: () => `${id && isAdmin() && !allLanc().some(x => x.conta === id) ? `<button type="button" class="btn danger" data-act="fin-conta-del" data-id="${esc(id)}">Excluir</button>` : ""}${saveFoot("Salvar")}`,
+    mount: w => w.querySelector("#sheet-form").addEventListener("submit", async e => {
+      e.preventDefault();
+      const v = formVals(e.target), sd = v.saldo ? parseMoney(v.saldo.replace(/^-/, "")) * (v.saldo.trim().startsWith("-") ? -1 : 1) : 0;
+      if (!v.nome) { toast("Informe o nome da conta.", true); return; }
+      if (!Number.isFinite(sd)) { toast("Saldo inválido.", true); return; }
+      const ok = await guard(async () => {
+        if (v.padrao) for (const c of S.data.contas.filter(c => c.padrao && c.id !== id)) await saveRec("contas", { ...c, padrao: false }, "Deixou de ser a conta principal");
+        return saveRec("contas", { ...r, nome: v.nome, tipo: v.tipo || "banco", padrao: !!v.padrao, saldoInicial: sd, dataInicial: v.dataInicial || "" }, id ? "Editou a conta" : "Criou a conta");
+      }, "Conta salva.");
+      if (ok) closeSheet();
     })
   };
 }
@@ -2766,7 +3209,7 @@ function shFormPedido(id, preset = {}) {
       <fieldset class="wide newcli" style="border-style:solid" id="pag-box"><legend style="grid-column:1/-1;font-weight:700;color:var(--ink)">Pagamento</legend>
         ${sel("Forma de pagamento", "pagForma", [["", "A definir"], ...FORMAS_PAG.map(x => [x, x])], r.pagamento?.forma || "")}
         ${fld("Em quantas vezes", "pagN", String(r.pagamento?.parcelas?.length || 1), 'type="number" min="1" max="48" inputmode="numeric"')}
-        ${fld("Data do pagamento (1ª parcela)", "pagData", r.pagamento?.parcelas?.[0]?.venc || "", 'type="date"')}
+        ${fld("Data do pagamento (1ª parcela) · obrigatória para fechar", "pagData", r.pagamento?.parcelas?.[0]?.venc || "", 'type="date"')}
         ${sel("Intervalo entre parcelas", "pagInt", [["30", "Mensal (mesmo dia)"], ["15", "A cada 15 dias"], ["7", "Semanal"]], String(r.pagamento?.intervalo || "30"))}
         <div class="wide" id="parc-rows"></div><p class="wide tip" id="parc-msg" style="margin:0"></p></fieldset>
       <div id="conf-wrap" class="wide">${fld("Data da confirmação", "confirmacao", r.confirmacao, 'type="date"', "wide")}</div>
@@ -2867,6 +3310,7 @@ function shFormPedido(id, preset = {}) {
           else { const nc = await guard(() => saveRec("clientes", cand, `Cadastrado pelo pedido ${v.numero}`)); if (!nc) return; clienteId = nc.id; }
         }
         if (S.mode === "cloud" ? !v.vendedor : !v.vendedorNome) { toast("Informe o vendedor do pedido.", true); return; }
+        if (v.etapa !== "Orçamento" && !(spec.parc && spec.parc.length)) { toast("Para fechar o pedido (sair de Orçamento), preencha a data de pagamento no bloco Pagamento.", true); f.querySelector("#pag-box").scrollIntoView({ behavior: "smooth", block: "center" }); f.elements.pagData.focus({ preventScroll: true }); return; }
         let pagamento = r.pagamento || null;
         if (spec.parc && spec.parc.length) {
           const ps = spec.parc.map(x => ({ venc: x.venc, valorCent: parseMoney(x.valor), pago: !!x.pago, pagoEm: x.pagoEm || "" }));
@@ -2982,6 +3426,11 @@ async function compressImage(source) {
 /* ---------- ações ---------- */
 async function setStage(id, stage) {
   const p = ped(id); if (!p || isCanc(p) || stageOf(p) === stage || !STAGES.includes(stage) || !can("etapa")) return;
+  if (stage !== "Orçamento" && !parcelasOf(p).length) {
+    if (can("lancar")) openSheet(shPagPedido(id, stage));
+    else toast("Este pedido ainda não tem data de pagamento. Peça a um vendedor ou ao administrador para preencher antes de fechar.", true);
+    return;
+  }
   const r = { ...p, etapa: stage };
   if (stage === "Concluído") r.concluidoEm = today();
   const ok = await guard(() => saveRec("pedidos", r, `Moveu de ${stageOf(p)} para ${stage}`), `Pedido Nº ${p.numero} em ${stage}.`);
@@ -3044,9 +3493,9 @@ async function importJson(file) {
   let obj;
   try { obj = JSON.parse(await file.text()); } catch { toast("Arquivo inválido. Use o visual-loc-crm.json exportado pelo CRM.", true); return; }
   if (!obj || !TYPES.every(t => Array.isArray(obj[t]))) { toast("Esse arquivo não é uma exportação do CRM.", true); return; }
-  const IMP = [...TYPES, "tarefas", "produtos", "movimentos"].map(t => [t, Array.isArray(obj[t]) ? obj[t] : []]);
+  const IMP = [...TYPES, "tarefas", "produtos", "movimentos", "lancamentos", "contas", "cadastros"].map(t => [t, Array.isArray(obj[t]) ? obj[t] : []]);
   const total = IMP.reduce((s, [, l]) => s + l.length, 0);
-  if (!(await ask(`Importar ${pl(obj.clientes.length, "cliente", "clientes")}, ${pl(obj.pedidos.length, "pedido", "pedidos")} e ${pl(obj.agenda.length, "agendamento", "agendamentos")}, além das tarefas e do estoque? Registros que já foram importados antes são atualizados, sem duplicar.`, "Importar"))) return;
+  if (!(await ask(`Importar ${pl(obj.clientes.length, "cliente", "clientes")}, ${pl(obj.pedidos.length, "pedido", "pedidos")} e ${pl(obj.agenda.length, "agendamento", "agendamentos")}, além das tarefas, do estoque e do financeiro? Registros que já foram importados antes são atualizados, sem duplicar.`, "Importar"))) return;
   openSheet({ form: true, locked: true, title: () => "Importando dados", body: () => `<p id="imp-msg">Preparando…</p><progress id="imp-bar" max="${total}" value="0"></progress><p class="tip">Não feche esta tela até terminar.</p>` });
   let n = 0, fail = 0, stop = "";
   const isObj = x => x && typeof x === "object" && !Array.isArray(x);
@@ -3079,7 +3528,7 @@ async function importJson(file) {
 }
 async function exportJson() {
   toast("Preparando o backup…");
-  const out = { clientes: S.data.clientes.map(r => ({ ...r })), agenda: [], pedidos: S.data.pedidos.map(r => ({ ...r })), tarefas: S.data.tarefas.map(r => ({ ...r })), produtos: S.data.produtos.map(r => ({ ...r })), movimentos: S.data.movimentos.map(r => ({ ...r })) };
+  const out = { clientes: S.data.clientes.map(r => ({ ...r })), agenda: [], pedidos: S.data.pedidos.map(r => ({ ...r })), tarefas: S.data.tarefas.map(r => ({ ...r })), produtos: S.data.produtos.map(r => ({ ...r })), movimentos: S.data.movimentos.map(r => ({ ...r })), lancamentos: S.data.lancamentos.map(r => ({ ...r })), contas: S.data.contas.map(r => ({ ...r })), cadastros: S.data.cadastros.map(r => ({ ...r })) };
   for (const a of S.data.agenda) { const x = { ...a }; if (a.temFoto) { try { const img = await getFoto(a.id); if (img) x.foto = img; } catch {} } out.agenda.push(x); }
   const json = JSON.stringify(out), filename = `visualloc-crm-${today()}.json`;
   if (S.downloads) {
@@ -3315,6 +3764,33 @@ document.addEventListener("click", async e => {
     case "toggle-tarefa": toggleTarefa(id); break;
     case "del-tarefa": { const x = S.data.tarefas.find(t => t.id === id); if (x && canEditTarefa(x) && (await ask("Excluir esta tarefa?", "Excluir", true)) && (await guard(() => delRec("tarefas", id), "Tarefa excluída."))) closeAll(); break; }
     case "just-list": openSheet(shJustList()); break;
+    case "fin-tab": S.finTab = el.dataset.v; S.finFiltro = S.finFiltro || "mes"; S.search = ""; render(); break;
+    case "fin-go": S.finTab = el.dataset.v; S.finFiltro = el.dataset.f; render(); break;
+    case "fin-filtro": S.finFiltro = el.dataset.v; render(); break;
+    case "fin-conta": S.finConta = el.dataset.v; render(); break;
+    case "fin-mes": { const n = Number(el.dataset.n); S.finMes = n === 0 ? ymOf(today()) : ymAdd(S.finMes || ymOf(today()), n); render(); break; }
+    case "fin-new": if (can("editarFinanceiro") && canWrite()) openSheet(shLanc(el.dataset.v)); break;
+    case "cad-new": if (can("editarFinanceiro") && canWrite()) openSheet(shFormCad(el.dataset.v)); break;
+    case "cad-edit": if (can("editarFinanceiro") && canWrite() && cadById(id)) openSheet(shFormCad(null, id)); break;
+    case "cad-open": if (can("financeiro") && cadById(id)) openSheet(shCadastro(id)); break;
+    case "cad-desp": if (can("editarFinanceiro") && canWrite()) openSheet(shLanc("despesa", null, { vinculo: id })); break;
+    case "cad-del": if (isAdmin() && (await ask("Excluir este cadastro?", "Excluir", true)) && (await guard(() => delRec("cadastros", id), "Cadastro excluído."))) closeAll(); break;
+    case "fin-open": if (lancById(id)) openSheet(shLancView(id)); break;
+    case "fin-edit": if (can("editarFinanceiro")) openSheet(shLanc(null, id)); break;
+    case "fin-baixa": if (can("editarFinanceiro")) openSheet(shBaixa(id)); break;
+    case "fin-quick": { const x = lancById(id); if (x) await baixar(id, !x.pago); break; }
+    case "fin-del": {
+      const x = S.data.lancamentos.find(k => k.id === id); if (!x) break;
+      const grp = x.grupo ? S.data.lancamentos.filter(k => k.grupo === x.grupo && !k.pago && k.venc >= x.venc && k.id !== id) : [];
+      if (!(await ask(grp.length ? `Excluir este lançamento e também os ${grp.length} seguintes em aberto do mesmo grupo?` : "Excluir este lançamento?", "Excluir", true))) break;
+      if (await guard(async () => { await delRec("lancamentos", id); for (const k of grp) await delRec("lancamentos", k.id); }, "Excluído.")) closeAll();
+      break;
+    }
+    case "fin-transf": if (can("editarFinanceiro") && canWrite()) openSheet(shTransf()); break;
+    case "fin-acc": S.finTab = "extrato"; S.finConta = id; render(); break;
+    case "fin-conta-new": if (can("editarFinanceiro")) openSheet(shConta(null)); break;
+    case "fin-conta-edit": if (can("editarFinanceiro")) openSheet(shConta(id)); break;
+    case "fin-conta-del": if (isAdmin() && (await ask("Excluir esta conta?", "Excluir", true)) && (await guard(() => delRec("contas", id), "Conta excluída."))) closeAll(); break;
     case "draft-restore": restoreDraft(); break;
     case "draft-discard": clearDraft(); renderAlertbar(); toast("Rascunho descartado."); break;
     case "hist-cli": if (cli(id)) openSheet(shHistCliente(id)); break;
@@ -3325,7 +3801,7 @@ document.addEventListener("click", async e => {
     case "parc-pago": {
       const p2 = ped(id), i = Number(el.dataset.i); if (!p2 || !canWrite() || !can("lancar")) break;
       const ps = parcelasOf(p2).map(x => ({ ...x })); const x = ps[i]; if (!x) break;
-      x.pago = !x.pago; x.pagoEm = x.pago ? today() : "";
+      x.pago = !x.pago; x.pagoEm = x.pago ? today() : ""; x.conta = x.pago ? (x.conta || contaPadrao()) : "";
       const lbl = ps.length === 1 ? "pagamento à vista" : `parcela ${i + 1}/${ps.length}`;
       await guard(() => saveRec("pedidos", { ...p2, pagamento: { ...p2.pagamento, parcelas: ps } }, x.pago ? `Recebeu ${lbl} (${money(x.valorCent)})` : `Desfez recebimento da ${lbl}`), x.pago ? "Pagamento registrado." : "Recebimento desfeito.");
       break;
@@ -3388,6 +3864,7 @@ function handleNew(kind, ds) {
 }
 document.addEventListener("change", e => {
   if (e.target.id === "t-pessoa") { S.tarefaPessoa = e.target.value; render(); return; }
+  if (e.target.id === "fin-cl") { S.finContaL = e.target.value; render(); return; }
   if (e.target.id === "vend-f") { S.vendFilter = e.target.value; render(); return; }
   if (e.target.id === "imp-file" && e.target.files[0]) importJson(e.target.files[0]);
   const pk = e.target.dataset?.perm;
@@ -3432,6 +3909,7 @@ document.addEventListener("submit", async e => {
 document.addEventListener("input", e => {
   if (e.target.id !== "q") return;
   S.search = e.target.value;
+  if (S.route === "financeiro" || (S.route === "estoque" && S.estTab === "locacoes")) { render(); return; }
   const r = $("#results"); if (!r) return;
   r.innerHTML = S.route === "clientes" ? cliResults() : S.route === "estoque" ? `<div class="list">${S.data.produtos.filter(x => !norm(S.search) || norm([x.nome, x.codigo, x.categoria].join(" ")).includes(norm(S.search))).sort((a, b) => String(a.nome).localeCompare(String(b.nome), "pt-BR")).map(prodRow).join("") || emptyBox("Nenhum produto encontrado.")}</div>` : pedResults();
 });
