@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>VisualLoc CRM</title>
+  <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0f1b2e">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" defer></script>
@@ -4596,7 +4597,7 @@ document.addEventListener("drop", e => {
   e.preventDefault(); const id = ldDrag; ldDrag = null; ldClearDrag(); setLeadStage(id, l.dataset.llane, "quadro");
 });
 document.addEventListener("dragend", () => { if (ldDrag) { ldDrag = null; ldClearDrag(); } });
-
+if ("serviceWorker" in navigator && location.protocol === "https:") window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 (window.VL_READY || Promise.resolve()).then(boot);
 </script>
 </body>
