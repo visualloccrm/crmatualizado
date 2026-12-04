@@ -492,6 +492,28 @@ button.tcheck:hover { border-color: var(--ok); }
   .d-sum div { min-width: 0; width: 100%; }
   .d-foot { padding: 14px 20px; }
 }
+
+/* leads */
+.lcard { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 11px; padding: 11px 12px; display: grid; gap: 6px; cursor: pointer; box-shadow: var(--shadow); }
+.lcard:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.lcard[draggable="true"] { cursor: grab; }
+.lcard.dragging { opacity: .45; }
+.lcard.is-late { border-left-color: var(--late); }
+.lcard.is-warn { border-left-color: var(--warn); }
+.lane.late .lane-h { border-top-color: var(--late); }
+.ld-sel { border: 1px solid var(--line); border-radius: 9px; padding: 8px; background: var(--surface); color: var(--ink); min-height: 38px; }
+.heat { display: grid; grid-template-columns: 34px repeat(24, minmax(0, 1fr)); gap: 3px; align-items: center; }
+.heat small { font-size: 11px; color: var(--muted); text-align: center; white-space: nowrap; }
+.heat small:nth-child(25n+1) { text-align: left; }
+.heat span[data-tip] { aspect-ratio: 1; border-radius: 3px; min-width: 0; }
+.bell { position: relative; }
+.bell .badge { top: -8px; right: -10px; }
+button.kpi { font: inherit; color: inherit; }
+.av-row { flex-wrap: wrap; }
+.av-row .trow-main { min-width: 220px; }
+.av-row .btn { min-height: 38px; padding: 7px 12px; }
+button.kpi:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+@media (max-width: 560px) { .heat { grid-template-columns: 28px repeat(24, minmax(0, 1fr)); gap: 1px; } .heat small { font-size: 9px; } }
 .doc.pdf { width: 794px !important; max-width: none !important; min-height: 1123px; box-shadow: none; }
 </style>
 </head>
@@ -508,7 +530,7 @@ button.tcheck:hover { border-color: var(--ok); }
         <span class="mini-brand mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
         <div style="min-width:0"><h1 id="pg-title">VisualLoc</h1><p id="pg-sub"></p></div>
       </div>
-      <span id="sync" class="sync">Carregando</span>
+      <div style="display:flex;align-items:center;gap:8px"><button type="button" class="icon-btn bell" id="bell" data-act="ld-avisos" aria-label="Avisos" hidden></button><span id="sync" class="sync">Carregando</span></div>
     </header>
     <div id="alertbar" class="alertbar" hidden></div>
     <div id="view" class="view"></div>
@@ -905,6 +927,7 @@ const KIND_TONE = { "Visita": "k0", "Montagem": "s2", "Instalação": "k1", "Man
 const ROLE_NAME = { admin: "Administrador", vendedor: "Vendedor", tecnico: "Técnico" };
 const ROUTES = {
   inicio: { label: "Início", icon: "home" },
+  leads: { label: "Leads", icon: "funnel" },
   pedidos: { label: "Pedidos", icon: "board" },
   agenda: { label: "Agenda", icon: "cal" },
   tarefas: { label: "Tarefas", icon: "check" },
@@ -985,7 +1008,7 @@ const baseCent = p => p.produtoCent !== undefined ? centOf(p.produtoCent) : Math
 
 /* ---------- estado ---------- */
 const S = {
-  data: { clientes: [], agenda: [], pedidos: [], tarefas: [], sugestoes: [], produtos: [], movimentos: [], lancamentos: [], contas: [], cadastros: [] }, lembrados: new Set(), avisoTarefas: false,
+  data: { leads: [], clientes: [], agenda: [], pedidos: [], tarefas: [], sugestoes: [], produtos: [], movimentos: [], lancamentos: [], contas: [], cadastros: [] }, lembrados: new Set(), avisoTarefas: false,
   mode: "loading", ready: false, got: new Set(), db: null, user: null, uid: null, owner: false,
   readOnly: false, role: "admin", viewAs: null, papeis: {}, perms: {}, empresa: {}, convites: {}, acessos: {}, finalizing: new Set(), inviteShown: false, members: [], names: {}, asked: new Set(),
   localFotos: {}, downloads: null, syncNote: "", localWarn: "",
@@ -994,6 +1017,7 @@ const S = {
 };
 const role = () => S.viewAs || S.role;
 const PERM_GROUPS = [
+  ["Leads (comercial)", [["leads", "Ver leads, funil e painel comercial"], ["editarLeads", "Atender, mudar etapa, anotar e cadastrar leads"]]],
   ["Telas e pedidos", [["inicio", "Ver a tela Início (painel e indicadores)"], ["pedidos", "Ver pedidos"], ["valores", "Ver valores em R$"], ["lancar", "Lançar e editar pedidos"], ["etapa", "Mudar a etapa dos pedidos"], ["clicksize", "Ver e alterar a assinatura Click Size"], ["cancelar", "Cancelar pedidos"]]],
   ["Clientes", [["clientes", "Ver clientes"], ["editarCli", "Cadastrar e editar clientes"]]],
   ["Agenda", [["agenda", "Ver a agenda"], ["tipo:Visita", "Ver e atender visitas"], ["tipo:Montagem", "Ver e atender montagens"], ["tipo:Instalação", "Ver e atender instalações"], ["tipo:Manutenção", "Ver e atender manutenções"], ["agendar", "Criar, editar e cancelar agendamentos"], ["concluir", "Concluir atendimentos com foto"]]],
@@ -1072,10 +1096,10 @@ function loadLocal() {
     const raw = localStorage.getItem(LKEY);
     if (raw) {
       const p = JSON.parse(raw);
-      if (TYPES.every(t => Array.isArray(p[t]))) { S.data = { clientes: p.clientes, agenda: p.agenda, pedidos: p.pedidos, tarefas: Array.isArray(p.tarefas) ? p.tarefas : [], sugestoes: Array.isArray(p.sugestoes) ? p.sugestoes : [], produtos: Array.isArray(p.produtos) ? p.produtos : [], movimentos: Array.isArray(p.movimentos) ? p.movimentos : [], lancamentos: Array.isArray(p.lancamentos) ? p.lancamentos : [], contas: Array.isArray(p.contas) ? p.contas : [], cadastros: Array.isArray(p.cadastros) ? p.cadastros : [] }; S.localFotos = p.fotos || {}; return; }
+      if (TYPES.every(t => Array.isArray(p[t]))) { S.data = { clientes: p.clientes, agenda: p.agenda, pedidos: p.pedidos, tarefas: Array.isArray(p.tarefas) ? p.tarefas : [], sugestoes: Array.isArray(p.sugestoes) ? p.sugestoes : [], produtos: Array.isArray(p.produtos) ? p.produtos : [], movimentos: Array.isArray(p.movimentos) ? p.movimentos : [], lancamentos: Array.isArray(p.lancamentos) ? p.lancamentos : [], contas: Array.isArray(p.contas) ? p.contas : [], cadastros: Array.isArray(p.cadastros) ? p.cadastros : [], leads: Array.isArray(p.leads) ? p.leads : [] }; S.localFotos = p.fotos || {}; return; }
     }
   } catch {}
-  S.data = { ...exemplos(), tarefas: [], sugestoes: [], produtos: [], movimentos: [], lancamentos: [], contas: [], cadastros: [] };
+  S.data = { ...exemplos(), tarefas: [], sugestoes: [], produtos: [], movimentos: [], lancamentos: [], contas: [], cadastros: [], leads: [] };
 }
 function persistLocal() {
   try { localStorage.setItem(LKEY, JSON.stringify({ ...S.data, fotos: S.localFotos })); S.localWarn = ""; }
@@ -1148,7 +1172,7 @@ async function boot() {
   if (C?.use) { try { [db, user, dl] = await Promise.all([C.use("db"), C.use("user"), C.use("downloads")]); } catch {} C.use("mcp").then(m => { S.mcp = m; scheduleRender(); }).catch(() => {}); }
   S.downloads = dl;
   if (!db && INVITE_HASH) setTimeout(() => toast("Para usar o convite, entre com a sua conta e abra o link de novo.", true), 500);
-  if (!db) { S.mode = "local"; loadLocal(); try { S.perms = JSON.parse(localStorage.getItem(LKEY + "-perms") || "{}") || {}; S.empresa = JSON.parse(localStorage.getItem(LKEY + "-empresa") || "{}") || {}; } catch {} S.ready = true; computeRole(); render(); return; }
+  if (!db) { S.mode = "local"; loadLocal(); try { S.avisoEst = JSON.parse(localStorage.getItem(LKEY + "-avisos") || "{}") || {}; } catch {} try { S.perms = JSON.parse(localStorage.getItem(LKEY + "-perms") || "{}") || {}; S.empresa = JSON.parse(localStorage.getItem(LKEY + "-empresa") || "{}") || {}; } catch {} S.ready = true; computeRole(); render(); return; }
   S.db = db; S.user = user; S.mode = "cloud";
   try { S.owner = !!(await user?.isOwner?.()); } catch {}
   try { S.uid = (await user?.id?.()) || null; } catch {}
@@ -1165,6 +1189,8 @@ async function boot() {
     }, e => { clearTimeout(timer); S.ready = true; S.syncNote = "Sem sincronização: " + errText(e); scheduleRender(); });
   }
   for (const col of ["produtos", "movimentos", "lancamentos", "contas", "cadastros"]) db.collection(col).onSnapshot(snap => { S.data[col] = snap.docs.map(d => ({ ...d.data(), id: d.id })); scheduleRender(); }, () => {});
+  db.collection("leads").onSnapshot(snap => { const list = snap.docs.map(d => ({ ...d.data(), id: d.id })); ldOnSnapshot(list); S.data.leads = list; scheduleRender(); }, () => {});
+  if (S.uid) db.doc("avisos/" + S.uid).onSnapshot(s => { S.avisoEst = (s.exists && s.data()) || {}; scheduleRender(); }, () => {});
   db.collection("sugestoes").onSnapshot(snap => { S.data.sugestoes = snap.docs.map(d => ({ ...d.data(), id: d.id })); scheduleRender(); }, () => {});
   db.collection("tarefas").onSnapshot(snap => { S.data.tarefas = snap.docs.map(d => ({ ...d.data(), id: d.id })); scheduleRender(); }, () => {});
   db.doc("config/papeis").onSnapshot(s => { S.papeis = (s.exists && s.data().papeis) || {}; computeRole(); scheduleRender(); }, () => {});
@@ -1337,10 +1363,11 @@ function renderChrome() {
   const nUrg = S.ready && can("tarefas") ? minhasTarefas().filter(x => isUrgent(x) || tarefaDue(x) <= 0).length : 0;
   const navBtns = Object.entries(ROUTES).filter(([k]) => routeOk(k)).map(([k, r]) => `<button type="button" data-act="nav" data-r="${k}"${S.route === k ? ' aria-current="page"' : ""}><span class="nav-ic">${ic(r.icon)}${k === "tarefas" && nUrg ? `<i class="badge" aria-label="${nUrg} para hoje ou atrasadas">${nUrg}</i>` : ""}</span><span>${r.label}</span></button>`).join("");
   $("#snav").innerHTML = navBtns;
-  const pref = ["inicio", "pedidos", "agenda", "tarefas", "estoque", "clientes", "relatorios"].filter(routeOk).slice(0, 4);
+  const pref = ["inicio", "leads", "pedidos", "agenda", "tarefas", "estoque", "clientes", "relatorios"].filter(routeOk).slice(0, 4);
   $("#tabbar").innerHTML = [...pref, "mais"].map(k => { const r = ROUTES[k]; const cur = S.route === k || (k === "mais" && !pref.includes(S.route)); return `<button type="button" data-act="nav" data-r="${k}"${cur ? ' aria-current="page"' : ""}><span class="nav-ic">${ic(r.icon)}${k === "tarefas" && nUrg ? `<i class="badge">${nUrg}</i>` : ""}</span><span>${r.label}</span></button>`; }).join("");
   const T = {
     inicio: [greet(), longDate(today())],
+    leads: ["Leads", "Site, WhatsApp e telefone"],
     pedidos: ["Pedidos", "Do orçamento à conclusão"],
     agenda: ["Agenda", "Visitas, instalações e manutenções"],
     tarefas: ["Tarefas", "Lembretes e tarefas da equipe"],
@@ -1360,15 +1387,16 @@ function renderChrome() {
   const fab = $("#fab");
   const NP = can("lancar") ? ["new-pedido", "Novo pedido"] : null, NA = can("agendar") ? ["new-agenda", "Novo agendamento"] : null;
   const NT = can("tarefas") && canWrite() ? ["new-tarefa", "Nova tarefa"] : null;
-  const map = { inicio: NP || NA || NT, pedidos: NP, agenda: NA, tarefas: NT, clientes: can("editarCli") ? ["new-cliente", "Novo cliente"] : null, mais: null }[S.route];
+  const map = { inicio: NP || NA || NT, leads: can("editarLeads") && canWrite() ? ["ld-new", "Novo lead"] : null, pedidos: NP, agenda: NA, tarefas: NT, clientes: can("editarCli") ? ["new-cliente", "Novo cliente"] : null, mais: null }[S.route];
   fab.hidden = !map || !canWrite();
+  renderBell();
   if (map) { fab.dataset.target = map[0]; fab.setAttribute("aria-label", map[1]); fab.innerHTML = `${ic("plus")}<span>${map[1]}</span>`; }
 }
 function render() {
   checkLembretes();
   const f = document.activeElement, keep = f?.id === "q" ? [f.selectionStart, f.selectionEnd] : null;
   renderChrome();
-  const v = { inicio: viewHome, pedidos: viewPedidos, agenda: viewAgenda, tarefas: viewTarefas, estoque: viewEstoque, financeiro: viewFinanceiro, relatorios: viewRelatorios, clientes: viewClientes, mais: viewMais }[S.route] || viewHome;
+  const v = { inicio: viewHome, leads: viewLeads, pedidos: viewPedidos, agenda: viewAgenda, tarefas: viewTarefas, estoque: viewEstoque, financeiro: viewFinanceiro, relatorios: viewRelatorios, clientes: viewClientes, mais: viewMais }[S.route] || viewHome;
   $("#view").innerHTML = S.ready ? v() : skeleton();
   if (keep && $("#q")) { const q = $("#q"); q.focus(); try { q.setSelectionRange(...keep); } catch {} }
   refreshSheet();
@@ -1459,6 +1487,7 @@ function viewHome() {
   const pVenc = can("valores") ? livePeds().flatMap(parcVencidas) : [];
   const PJ = pendJust(), nJ = PJ.ag.length + PJ.ped.length;
   const alerts = [
+    ldHomeAlert(),
     (() => { if (!can("estoque")) return ""; const n = locAtivas().filter(m => isoOk(m.retornoPrevisto) && m.retornoPrevisto < today()).length; return n ? `<button type="button" class="alert late" data-act="go-loc">${ic("box")}${n === 1 ? "1 locação com devolução atrasada" : n + " locações com devolução atrasada"}</button>` : ""; })(),
     pVenc.length && `<button type="button" class="alert late" data-act="parc-list">${ic("alert")}${pVenc.length === 1 ? "1 parcela vencida" : pVenc.length + " parcelas vencidas"} · ${money(pVenc.reduce((s2, x) => s2 + x.valorCent, 0))}</button>`,
     nJ && `<button type="button" class="alert late" data-act="just-list">${ic("alert")}${nJ === 1 ? "1 atraso precisa de justificativa" : nJ + " atrasos precisam de justificativa"}</button>`,
@@ -1479,7 +1508,7 @@ function viewHome() {
     <div class="list">${hojeT.sort(byTarefa).map(tarRow).join("") || emptyBox("Nenhuma outra tarefa sua para hoje.")}</div></section>` : "";
   const agC = (can("agenda") ? agCard : "") + tarC;
   if (tech) {
-    return `${alerts.length ? `<div class="alerts">${alerts.join("")}</div>` : ""}${urgC}${fixC}${agC}
+    return `${alerts.length ? `<div class="alerts">${alerts.join("")}</div>` : ""}${urgC}${fixC}${ldHomeCard()}${agC}
       ${!can("pedidos") ? "" : `<section class="card"><div class="sec-h"><h2>Pedidos em andamento</h2><button type="button" class="link" data-act="nav" data-r="pedidos">Ver todos</button></div>
       <div class="list">${abertos.sort(byUrgency).slice(0, 6).map(p => pedRow(p)).join("") || emptyBox("Nenhum pedido em andamento.")}</div></section>`}`;
   }
@@ -1496,6 +1525,7 @@ function viewHome() {
       <div class="kpi"><span>Assinatura Click Size pendente</span><strong>${aguard.length}</strong><small>${money(sum(aguard))}</small></div>
       <div class="kpi"><span>Clientes</span><strong>${S.data.clientes.length}</strong><small>${pl(hoje.length, "atendimento hoje", "atendimentos hoje")}</small></div>
     </div>
+    ${ldHomeCard()}
     <section class="card"><div class="sec-h"><h2>Funil de pedidos</h2><button type="button" class="link" data-act="nav" data-r="pedidos">Abrir quadro</button></div>
       <div class="pipe" role="img" aria-label="Pedidos por etapa">${counts.filter(([, l]) => l.length).map(([s, l]) => `<button type="button" class="${STAGE_TONE[s]}" style="flex:${l.length / total}" data-act="go-stage" data-v="${s}" title="${s}: ${l.length}" aria-label="${s}: ${l.length}"></button>`).join("")}</div>
       <div class="legend">${counts.map(([s, l]) => `<button type="button" class="${STAGE_TONE[s]}" data-act="go-stage" data-v="${s}"><i></i>${s} <b>${l.length}</b> <span class="sub">${money(sum(l))}</span></button>`).join("")}</div>
@@ -3493,7 +3523,7 @@ async function importJson(file) {
   let obj;
   try { obj = JSON.parse(await file.text()); } catch { toast("Arquivo inválido. Use o visual-loc-crm.json exportado pelo CRM.", true); return; }
   if (!obj || !TYPES.every(t => Array.isArray(obj[t]))) { toast("Esse arquivo não é uma exportação do CRM.", true); return; }
-  const IMP = [...TYPES, "tarefas", "produtos", "movimentos", "lancamentos", "contas", "cadastros"].map(t => [t, Array.isArray(obj[t]) ? obj[t] : []]);
+  const IMP = [...TYPES, "leads", "tarefas", "produtos", "movimentos", "lancamentos", "contas", "cadastros"].map(t => [t, Array.isArray(obj[t]) ? obj[t] : []]);
   const total = IMP.reduce((s, [, l]) => s + l.length, 0);
   if (!(await ask(`Importar ${pl(obj.clientes.length, "cliente", "clientes")}, ${pl(obj.pedidos.length, "pedido", "pedidos")} e ${pl(obj.agenda.length, "agendamento", "agendamentos")}, além das tarefas, do estoque e do financeiro? Registros que já foram importados antes são atualizados, sem duplicar.`, "Importar"))) return;
   openSheet({ form: true, locked: true, title: () => "Importando dados", body: () => `<p id="imp-msg">Preparando…</p><progress id="imp-bar" max="${total}" value="0"></progress><p class="tip">Não feche esta tela até terminar.</p>` });
@@ -3528,7 +3558,7 @@ async function importJson(file) {
 }
 async function exportJson() {
   toast("Preparando o backup…");
-  const out = { clientes: S.data.clientes.map(r => ({ ...r })), agenda: [], pedidos: S.data.pedidos.map(r => ({ ...r })), tarefas: S.data.tarefas.map(r => ({ ...r })), produtos: S.data.produtos.map(r => ({ ...r })), movimentos: S.data.movimentos.map(r => ({ ...r })), lancamentos: S.data.lancamentos.map(r => ({ ...r })), contas: S.data.contas.map(r => ({ ...r })), cadastros: S.data.cadastros.map(r => ({ ...r })) };
+  const out = { leads: (S.data.leads || []).map(r => ({ ...r })), clientes: S.data.clientes.map(r => ({ ...r })), agenda: [], pedidos: S.data.pedidos.map(r => ({ ...r })), tarefas: S.data.tarefas.map(r => ({ ...r })), produtos: S.data.produtos.map(r => ({ ...r })), movimentos: S.data.movimentos.map(r => ({ ...r })), lancamentos: S.data.lancamentos.map(r => ({ ...r })), contas: S.data.contas.map(r => ({ ...r })), cadastros: S.data.cadastros.map(r => ({ ...r })) };
   for (const a of S.data.agenda) { const x = { ...a }; if (a.temFoto) { try { const img = await getFoto(a.id); if (img) x.foto = img; } catch {} } out.agenda.push(x); }
   const json = JSON.stringify(out), filename = `visualloc-crm-${today()}.json`;
   if (S.downloads) {
@@ -3857,6 +3887,7 @@ function savePerms(next, msg) {
 }
 function handleNew(kind, ds) {
   if (!canWrite()) return;
+  if (kind === "ld-new" && can("editarLeads")) openSheet(shLeadForm(null));
   if (kind === "new-tarefa" && can("tarefas")) openSheet(shFormTarefa(null, {}));
   if (kind === "new-pedido" && can("lancar")) openSheet(shFormPedido(null, { cliente: ds.cliente }));
   if (kind === "new-agenda" && can("agendar")) openSheet(shFormAgenda(null, { cliente: ds.cliente, pedido: ds.pedido, tipo: ds.tipo, dia: ds.dia }));
@@ -3909,7 +3940,7 @@ document.addEventListener("submit", async e => {
 document.addEventListener("input", e => {
   if (e.target.id !== "q") return;
   S.search = e.target.value;
-  if (S.route === "financeiro" || (S.route === "estoque" && S.estTab === "locacoes")) { render(); return; }
+  if (S.route === "financeiro" || S.route === "leads" || (S.route === "estoque" && S.estTab === "locacoes")) { render(); return; }
   const r = $("#results"); if (!r) return;
   r.innerHTML = S.route === "clientes" ? cliResults() : S.route === "estoque" ? `<div class="list">${S.data.produtos.filter(x => !norm(S.search) || norm([x.nome, x.codigo, x.categoria].join(" ")).includes(norm(S.search))).sort((a, b) => String(a.nome).localeCompare(String(b.nome), "pt-BR")).map(prodRow).join("") || emptyBox("Nenhum produto encontrado.")}</div>` : pedResults();
 });
@@ -3950,6 +3981,622 @@ for (const [kind, name] of [["pedido", "shFormPedido"], ["agenda", "shFormAgenda
   window[name] = function (id, preset) { const sp = orig(id, preset); sp.draft = { kind, id: id || null, preset: preset && typeof preset === "object" ? preset : {} }; return sp; };
 }
 document.addEventListener("input", e => { if (e.target.closest?.("#itens-rows, #pag-box")) saveDraft(stack.at(-1)); });
+/* =====================================================================
+   MÓDULO LEADS — funil comercial, ficha do lead, painel e avisos
+   Dados: coleção "leads" na tabela docs (uma linha por lead).
+   Avisos lidos/adiados: documento "avisos/<id do usuário>".
+   ===================================================================== */
+const L_STAGES = ["Novo", "Em atendimento", "Proposta enviada", "Fechado", "Perdido"];
+const L_OPEN = ["Novo", "Em atendimento", "Proposta enviada"];
+const L_TONE = { "Novo": "s1", "Em atendimento": "s2", "Proposta enviada": "s3", "Fechado": "s4", "Perdido": "late" };
+const L_TIPOS = ["Orçamento", "Contato", "WhatsApp", "Ligação", "Catálogo", "Newsletter", "Outros"];
+const L_CANAIS = ["Formulário", "WhatsApp", "Telefone", "E-mail", "Indicação", "Manual"];
+const L_FORMATOS = ["LED indoor", "LED outdoor", "LED flexível", "TV", "Locação fixa", "Outro", "Não sei"];
+const L_ORIGENS = ["Anúncio no Google", "Busca no Google", "Rede social", "Anúncio em rede social", "E-mail", "Assistente de IA", "Outro site", "Direto", "Catálogo", "Indicação"];
+const L_PERDA = ["Preço", "Data indisponível", "Fechou com concorrente", "Cliente parou de responder", "Desistiu do evento", "Fora da área atendida", "Não era cliente (spam ou engano)", "Outro"];
+const L_SLA_H = 2;          // lead "sem resposta" depois de 2 h em Novo
+const L_PARADO_D = 3;       // lead parado há 3 dias ou mais na mesma etapa
+const DIAS_SEM = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
+
+Object.assign(ICONS, {
+  funnel: "M3 4h18l-7 8.5V19l-4 2v-8.5z",
+  bell: "M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0",
+  mail: "M3 6h18v12H3zM3 7l9 6 9-6",
+  download: "M12 4v11M7 10l5 5 5-5M4 20h16"
+});
+
+/* ---------- utilidades ---------- */
+const stampMs = s => /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(s || "") ? Date.parse(s.slice(0, 10) + "T" + s.slice(11, 16) + ":00-03:00") : NaN;
+const horasDesde = s => { const m = stampMs(s); return isNaN(m) ? 0 : Math.max(0, (Date.now() - m) / 36e5); };
+const tempoTxt = h => h < 1 ? `${Math.max(1, Math.round(h * 60))} min` : h < 48 ? `${Math.floor(h)} h` : `${Math.floor(h / 24)} dias`;
+const lStage = l => L_STAGES.includes(l?.etapa) ? l.etapa : "Novo";
+const leadById = id => (S.data.leads || []).find(l => l.id === id);
+const lNome = l => l?.nome || l?.telefone || l?.email || "Sem nome";
+const lDia = l => String(l?.criadoEm || "").slice(0, 10);
+const leadSemResposta = l => lStage(l) === "Novo" && horasDesde(l.criadoEm) >= L_SLA_H;
+const leadParado = l => ["Em atendimento", "Proposta enviada"].includes(lStage(l)) && horasDesde(l.etapaEm || l.criadoEm) >= L_PARADO_D * 24;
+const ymShift = (ym, n) => { const [y, m] = ym.split("-").map(Number); const d = new Date(Date.UTC(y, m - 1 + n, 1)); return d.toISOString().slice(0, 7); };
+const mesCurto = ym => dateFmt({ month: "short" }).format(new Date(ym + "-15T12:00:00Z")).replace(".", "");
+const telKey = t => { const d = digits(t); return d.length >= 8 ? d.slice(-9) : ""; };
+const median = a => { if (!a.length) return NaN; const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+const ldPct = (a, b) => b ? Math.round(a / b * 100) : 0;
+function mesmoContato(a, b) {
+  if (a.id === b.id) return false;
+  const ta = telKey(a.telefone), tb = telKey(b.telefone), ea = norm(a.email), eb = norm(b.email);
+  return (ta && ta === tb) || (ea && ea === eb);
+}
+const outrosDoContato = l => (S.data.leads || []).filter(x => mesmoContato(l, x));
+const virouOrcamento = l => l.tipo !== "Orçamento" && outrosDoContato(l).some(x => x.tipo === "Orçamento" && String(x.criadoEm) >= String(l.criadoEm));
+function waLead(l) {
+  const base = waLink(l.telefone); if (!base) return "";
+  const eu = memberOf(S.uid)?.nome || "";
+  const txt = `Olá${l.nome ? ", " + String(l.nome).split(" ")[0] : ""}! ${eu ? "Aqui é " + eu.split(" ")[0] + ", da " : "Aqui é da "}${emp().nome || "VisualLoc"}. Recebemos seu contato${l.tipo === "Orçamento" ? " pedindo orçamento" : ""} e já vou te ajudar.`;
+  return base + "?text=" + encodeURIComponent(txt);
+}
+const ldChipEtapa = l => `<span class="chip ${L_TONE[lStage(l)]}">${lStage(l)}</span>`;
+function ldChipTempo(l) {
+  if (leadSemResposta(l)) return `<span class="chip late">Sem resposta há ${tempoTxt(horasDesde(l.criadoEm))}</span>`;
+  if (leadParado(l)) return `<span class="chip warn">Parado há ${tempoTxt(horasDesde(l.etapaEm || l.criadoEm))}</span>`;
+  return "";
+}
+
+/* ---------- tela: Leads ---------- */
+function viewLeads() {
+  if (!S.ldTab) S.ldTab = matchMedia("(min-width: 900px)").matches ? "funil" : "lista";
+  const tab = S.ldTab;
+  const seg = `<div class="seg" role="group" aria-label="Visão">${[["painel", "Painel"], ["funil", "Funil"], ["lista", "Lista"]].map(([k, t]) => `<button type="button" data-act="ld-tab" data-v="${k}" aria-pressed="${tab === k}">${t}</button>`).join("")}</div>`;
+  const search = tab === "painel" ? "" : `<label class="search" for="q">${ic("search")}<input id="q" type="search" placeholder="Buscar por nome, empresa, e-mail, telefone ou cidade" value="${esc(S.search)}" autocomplete="off"></label>`;
+  const extra = [
+    tab === "lista" && can("exportar") ? `<button type="button" class="btn" data-act="ld-csv">${ic("download")}Exportar CSV</button>` : "",
+    tab === "lista" && isAdmin() && canWrite() ? `<button type="button" class="btn" data-act="ld-import">Importar planilha</button>` : ""
+  ].join("");
+  const body = tab === "painel" ? ldPainel() : tab === "funil" ? ldFunil() : ldLista();
+  return `<div class="toolbar">${seg}${search}${extra}</div>${body}`;
+}
+
+function ldBusca(l) {
+  const q = norm(S.search); if (!q) return true;
+  const qd = digits(S.search);
+  return norm([l.nome, l.empresa, l.email, l.telefone, l.cidade, l.mensagem].join(" ")).includes(q) || (qd.length >= 4 && digits(l.telefone).includes(qd));
+}
+
+function ldFunil() {
+  const per = S.ldFechPer || "30", ini = per === "todos" ? "" : addDays(today(), -(Number(per) - 1));
+  const list = (S.data.leads || []).filter(ldBusca).filter(l => L_OPEN.includes(lStage(l)) || !ini || String(l.etapaEm || l.criadoEm).slice(0, 10) >= ini);
+  const parados = (S.data.leads || []).filter(l => L_OPEN.includes(lStage(l)) && horasDesde(l.etapaEm || l.criadoEm) >= L_PARADO_D * 24).length;
+  const semResp = (S.data.leads || []).filter(leadSemResposta).length;
+  const alerts = [
+    semResp && `<button type="button" class="alert late" data-act="ld-go-sem">${ic("alert")}${semResp === 1 ? "1 lead sem resposta há mais de 2 h" : semResp + " leads sem resposta há mais de 2 h"}</button>`,
+    parados && `<span class="alert">${ic("alert")}${parados === 1 ? "1 parado" : parados + " parados"} há ${L_PARADO_D} dias ou mais</span>`
+  ].filter(Boolean);
+  const ordem = (a, b) => (leadSemResposta(b) - leadSemResposta(a)) || String(b.criadoEm).localeCompare(String(a.criadoEm));
+  const board = `<div class="board" aria-label="Funil de leads por etapa">${L_STAGES.map(s => {
+    const ls = list.filter(l => lStage(l) === s).sort(ordem);
+    const tot = ls.reduce((a, l) => a + centOf(l.valorCent), 0);
+    return `<section class="lane ${L_TONE[s]}" data-llane="${esc(s)}"><header class="lane-h"><span>${s}</span><span class="cnt">${ls.length}</span>${s === "Fechado" && can("valores") ? `<small>${money(tot)}</small>` : ""}</header>
+      <div class="lane-b">${ls.slice(0, 80).map(ldCard).join("") || `<p class="lane-empty">Nenhum lead</p>`}${ls.length > 80 ? `<p class="lane-empty">+${ls.length - 80} na lista</p>` : ""}</div></section>`;
+  }).join("")}</div>`;
+  const perSel = `<label class="filterline" for="ld-fech-per">Fechados e perdidos:<select id="ld-fech-per" class="ld-sel">${[["7", "últimos 7 dias"], ["30", "últimos 30 dias"], ["90", "últimos 90 dias"], ["todos", "todos"]].map(([v, t]) => `<option value="${v}"${per === v ? " selected" : ""}>${t}</option>`).join("")}</select></label>`;
+  return `${alerts.length ? `<div class="alerts">${alerts.join("")}</div>` : ""}<div class="toolbar">${perSel}<span class="tip">${can("editarLeads") && canWrite() ? "Arraste o cartão para mudar a etapa, ou abra o lead." : ""}</span></div>${board}`;
+}
+function ldCard(l) {
+  const drag = can("editarLeads") && canWrite() ? ' draggable="true"' : "";
+  const tone = leadSemResposta(l) ? " is-late" : leadParado(l) ? " is-warn" : "";
+  return `<article class="lcard${tone}" tabindex="0" role="button" data-act="ld-open" data-id="${esc(l.id)}"${drag}>
+    <div class="pc-row"><strong class="pc-name">${esc(lNome(l))}</strong><span class="pc-num">${esc(fmtStamp(l.criadoEm).slice(0, 5))}</span></div>
+    ${l.empresa ? `<div class="sub">${esc(l.empresa)}</div>` : ""}
+    ${lStage(l) === "Fechado" && can("valores") && centOf(l.valorCent) ? `<div class="pc-val">${money(l.valorCent)}</div>` : ""}
+    ${l.mensagem ? `<div class="sub" style="color:var(--ink)">${esc(String(l.mensagem).slice(0, 70))}${String(l.mensagem).length > 70 ? "…" : ""}</div>` : ""}
+    <div class="chips"><span class="chip">${esc(l.tipo || "Outros")}</span>${ldChipTempo(l)}${l.responsavel ? `<span class="chip">${esc(nameOf(l.responsavel))}</span>` : ""}</div>
+  </article>`;
+}
+
+function ldFiltrados() {
+  const per = S.ldPer || "30", ini = per === "todos" ? "" : addDays(today(), -(Number(per) - 1));
+  return (S.data.leads || []).filter(l => {
+    if (ini && lDia(l) < ini) return false;
+    if (S.ldTipo && (l.tipo || "Outros") !== S.ldTipo) return false;
+    if (S.ldOrigem && (l.comoChegou || "") !== S.ldOrigem) return false;
+    return ldBusca(l);
+  }).sort((a, b) => String(b.criadoEm || "").localeCompare(String(a.criadoEm || "")));
+}
+function ldLista() {
+  const base = ldFiltrados();
+  const et = S.ldEtapa || "";
+  const list = et === "sem" ? base.filter(leadSemResposta) : et ? base.filter(l => lStage(l) === et) : base;
+  const lim = S.ldLimit || 50;
+  const opt = (id, label, opts, val) => `<label class="filterline" for="${id}">${label}<select id="${id}" class="ld-sel"><option value="">Todos</option>${opts.map(o => { const [v, t] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(v)}"${v === val ? " selected" : ""}>${esc(t)}</option>`; }).join("")}</select></label>`;
+  const per = S.ldPer || "30";
+  const filtros = `<div class="toolbar">
+    <label class="filterline" for="ld-f-per">Período<select id="ld-f-per" class="ld-sel">${[["7", "7 dias"], ["30", "30 dias"], ["90", "90 dias"], ["365", "12 meses"], ["todos", "Tudo"]].map(([v, t]) => `<option value="${v}"${per === v ? " selected" : ""}>${t}</option>`).join("")}</select></label>
+    ${opt("ld-f-tipo", "Tipo", L_TIPOS, S.ldTipo || "")}${opt("ld-f-orig", "Como chegou", L_ORIGENS, S.ldOrigem || "")}</div>`;
+  const porTipo = L_TIPOS.map(t => [t, base.filter(l => (l.tipo || "Outros") === t).length]).filter(([, n]) => n);
+  const resumo = porTipo.length ? `<div class="kpis">${porTipo.slice(0, 4).map(([t, n]) => `<button type="button" class="kpi" style="text-align:left;cursor:pointer" data-act="ld-tipo" data-v="${esc(t)}"><span>${esc(t)}</span><strong>${n}</strong><small>${ldPct(n, base.length)}% do período</small></button>`).join("")}</div>` : "";
+  const chips = `<div class="fchips" role="group" aria-label="Filtrar por etapa"><button type="button" data-act="ld-etapa" data-v="" aria-pressed="${!et}">Todas · ${base.length}</button><button type="button" data-act="ld-etapa" data-v="sem" aria-pressed="${et === "sem"}">Sem resposta · ${base.filter(leadSemResposta).length}</button>${L_STAGES.map(s => `<button type="button" data-act="ld-etapa" data-v="${s}" aria-pressed="${et === s}">${s} · ${base.filter(l => lStage(l) === s).length}</button>`).join("")}</div>`;
+  const more = list.length > lim ? `<button type="button" class="btn block" data-act="ld-more">Mostrar mais ${Math.min(50, list.length - lim)} de ${list.length - lim}</button>` : "";
+  return `${filtros}${resumo}${chips}<div class="list">${list.slice(0, lim).map(ldRow).join("") || emptyBox((S.data.leads || []).length ? "Nenhum lead encontrado com esses filtros." : "Nenhum lead ainda. Eles chegam sozinhos pelo site, ou toque em + para cadastrar um que ligou.")}</div>${more}`;
+}
+function ldRow(l) {
+  return `<button type="button" class="row" data-act="ld-open" data-id="${esc(l.id)}"><span class="avatar">${esc(initials(lNome(l)))}</span>
+    <span class="row-main"><strong>${esc(lNome(l))}${l.empresa ? ` <span class="sub">· ${esc(l.empresa)}</span>` : ""}</strong>
+    <span class="sub">${esc([fmtStamp(l.criadoEm), l.tipo, l.canal, l.comoChegou, l.cidade, l.telefone].filter(Boolean).join(" · "))}</span>
+    <span class="chips">${ldChipEtapa(l)}${ldChipTempo(l)}${virouOrcamento(l) ? '<span class="chip ok">Virou orçamento</span>' : ""}${l.origemDado === "importado" ? '<span class="chip">Importado</span>' : ""}</span></span>
+    ${lStage(l) === "Fechado" && can("valores") && centOf(l.valorCent) ? `<span class="row-end">${money(l.valorCent)}</span>` : ""}${ic("chevR")}</button>`;
+}
+
+/* ---------- painel (indicadores e gráficos) ---------- */
+function ldPainel() {
+  const all = S.data.leads || [], t = today(), per = Number(S.ldPainelPer || 30);
+  const ini = addDays(t, -(per - 1)), iniPrev = addDays(ini, -per), fimPrev = addDays(ini, -1);
+  const cur = all.filter(l => lDia(l) >= ini && lDia(l) <= t), prev = all.filter(l => lDia(l) >= iniPrev && lDia(l) <= fimPrev);
+  const vari = prev.length ? Math.round((cur.length - prev.length) / prev.length * 100) : null;
+  const hoje = all.filter(l => lDia(l) === t).length, ontem = all.filter(l => lDia(l) === addDays(t, -1)).length;
+  const sete = all.filter(l => lDia(l) >= addDays(t, -6)).length;
+  const semResp = all.filter(leadSemResposta).length;
+  const fech = cur.filter(l => lStage(l) === "Fechado"), perd = cur.filter(l => lStage(l) === "Perdido");
+  const atend = cur.filter(l => lStage(l) !== "Novo" || l.primeiraRespostaEm);
+  const prop = cur.filter(l => l.chegouProposta || ["Proposta enviada", "Fechado"].includes(lStage(l)));
+  const resp = cur.filter(l => l.primeiraRespostaEm).map(l => (stampMs(l.primeiraRespostaEm) - stampMs(l.criadoEm)) / 36e5).filter(h => h >= 0);
+  const med = median(resp);
+  const perSeg = `<div class="seg" role="group" aria-label="Período">${[[7, "7 dias"], [30, "30 dias"], [90, "90 dias"], [365, "12 meses"]].map(([v, txt]) => `<button type="button" data-act="ld-ppainel" data-v="${v}" aria-pressed="${per === v}">${txt}</button>`).join("")}</div>`;
+  const kp = (label, val, small, tone = "") => `<div class="kpi"><span>${label}</span><strong${tone ? ` style="color:var(--${tone})"` : ""}>${val}</strong><small>${small}</small></div>`;
+  const kpis = `<div class="kpis">
+    ${kp("Leads hoje", hoje, `ontem: ${ontem}`)}
+    ${kp("Últimos 7 dias", sete, `${(sete / 7).toFixed(1).replace(".", ",")} por dia`)}
+    ${kp("Sem resposta há +2 h", semResp, semResp ? `<button type="button" class="link" style="padding:0" data-act="ld-go-sem">Ver quais</button>` : "tudo respondido", semResp ? "late" : "")}
+    ${kp(`Leads em ${per === 365 ? "12 meses" : per + " dias"}`, cur.length, vari === null ? "sem período anterior para comparar" : `${vari >= 0 ? "+" : ""}${vari}% vs. período anterior`)}
+  </div><div class="kpis">
+    ${kp("Fechados no período", fech.length, `${ldPct(fech.length, cur.length)}% dos leads`)}
+    ${can("valores") ? kp("Valor fechado", money(fech.reduce((s, l) => s + centOf(l.valorCent), 0)), fech.length ? "ticket médio " + money(fech.reduce((s, l) => s + centOf(l.valorCent), 0) / fech.length) : "nenhum fechado") : kp("Ainda em aberto", cur.filter(l => L_OPEN.includes(lStage(l))).length, "leads do período sem desfecho")}
+    ${kp("1ª resposta (mediana)", isNaN(med) ? "—" : tempoTxt(med), `meta: até ${L_SLA_H} h`, !isNaN(med) && med > L_SLA_H ? "late" : !isNaN(med) ? "ok" : "")}
+    ${kp("Perdidos", perd.length, perd.length ? "principal motivo: " + esc((maisComum(perd.map(l => l.motivoPerda || "Não informado"))[0] || [""])[0]) : "nenhum perdido")}
+  </div>`;
+  if (!all.length) return `<div class="toolbar">${perSeg}</div>${kpis}${emptyBox("Os gráficos aparecem quando os primeiros leads chegarem.")}`;
+  const funil = [["Leads", cur.length], ["Atendidos", atend.length], ["Com proposta", prop.length], ["Fechados", fech.length]];
+  const funilC = `<section class="card"><div class="sec-h"><h2>Funil do período</h2></div><div class="stack">${funil.map(([n, v], i) => hbarRow(n, v, cur.length || 1, i ? `${ldPct(v, funil[i - 1][1])}% da etapa anterior` : "", i === 3 ? "var(--ok)" : "var(--accent)")).join("")}</div></section>`;
+  const grp = (arr, key, fallback) => maisComum(arr.map(l => l[key] || fallback));
+  const blocoGrupo = (titulo, pares, total) => `<section class="card"><div class="sec-h"><h2>${titulo}</h2></div><div class="stack">${pares.slice(0, 8).map(([k, v]) => hbarRow(k, v, pares[0]?.[1] || 1, `${ldPct(v, total)}%`)).join("") || '<p class="muted">Sem dados no período.</p>'}</div></section>`;
+  return `<div class="toolbar">${perSeg}</div>${kpis}
+    <section class="card"><div class="sec-h"><h2>Leads por mês</h2><span class="tip">últimos 12 meses</span></div>${ldGrafMeses(all)}</section>
+    <section class="card"><div class="sec-h"><h2>Quando os leads chegam</h2><span class="tip">${per === 365 ? "12 meses" : per + " dias"}</span></div>${ldHeat(cur)}</section>
+    <div class="grid2">${funilC}
+      ${blocoGrupo("O que pedem", grp(cur, "tipo", "Outros"), cur.length)}
+      ${blocoGrupo("Por onde chamam", grp(cur, "canal", "Não informado"), cur.length)}
+      ${blocoGrupo("Como chegaram", grp(cur, "comoChegou", "Não informado"), cur.length)}
+      ${blocoGrupo("Páginas que mais geram lead", grp(cur.filter(l => l.paginaEnvio || l.paginaEntrada), "paginaEnvio", "").map(([k, v]) => [k || "(sem página)", v]), cur.length)}
+      ${perd.length ? blocoGrupo("Por que perdemos", grp(perd, "motivoPerda", "Não informado"), perd.length) : ""}
+    </div>`;
+}
+function maisComum(vals) { const m = new Map(); vals.forEach(v => m.set(v, (m.get(v) || 0) + 1)); return [...m].sort((a, b) => b[1] - a[1]); }
+function hbarRow(label, v, max, extra = "", color = "var(--accent)") {
+  return `<div><div style="display:flex;justify-content:space-between;gap:10px;font-size:14px"><strong style="overflow-wrap:anywhere">${esc(label)}</strong><span class="sub"><b style="color:var(--ink);font-variant-numeric:tabular-nums">${v}</b>${extra ? " · " + extra : ""}</span></div><div style="height:8px;border-radius:99px;background:var(--surface-2);margin-top:6px;overflow:hidden"><div style="height:100%;width:${v ? Math.max(3, v / max * 100) : 0}%;background:${color};border-radius:99px"></div></div></div>`;
+}
+function ldGrafMeses(all) {
+  const ym0 = today().slice(0, 7), ms = Array.from({ length: 12 }, (_, i) => ymShift(ym0, i - 11));
+  const val = ms.map(m => all.filter(l => lDia(l).slice(0, 7) === m).length);
+  const W = 980, H = 260, pl0 = 34, pb = 28, pt = 20, max = Math.max(4, ...val);
+  const step = Math.pow(10, Math.floor(Math.log10(max))) * (max / Math.pow(10, Math.floor(Math.log10(max))) > 5 ? 2 : 1);
+  const top = Math.ceil(max / step) * step, y = v => pt + (H - pt - pb) * (1 - v / top);
+  const bw = (W - pl0) / 12;
+  const grid = Array.from({ length: Math.floor(top / step) + 1 }, (_, i) => i * step).map(g => `<line class="grid" x1="${pl0}" x2="${W}" y1="${y(g)}" y2="${y(g)}"/><text class="ax" x="${pl0 - 6}" y="${y(g) + 4}" text-anchor="end">${g}</text>`).join("");
+  const bars = ms.map((m, i) => { const x = pl0 + i * bw + bw * 0.18, w = bw * 0.64, h = H - pb - y(val[i]); return `<rect x="${x}" y="${y(val[i])}" width="${w}" height="${Math.max(0, h)}" rx="4" fill="var(--series-1)" data-tip="${esc(monthLabel(m + "-15"))}: ${pl(val[i], "lead", "leads")}"/>${val[i] ? `<text class="ax val" x="${x + w / 2}" y="${y(val[i]) - 5}" text-anchor="middle">${val[i]}</text>` : ""}<text class="ax" x="${x + w / 2}" y="${H - 8}" text-anchor="middle">${esc(mesCurto(m))}</text><rect class="hit" x="${pl0 + i * bw}" y="${pt}" width="${bw}" height="${H - pt - pb}" fill="transparent" data-tip="${esc(monthLabel(m + "-15"))}: ${pl(val[i], "lead", "leads")}"/>`; }).join("");
+  return `<div class="chart-wrap viz-root"><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto" role="img" aria-label="Leads por mês nos últimos 12 meses: ${ms.map((m, i) => mesCurto(m) + " " + val[i]).join(", ")}">${grid}${bars}</svg><div class="ctip" hidden></div></div>`;
+}
+function ldHeat(list) {
+  const m = Array.from({ length: 7 }, () => Array(24).fill(0));
+  let fora = 0, tot = 0;
+  for (const l of list) {
+    const d = lDia(l), h = Number(String(l.criadoEm || "").slice(11, 13));
+    if (!isoOk(d) || isNaN(h)) continue;
+    const wd = (dow(d) + 6) % 7; m[wd][h]++; tot++;
+    if (wd >= 5 || h < 8 || h >= 18) fora++;
+  }
+  if (!tot) return '<p class="muted">Sem leads no período.</p>';
+  let best = [0, 0, 0];
+  m.forEach((row, i) => row.forEach((v, h) => { if (v > best[2]) best = [i, h, v]; }));
+  const max = best[2] || 1;
+  const head = `<span></span>${Array.from({ length: 24 }, (_, h) => `<small>${h % 3 === 0 ? h + "h" : ""}</small>`).join("")}`;
+  const rows = m.map((row, i) => `<small>${DIAS_SEM[i]}</small>${row.map((v, h) => `<span data-tip="${DIAS_SEM[i]} ${h}h às ${h + 1}h: ${pl(v, "lead", "leads")}" style="background:${v ? `color-mix(in srgb,var(--accent) ${Math.round(18 + 82 * v / max)}%,var(--surface-2))` : "var(--surface-2)"}"></span>`).join("")}`).join("");
+  return `<div class="chart-wrap"><div class="heat" role="img" aria-label="Mapa de calor de leads por dia da semana e hora">${head}${rows}</div><div class="ctip" hidden></div></div>
+    <p class="tip" style="margin-top:10px">Pico: <strong>${DIAS_SEM[best[0]].toLowerCase()} às ${best[1]}h</strong>. <strong>${ldPct(fora, tot)}%</strong> dos leads chegam fora do horário comercial (seg. a sex., 8h às 18h).</p>`;
+}
+
+/* ---------- ficha do lead ---------- */
+function shLead(id) {
+  return {
+    title: () => leadById(id) ? lNome(leadById(id)) : "Lead",
+    body: () => {
+      const l = leadById(id); if (!l) return gone();
+      const st = lStage(l), ci = L_STAGES.indexOf(st), w = canWrite() && can("editarLeads");
+      const steps = L_STAGES.map((s, i) => `<button type="button" class="step ${i < ci && st !== "Perdido" ? "past" : ""} ${s === st ? "cur" : ""}" ${w && s !== st ? `data-act="ld-stage" data-id="${esc(id)}" data-v="${s}"` : "disabled"}><span class="dot"></span><span>${s}</span></button>`).join("");
+      const wa = waLead(l), tel = digits(l.telefone);
+      const contato = [
+        wa && `<a class="cbtn" href="${esc(wa)}" target="_blank" rel="noopener" data-act="ld-contato" data-id="${esc(id)}" data-via="WhatsApp">${ic("chat")}<span>WhatsApp</span></a>`,
+        tel.length >= 8 && `<a class="cbtn" href="tel:${tel}" data-act="ld-contato" data-id="${esc(id)}" data-via="telefone">${ic("phone")}<span>${esc(l.telefone)}</span></a>`,
+        l.email && `<a class="cbtn" href="mailto:${esc(l.email)}" data-act="ld-contato" data-id="${esc(id)}" data-via="e-mail">${ic("mail")}<span>E-mail</span></a>`
+      ].filter(Boolean).join("");
+      const outros = outrosDoContato(l).sort((a, b) => String(b.criadoEm).localeCompare(String(a.criadoEm)));
+      const c = l.cliente ? cli(l.cliente) : null;
+      const peds = c ? S.data.pedidos.filter(p => p.cliente === c.id).sort((a, b) => String(b.dia).localeCompare(String(a.dia))) : [];
+      const fact = (k, v, wide) => v ? `<div${wide ? ' style="grid-column:1/-1"' : ""}><dt>${k}</dt><dd>${esc(v)}</dd></div>` : "";
+      const membros = S.members.filter(m => m.nome || m.id === S.uid);
+      return `<div class="hero">
+          <div class="who"><span class="avatar lg">${esc(initials(lNome(l)))}</span><span><strong>${esc(lNome(l))}</strong><span class="sub">${esc([l.empresa, l.cidade].filter(Boolean).join(" · ") || "Lead")}</span></span></div>
+          ${st === "Fechado" && can("valores") && centOf(l.valorCent) ? `<div class="big">${money(l.valorCent)}</div>` : ""}
+          <div class="chips">${ldChipEtapa(l)}<span class="chip">${esc(l.tipo || "Outros")}</span>${ldChipTempo(l)}${virouOrcamento(l) ? '<span class="chip ok">Virou orçamento</span>' : ""}</div>
+        </div>
+        ${contato ? `<div class="cbar">${contato}</div>${st === "Novo" && w ? '<p class="tip" style="margin-top:-8px">Ao chamar pelo WhatsApp, telefone ou e-mail daqui, o lead passa sozinho para "Em atendimento".</p>' : ""}` : ""}
+        ${l.mensagem ? `<h3 class="sec">O que pediu</h3><p class="note">${esc(l.mensagem)}</p>` : ""}
+        <h3 class="sec">Etapa</h3><div class="stepper">${steps}</div>
+        ${st === "Perdido" && (l.motivoPerda || l.motivoDetalhe) ? `<p class="meta">Motivo: ${esc([l.motivoPerda, l.motivoDetalhe].filter(Boolean).join(" · "))}</p>` : ""}
+        ${w && membros.length && S.mode === "cloud" ? `<label class="filterline" for="ld-resp" style="color:var(--ink)">Responsável<select id="ld-resp" data-id="${esc(id)}" class="ld-sel"><option value="">Ninguém</option>${membros.map(m => `<option value="${esc(m.id)}"${m.id === l.responsavel ? " selected" : ""}>${esc(m.id === S.uid ? (m.nome || "Você") + " (você)" : m.nome)}</option>`).join("")}</select></label>` : l.responsavel ? `<p class="meta">Responsável: ${esc(nameOf(l.responsavel))}</p>` : ""}
+        <h3 class="sec">De onde veio</h3>
+        <dl class="facts">${fact("Chegou em", fmtStamp(l.criadoEm))}${fact("Por onde chamou", l.canal)}${fact("Como chegou", l.comoChegou)}${fact("Formato", l.formato)}${fact("Data do evento", br(l.dataEvento))}${fact("Variação do botão", l.variacao)}
+          ${fact("Entrou no site por", l.paginaEntrada, true)}${fact("Enviou o pedido em", l.paginaEnvio, true)}${fact("Campanha", [l.utm?.source, l.utm?.medium, l.utm?.campaign].filter(Boolean).join(" / "), true)}
+          ${fact("E-mail", l.email)}${fact("Celular", l.telefone)}${fact("1ª resposta", l.primeiraRespostaEm ? fmtStamp(l.primeiraRespostaEm) + " (" + tempoTxt((stampMs(l.primeiraRespostaEm) - stampMs(l.criadoEm)) / 36e5) + " depois)" : "")}</dl>
+        <h3 class="sec">Anotações</h3>
+        <div class="list">${[...(l.notas || [])].reverse().map(n => `<div class="note" style="display:grid;gap:4px"><span>${esc(n.txt)}</span><span class="sub">${esc(nameOf(n.por) || "")} · ${esc(fmtStamp(n.em))}</span></div>`).join("") || '<p class="muted">Nenhuma anotação.</p>'}</div>
+        ${w ? `<div class="stack"><textarea id="ld-nota" rows="2" maxlength="1500" placeholder="Ex.: pediu proposta para 3 x 2 m, evento dia 12" style="width:100%;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--surface);color:var(--ink)"></textarea><button type="button" class="btn" data-act="ld-nota" data-id="${esc(id)}">Salvar anotação</button></div>` : ""}
+        <h3 class="sec">Cliente e pedidos no CRM</h3>
+        ${c ? `<button type="button" class="row" data-act="open-cliente" data-id="${esc(c.id)}"><span class="avatar">${esc(initials(c.nome))}</span><span class="row-main"><strong>${esc(c.nome)}</strong><span class="sub">Cliente ligado a este lead</span></span>${ic("chevR")}</button><div class="list">${peds.map(p => pedRow(p)).join("")}</div>` : '<p class="muted">Ainda não virou cliente.</p>'}
+        ${w && can("editarCli") && can("lancar") && st !== "Perdido" ? `<button type="button" class="btn ${st === "Fechado" ? "primary" : ""} block" data-act="ld-converter" data-id="${esc(id)}">${ic("plus")}${c ? "Lançar pedido para este cliente" : "Transformar em cliente e lançar pedido"}</button>` : ""}
+        ${outros.length ? `<h3 class="sec">Outros contatos desta pessoa (${outros.length})</h3><div class="list">${outros.map(ldRow).join("")}</div>` : ""}
+        ${histBlock(l)}`;
+    },
+    foot: () => {
+      const l = leadById(id); if (!l || !canWrite()) return "";
+      return `${isAdmin() ? `<button type="button" class="btn danger" data-act="ld-del" data-id="${esc(id)}">Excluir</button>` : ""}${can("editarLeads") ? `<button type="button" class="btn" data-act="ld-edit" data-id="${esc(id)}">${ic("edit")}Editar</button>` : ""}`;
+    }
+  };
+}
+
+function shLeadForm(id) {
+  const l = id ? leadById(id) : null;
+  const r = l || { tipo: "Contato", canal: "Telefone" };
+  return {
+    form: true,
+    title: () => l ? "Editar lead" : "Novo lead",
+    body: () => `<form id="sheet-form" class="form" novalidate>
+      ${l ? "" : '<p class="tip wide">Use para quem ligou, mandou mensagem no celular ou foi indicado. Os leads do site chegam sozinhos.</p>'}
+      ${fld("Nome *", "nome", r.nome, 'required maxlength="120" autocomplete="off"', "wide")}
+      ${fld("Celular / WhatsApp", "telefone", r.telefone, 'type="tel" inputmode="tel" placeholder="(11) 99999-9999"')}
+      ${fld("E-mail", "email", r.email, 'type="email" inputmode="email"')}
+      ${fld("Empresa", "empresa", r.empresa)}${fld("Cidade", "cidade", r.cidade)}
+      ${sel("O que pediu", "tipo", L_TIPOS, r.tipo || "Contato")}${sel("Por onde chamou", "canal", L_CANAIS, r.canal || "Manual")}
+      ${sel("Formato", "formato", [["", "Não informado"], ...L_FORMATOS], r.formato || "")}${sel("Como chegou", "comoChegou", [["", "Não informado"], ...L_ORIGENS], r.comoChegou || "")}
+      ${fld("Data do evento", "dataEvento", r.dataEvento, 'type="date"')}
+      ${area("Mensagem / o que precisa", "mensagem", r.mensagem, 4)}</form>`,
+    foot: () => saveFoot(l ? "Salvar" : "Cadastrar lead"),
+    mount: w => w.querySelector("#sheet-form").addEventListener("submit", async e => {
+      e.preventDefault();
+      const v = formVals(e.target);
+      if (!v.nome) { toast("Informe o nome.", true); e.target.elements.nome.focus(); return; }
+      if (!v.telefone && !v.email) { toast("Informe o celular ou o e-mail.", true); return; }
+      if (v.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)) { toast("E-mail inválido.", true); return; }
+      if (v.dataEvento && !isoOk(v.dataEvento)) v.dataEvento = "";
+      const rec = l ? { ...leadById(id), ...v } : { ...v, etapa: "Novo", etapaEm: nowStamp(), origemDado: "manual", responsavel: S.uid || "" };
+      const saved = await guard(() => saveRec("leads", rec, l ? "Editou o lead" : "Cadastrou o lead"), l ? "Lead salvo." : "Lead cadastrado.");
+      if (!saved) return;
+      closeSheet();
+      if (!l) openSheet(shLead(saved.id));
+    })
+  };
+}
+
+function shLeadFim(id, st, via) {
+  const l = leadById(id);
+  const ganho = st === "Fechado";
+  const c = l?.cliente ? cli(l.cliente) : null;
+  const sugest = c ? S.data.pedidos.filter(p => p.cliente === c.id && !isCanc(p) && String(p.dia) >= lDia(l)).reduce((s, p) => s + centOf(p.centavos), 0) : 0;
+  const val = centOf(l?.valorCent) || sugest;
+  return {
+    form: true,
+    title: () => ganho ? "Lead fechado" : "Lead perdido",
+    body: () => `<form id="sheet-form" class="form" novalidate>
+      ${ganho ? `${can("valores") ? fld("Valor fechado (R$)", "valor", val ? fmtInput(val) : "", 'inputmode="decimal" placeholder="0,00"', "wide") : ""}
+        ${!c && can("editarCli") && can("lancar") ? `<label class="wide" style="display:flex;align-items:center;gap:10px;color:var(--ink)"><input type="checkbox" name="converter" value="sim" checked style="width:20px;min-height:20px"> Cadastrar como cliente e lançar o pedido agora</label>` : ""}`
+      : `${sel("Por que perdemos? *", "motivo", [["", "Escolha"], ...L_PERDA], l?.motivoPerda || "", "required", "wide")}${area("Detalhes (opcional)", "detalhe", l?.motivoDetalhe || "", 3)}`}
+    </form>`,
+    foot: () => saveFoot(ganho ? "Marcar como fechado" : "Marcar como perdido"),
+    mount: w => w.querySelector("#sheet-form").addEventListener("submit", async e => {
+      e.preventDefault();
+      const cur = leadById(id); if (!cur) return;
+      const v = formVals(e.target), patch = { etapa: st, etapaEm: nowStamp() };
+      if (ganho) {
+        if (v.valor) { const c2 = parseMoney(v.valor); if (isNaN(c2)) { toast("Valor inválido. Use o formato 1.234,56.", true); return; } patch.valorCent = c2; }
+        patch.fechadoEm = nowStamp();
+      } else {
+        if (!v.motivo) { toast("Escolha o motivo.", true); return; }
+        patch.motivoPerda = v.motivo; patch.motivoDetalhe = v.detalhe || ""; patch.perdidoEm = nowStamp();
+      }
+      if (!cur.primeiraRespostaEm) patch.primeiraRespostaEm = nowStamp();
+      if (!cur.responsavel && S.uid) patch.responsavel = S.uid;
+      const ok = await guard(() => saveRec("leads", { ...cur, ...patch }, `Etapa: ${lStage(cur)} → ${st} (${via})${ganho && patch.valorCent ? " · " + money(patch.valorCent) : ""}${!ganho ? " · " + v.motivo : ""}`), ganho ? "Lead fechado. Parabéns!" : "Lead marcado como perdido.");
+      if (!ok) return;
+      closeSheet();
+      if (ganho && e.target.elements.converter?.checked) ldConverter(id);
+    })
+  };
+}
+
+async function setLeadStage(id, st, via = "ficha") {
+  const l = leadById(id);
+  if (!l || !canWrite() || !can("editarLeads") || !L_STAGES.includes(st) || lStage(l) === st) return;
+  if (st === "Fechado" || st === "Perdido") { openSheet(shLeadFim(id, st, via)); return; }
+  const patch = { etapa: st, etapaEm: nowStamp() };
+  if (st !== "Novo" && !l.primeiraRespostaEm) patch.primeiraRespostaEm = nowStamp();
+  if (st === "Proposta enviada") patch.chegouProposta = true;
+  if (!l.responsavel && S.uid) patch.responsavel = S.uid;
+  await guard(() => saveRec("leads", { ...l, ...patch }, `Etapa: ${lStage(l)} → ${st} (${via})`), `Lead em "${st}".`);
+}
+
+async function ldConverter(id) {
+  const l = leadById(id); if (!l) return;
+  if (!canWrite() || !can("editarCli") || !can("lancar")) { toast("Seu perfil não pode cadastrar clientes e pedidos.", true); return; }
+  let c = l.cliente ? cli(l.cliente) : null;
+  if (!c) { const tk = telKey(l.telefone), em = norm(l.email); c = S.data.clientes.find(x => (tk && telKey(x.telefone) === tk) || (em && norm(x.email) === em)) || null; }
+  if (!c) {
+    c = await guard(() => saveRec("clientes", { nome: l.empresa || l.nome, contato: l.empresa ? l.nome : "", telefone: l.telefone || "", email: l.email || "", endereco: l.cidade || "", obs: l.mensagem ? "Pedido feito pelo site: " + l.mensagem : "" }, "Cadastrado a partir de um lead"));
+    if (!c) return;
+  }
+  if (l.cliente !== c.id) await guard(() => saveRec("leads", { ...leadById(id), cliente: c.id }, `Ligado ao cliente ${c.nome}`));
+  closeAll();
+  openSheet(shFormPedido(null, { cliente: c.id }));
+  toast(`Cliente ${c.nome} pronto. Agora preencha o pedido.`);
+}
+
+/* ---------- avisos (sino) ---------- */
+const AV_LOCAL = LKEY + "-avisos";
+function avisosTodos() {
+  if (!can("leads")) return [];
+  const out = [];
+  for (const l of S.data.leads || []) {
+    const st = lStage(l);
+    if (st === "Novo") out.push({ key: "lead:" + l.id, grupo: "agora", urg: leadSemResposta(l), titulo: `${leadSemResposta(l) ? "Sem resposta há " + tempoTxt(horasDesde(l.criadoEm)) : "Lead novo"}: ${lNome(l)}`, sub: [l.tipo, l.canal, fmtStamp(l.criadoEm)].filter(Boolean).join(" · "), id: l.id, quando: l.criadoEm });
+    else if (leadParado(l)) out.push({ key: "parado:" + l.id + ":" + (l.etapaEm || ""), grupo: "saber", titulo: `Parado em "${st}" há ${tempoTxt(horasDesde(l.etapaEm || l.criadoEm))}: ${lNome(l)}`, sub: [l.tipo, l.responsavel ? "com " + nameOf(l.responsavel) : ""].filter(Boolean).join(" · "), id: l.id, quando: l.etapaEm || l.criadoEm });
+  }
+  const est = S.avisoEst || {}, agora = nowStamp();
+  for (const a of out) {
+    const e = est[a.key];
+    if (e?.st === "feito") a.estado = "feito";
+    else if (e?.st === "adiado" && String(e.ate) > agora) { a.estado = "adiado"; a.ate = e.ate; }
+    else a.estado = a.grupo;
+  }
+  return out.sort((a, b) => (b.urg ? 1 : 0) - (a.urg ? 1 : 0) || String(b.quando).localeCompare(String(a.quando)));
+}
+const avisosAgora = () => avisosTodos().filter(a => a.estado === "agora");
+async function avSet(key, val) {
+  const next = { ...(S.avisoEst || {}) };
+  if (val) next[key] = val; else delete next[key];
+  const vivos = new Set(avisosTodos().map(a => a.key));
+  for (const k of Object.keys(next)) if (!vivos.has(k) && k !== key) delete next[k];
+  S.avisoEst = next;
+  if (S.mode === "cloud" && S.uid) await guard(() => S.db.collection("avisos").doc(S.uid).set(clean(next)));
+  else try { localStorage.setItem(AV_LOCAL, JSON.stringify(next)); } catch {}
+  render();
+}
+function renderBell() {
+  const b = $("#bell"); if (!b) return;
+  const show = S.ready && can("leads");
+  b.hidden = !show; if (!show) return;
+  const n = avisosAgora().length;
+  b.innerHTML = `<span class="nav-ic">${ic("bell")}${n ? `<i class="badge">${n > 99 ? "99+" : n}</i>` : ""}</span>`;
+  b.setAttribute("aria-label", n ? `Avisos: ${n} para agora` : "Avisos");
+  b.title = n ? `${n} avisos para agora` : "Avisos";
+}
+function shAvisos() {
+  return {
+    title: () => "Avisos",
+    body: () => {
+      const all = avisosTodos(), tab = S.avTab || "agora";
+      const grupos = [["agora", "Agora"], ["saber", "Para saber"], ["adiado", "Adiados"], ["feito", "Feitos"]];
+      const list = all.filter(a => a.estado === tab);
+      const perm = "Notification" in window ? Notification.permission : "unsupported";
+      const item = a => `<div class="trow av-row${a.urg ? " urgent" : ""}${a.estado === "feito" ? " done-soft" : ""}">
+        <button type="button" class="trow-main" data-act="ld-open" data-id="${esc(a.id)}"><strong>${esc(a.titulo)}</strong><span class="sub">${esc(a.sub)}${a.ate ? " · volta " + esc(fmtStamp(a.ate)) : ""}</span></button>
+        ${a.estado === "feito" || a.estado === "adiado" ? `<button type="button" class="btn" data-act="av-voltar" data-key="${esc(a.key)}">Desfazer</button>` : `<button type="button" class="btn" data-act="av-adiar" data-key="${esc(a.key)}" data-v="1h">1 h</button><button type="button" class="btn" data-act="av-adiar" data-key="${esc(a.key)}" data-v="amanha">Amanhã 8h</button><button type="button" class="btn primary" data-act="av-feito" data-key="${esc(a.key)}">${ic("check")}Feito</button>`}</div>`;
+      return `<div class="seg wide" role="group" aria-label="Grupo de avisos">${grupos.map(([k, t]) => `<button type="button" data-act="av-tab" data-v="${k}" aria-pressed="${tab === k}">${t} · ${all.filter(a => a.estado === k).length}</button>`).join("")}</div>
+        <div class="list">${list.map(item).join("") || emptyBox(tab === "agora" ? "Nada esperando por você agora." : "Nada aqui.")}</div>
+        <p class="tip">"Feito" só some daqui. Para registrar o atendimento, abra o lead e mude a etapa: assim o funil e os números ficam certos.</p>
+        ${perm === "default" ? `<button type="button" class="btn block" data-act="av-perm">${ic("bell")}Avisar neste aparelho quando chegar lead</button>` : perm === "granted" ? '<p class="tip">Este aparelho mostra um aviso quando chega lead novo enquanto o CRM estiver aberto.</p>' : perm === "denied" ? '<p class="tip">Os avisos do navegador estão bloqueados neste aparelho. Libere nas configurações do site para receber.</p>' : ""}`;
+    }
+  };
+}
+
+/* ---------- novos leads: aviso na hora ---------- */
+let ldVistos = null;
+function ldOnSnapshot(list) {
+  if (ldVistos === null) { ldVistos = new Set(list.map(l => l.id)); return; }
+  const novos = list.filter(l => !ldVistos.has(l.id) && lStage(l) === "Novo" && horasDesde(l.criadoEm) < 1 && l.criadoPor !== S.uid);
+  list.forEach(l => ldVistos.add(l.id));
+  if (!novos.length || !can("leads")) return;
+  const l = novos[0];
+  toast(novos.length === 1 ? `Lead novo: ${lNome(l)}${l.tipo ? " · " + l.tipo : ""}` : `${novos.length} leads novos chegaram.`);
+  try {
+    if ("Notification" in window && Notification.permission === "granted") {
+      const n = new Notification(novos.length === 1 ? `Lead novo: ${lNome(l)}` : `${novos.length} leads novos`, { body: novos.length === 1 ? [l.tipo, l.telefone, l.mensagem && String(l.mensagem).slice(0, 80)].filter(Boolean).join(" · ") : "Abra o CRM para responder.", tag: "vl-lead", renotify: true });
+      n.onclick = () => { window.focus(); if (novos.length === 1) { go("leads"); openSheet(shLead(l.id)); } else go("leads"); n.close(); };
+    }
+  } catch {}
+}
+
+/* ---------- Início: cartão e alerta ---------- */
+function ldHomeAlert() {
+  if (!S.ready || !can("leads")) return "";
+  const n = (S.data.leads || []).filter(leadSemResposta).length;
+  return n ? `<button type="button" class="alert late" data-act="ld-go-sem">${ic("funnel")}${n === 1 ? "1 lead esperando resposta há mais de 2 h" : n + " leads esperando resposta há mais de 2 h"}</button>` : "";
+}
+function ldHomeCard() {
+  if (!S.ready || !can("leads")) return "";
+  const all = S.data.leads || [], t = today();
+  const esp = all.filter(l => lStage(l) === "Novo").sort((a, b) => String(a.criadoEm).localeCompare(String(b.criadoEm)));
+  const hoje = all.filter(l => lDia(l) === t).length, sete = all.filter(l => lDia(l) >= addDays(t, -6)).length;
+  return `<section class="card"><div class="sec-h"><h2>Leads esperando resposta${esp.length ? ` · ${esp.length}` : ""}</h2><button type="button" class="link" data-act="nav" data-r="leads">Abrir leads</button></div>
+    <p class="tip" style="margin:0 0 10px">${pl(hoje, "lead hoje", "leads hoje")} · ${pl(sete, "lead", "leads")} nos últimos 7 dias</p>
+    <div class="list">${esp.slice(0, 5).map(ldRow).join("") || emptyBox("Nenhum lead esperando. Tudo respondido.")}</div>
+    ${esp.length > 5 ? `<button type="button" class="btn block" data-act="ld-go-novos" style="margin-top:8px">Ver os ${esp.length}</button>` : ""}</section>`;
+}
+
+/* ---------- exportar e importar planilha ---------- */
+function ldCsv() {
+  if (!can("exportar")) return;
+  const et = S.ldEtapa || "", base = ldFiltrados();
+  const list = et === "sem" ? base.filter(leadSemResposta) : et ? base.filter(l => lStage(l) === et) : base;
+  const cols = [["criadoEm", "Data"], ["nome", "Nome"], ["empresa", "Empresa"], ["email", "E-mail"], ["telefone", "Celular"], ["cidade", "Cidade"], ["tipo", "Tipo"], ["canal", "Canal"], ["formato", "Formato"], ["comoChegou", "Como chegou"], ["paginaEntrada", "Entrou por"], ["paginaEnvio", "Enviou em"], ["etapa", "Etapa"], ["motivoPerda", "Motivo da perda"], ["valor", "Valor (R$)"], ["resp", "Responsável"], ["mensagem", "Mensagem"]];
+  const q = v => `"${String(v ?? "").replace(/"/g, '""').replace(/\r?\n/g, " ")}"`;
+  const lines = list.map(l => cols.map(([k]) => q(k === "valor" ? (can("valores") && centOf(l.valorCent) ? fmtInput(l.valorCent) : "") : k === "etapa" ? lStage(l) : k === "resp" ? (l.responsavel ? nameOf(l.responsavel) : "") : l[k])).join(";"));
+  const csv = "﻿" + [cols.map(([, t]) => q(t)).join(";"), ...lines].join("\r\n");
+  const filename = `leads-${today()}.csv`, blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+  const fallback = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
+  (S.downloads ? S.downloads.save({ filename, data: blob }) : Promise.resolve(fallback())).then(() => toast(`${pl(list.length, "lead exportado", "leads exportados")}.`), () => toast("O download foi cancelado.", true));
+}
+function parseCsv(txt) {
+  txt = txt.replace(/^﻿/, "");
+  const first = txt.split(/\r?\n/, 1)[0] || "";
+  const sep = [";", ",", "\t"].map(s => [s, first.split(s).length]).sort((a, b) => b[1] - a[1])[0][0];
+  const rows = []; let row = [], cell = "", inQ = false;
+  for (let i = 0; i < txt.length; i++) {
+    const ch = txt[i];
+    if (inQ) { if (ch === '"') { if (txt[i + 1] === '"') { cell += '"'; i++; } else inQ = false; } else cell += ch; }
+    else if (ch === '"') inQ = true;
+    else if (ch === sep) { row.push(cell); cell = ""; }
+    else if (ch === "\n" || ch === "\r") { if (ch === "\r" && txt[i + 1] === "\n") i++; row.push(cell); rows.push(row); row = []; cell = ""; }
+    else cell += ch;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter(r => r.some(c => c.trim()));
+}
+function dataCsv(v) {
+  v = String(v || "").trim();
+  let m = v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})(?:[ ,T]+(\d{1,2}):(\d{2}))?/);
+  if (m) { const y = m[3].length === 2 ? "20" + m[3] : m[3]; return `${y}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")} ${(m[4] || "12").padStart(2, "0")}:${m[5] || "00"}`; }
+  m = v.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/);
+  if (m) return `${m[1]}-${m[2]}-${m[3]} ${m[4] || "12"}:${m[5] || "00"}`;
+  return "";
+}
+async function ldImportCsv(file) {
+  let rows;
+  try { rows = parseCsv(await file.text()); } catch { toast("Não consegui ler o arquivo.", true); return; }
+  if (rows.length < 2) { toast("A planilha está vazia.", true); return; }
+  const head = rows[0].map(h => norm(h).trim());
+  const find = re => head.findIndex(h => re.test(h));
+  const ix = {
+    nome: find(/^(nome|name|nome completo|cliente|contato)$/) >= 0 ? find(/^(nome|name|nome completo|cliente|contato)$/) : find(/nome|name/),
+    sobrenome: find(/sobrenome|last.?name/), empresa: find(/empresa|company|razao/), email: find(/e-?mail/),
+    telefone: find(/telefone|celular|whats|fone|phone/), cidade: find(/cidade|city/), tipo: find(/^tipo|tipo do pedido|type/),
+    mensagem: find(/mensagem|message|observ|pedido/), data: find(/^data|criado|date|recebido|quando/), origem: find(/como chegou|origem|fonte|source/),
+    etapa: find(/etapa|status|stage/), canal: find(/canal|channel/), valor: find(/valor|value/)
+  };
+  if (ix.nome < 0 && ix.telefone < 0 && ix.email < 0) { toast("Não achei colunas de nome, telefone ou e-mail na planilha.", true); return; }
+  const get = (r, k) => ix[k] >= 0 ? String(r[ix[k]] ?? "").trim() : "";
+  const pick = (v, list) => list.find(x => norm(x) === norm(v)) || "";
+  const existentes = new Set((S.data.leads || []).map(l => telKey(l.telefone) + "|" + norm(l.email) + "|" + lDia(l)));
+  const novos = [];
+  for (const r of rows.slice(1)) {
+    const nome = [get(r, "nome"), ix.sobrenome !== ix.nome ? get(r, "sobrenome") : ""].filter(Boolean).join(" ").trim();
+    const telefone = get(r, "telefone"), email = get(r, "email");
+    if (!nome && !telefone && !email) continue;
+    const criadoEm = dataCsv(get(r, "data")) || nowStamp();
+    const k = telKey(telefone) + "|" + norm(email) + "|" + criadoEm.slice(0, 10);
+    if (existentes.has(k)) continue; existentes.add(k);
+    const etapa = pick(get(r, "etapa"), L_STAGES) || "Novo";
+    const valorCent = parseMoney(get(r, "valor"));
+    novos.push({ id: newId(), nome: nome || telefone || email, telefone, email, empresa: get(r, "empresa"), cidade: get(r, "cidade"), tipo: pick(get(r, "tipo"), L_TIPOS) || "Outros", canal: pick(get(r, "canal"), L_CANAIS) || "", mensagem: get(r, "mensagem"), comoChegou: pick(get(r, "origem"), L_ORIGENS) || "", etapa, etapaEm: criadoEm, criadoEm, criadoPor: S.uid || "", origemDado: "importado", ...(isNaN(valorCent) ? {} : { valorCent }), ...(etapa !== "Novo" ? { primeiraRespostaEm: criadoEm } : {}), log: [{ em: nowStamp(), por: S.uid || "", txt: "Importado de planilha" }] });
+  }
+  if (!novos.length) { toast("Nenhum lead novo na planilha (os repetidos foram ignorados).", true); return; }
+  const velhos = novos.filter(l => horasDesde(l.criadoEm) > 24 * 30 && l.etapa === "Novo").length;
+  if (!(await ask(`Importar ${pl(novos.length, "lead", "leads")}?${velhos ? ` ${velhos} têm mais de 30 dias e vão entrar como "Perdido" (motivo: sem registro), para não lotar o funil.` : ""}`, "Importar"))) return;
+  openSheet({ form: true, locked: true, title: () => "Importando leads", body: () => `<p id="ldi-msg">Preparando…</p><progress id="ldi-bar" max="${novos.length}" value="0"></progress><p class="tip">Não feche esta tela até terminar.</p>` });
+  let n = 0, fail = 0;
+  for (const l of novos) {
+    if (l.etapa === "Novo" && horasDesde(l.criadoEm) > 24 * 30) { l.etapa = "Perdido"; l.motivoPerda = "Outro"; l.motivoDetalhe = "Importado sem registro de atendimento"; }
+    try { await putRec("leads", l); } catch (e) { fail++; if (["quota_exceeded", "revoked", "invalid_argument"].includes(e?.code)) break; }
+    n++; const b = $("#ldi-bar"), m = $("#ldi-msg"); if (b) b.value = n; if (m) m.textContent = `${n} de ${novos.length}…`;
+  }
+  closeAll();
+  toast(fail ? `Importação terminou com ${pl(fail, "erro", "erros")}.` : `${pl(n, "lead importado", "leads importados")}.`, !!fail);
+}
+const ldImp = document.createElement("input");
+ldImp.type = "file"; ldImp.accept = ".csv,text/csv,text/plain"; ldImp.hidden = true; ldImp.id = "ld-imp";
+document.body.appendChild(ldImp);
+ldImp.addEventListener("change", () => { if (ldImp.files[0]) ldImportCsv(ldImp.files[0]); ldImp.value = ""; });
+
+/* ---------- eventos do módulo ---------- */
+document.addEventListener("click", async e => {
+  const el = e.target.closest("[data-act]"); if (!el) return;
+  const a = el.dataset.act, id = el.dataset.id;
+  if (!a.startsWith("ld-") && !a.startsWith("av-")) return;
+  switch (a) {
+    case "ld-tab": S.ldTab = el.dataset.v; S.search = ""; render(); break;
+    case "ld-open": if (leadById(id) && can("leads")) { if (stack.at(-1)?.title?.() === "Avisos") closeSheet(); openSheet(shLead(id)); } break;
+    case "ld-new": if (can("editarLeads") && canWrite()) openSheet(shLeadForm(null)); break;
+    case "ld-edit": if (can("editarLeads") && canWrite()) openSheet(shLeadForm(id)); break;
+    case "ld-stage": setLeadStage(id, el.dataset.v, "ficha"); break;
+    case "ld-del": if (isAdmin() && (await ask("Excluir este lead? Ele some dos números do painel.", "Excluir", true)) && (await guard(() => delRec("leads", id), "Lead excluído."))) closeAll(); break;
+    case "ld-nota": {
+      const t = $("#ld-nota"), txt = t?.value.trim(), l = leadById(id);
+      if (!txt) { toast("Escreva a anotação.", true); t?.focus(); break; }
+      if (!l || !canWrite()) break;
+      await guard(() => saveRec("leads", { ...l, notas: [...(l.notas || []), { em: nowStamp(), por: S.uid || "", txt }].slice(-60) }, "Anotou"), "Anotação salva.");
+      break;
+    }
+    case "ld-contato": {
+      const l = leadById(id);
+      if (l && lStage(l) === "Novo" && canWrite() && can("editarLeads")) {
+        const patch = { etapa: "Em atendimento", etapaEm: nowStamp(), primeiraRespostaEm: l.primeiraRespostaEm || nowStamp(), ...(l.responsavel ? {} : { responsavel: S.uid || "" }) };
+        guard(() => saveRec("leads", { ...l, ...patch }, `Chamou pelo ${el.dataset.via} · Etapa: Novo → Em atendimento`), `Lead em atendimento.`);
+      }
+      break;
+    }
+    case "ld-converter": ldConverter(id); break;
+    case "ld-csv": ldCsv(); break;
+    case "ld-import": ldImp.click(); break;
+    case "ld-etapa": S.ldEtapa = el.dataset.v; S.ldLimit = 50; render(); break;
+    case "ld-tipo": S.ldTipo = S.ldTipo === el.dataset.v ? "" : el.dataset.v; S.ldLimit = 50; render(); break;
+    case "ld-more": S.ldLimit = (S.ldLimit || 50) + 50; render(); break;
+    case "ld-ppainel": S.ldPainelPer = Number(el.dataset.v); render(); break;
+    case "ld-go-sem": S.ldTab = "lista"; S.ldEtapa = "sem"; S.ldPer = "todos"; S.ldTipo = ""; S.ldOrigem = ""; closeAll(); go("leads"); break;
+    case "ld-go-novos": S.ldTab = "lista"; S.ldEtapa = "Novo"; S.ldPer = "todos"; S.ldTipo = ""; S.ldOrigem = ""; go("leads"); break;
+    case "ld-avisos": S.avTab = "agora"; openSheet(shAvisos()); break;
+    case "av-tab": S.avTab = el.dataset.v; refreshSheet(); break;
+    case "av-feito": avSet(el.dataset.key, { st: "feito", em: nowStamp() }); break;
+    case "av-voltar": avSet(el.dataset.key, null); break;
+    case "av-adiar": {
+      const ate = el.dataset.v === "1h" ? stampFmt.format(new Date(Date.now() + 36e5)) : addDays(today(), 1) + " 08:00";
+      avSet(el.dataset.key, { st: "adiado", ate }); toast(`Adiado até ${fmtStamp(ate)}.`); break;
+    }
+    case "av-perm": try { await Notification.requestPermission(); } catch {} refreshSheet(); break;
+  }
+});
+document.addEventListener("change", e => {
+  const t = e.target;
+  if (t.id === "ld-f-per") { S.ldPer = t.value || "30"; S.ldLimit = 50; render(); }
+  else if (t.id === "ld-f-tipo") { S.ldTipo = t.value; S.ldLimit = 50; render(); }
+  else if (t.id === "ld-f-orig") { S.ldOrigem = t.value; S.ldLimit = 50; render(); }
+  else if (t.id === "ld-fech-per") { S.ldFechPer = t.value; render(); }
+  else if (t.id === "ld-resp") {
+    const l = leadById(t.dataset.id); if (!l || !canWrite()) return;
+    guard(() => saveRec("leads", { ...l, responsavel: t.value }, t.value ? `Responsável: ${nameOf(t.value)}` : "Tirou o responsável"), "Responsável salvo.");
+  }
+});
+let ldDrag = null;
+const ldClearDrag = () => document.querySelectorAll(".lane.over, .lcard.dragging").forEach(x => x.classList.remove("over", "dragging"));
+document.addEventListener("dragstart", e => {
+  const c = e.target.closest?.('.lcard[draggable="true"]'); if (!c) return;
+  ldDrag = c.dataset.id; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", ldDrag); c.classList.add("dragging");
+});
+document.addEventListener("dragover", e => {
+  if (!ldDrag) return;
+  const l = e.target.closest?.(".lane[data-llane]");
+  document.querySelectorAll(".lane.over").forEach(x => { if (x !== l) x.classList.remove("over"); });
+  if (l) { e.preventDefault(); e.dataTransfer.dropEffect = "move"; l.classList.add("over"); }
+});
+document.addEventListener("drop", e => {
+  const l = e.target.closest?.(".lane[data-llane]"); if (!ldDrag || !l) return;
+  e.preventDefault(); const id = ldDrag; ldDrag = null; ldClearDrag(); setLeadStage(id, l.dataset.llane, "quadro");
+});
+document.addEventListener("dragend", () => { if (ldDrag) { ldDrag = null; ldClearDrag(); } });
+
 (window.VL_READY || Promise.resolve()).then(boot);
 </script>
 </body>
