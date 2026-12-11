@@ -1555,7 +1555,20 @@ function pedFiltered(useStage) {
     return true;
   });
 }
+function estItem(p) {
+  const pend = estStatus(p) === "Pendente", w = canWrite() && (can("etapa") || can("lancar"));
+  const info = [p.estruturaTam ? "Tamanho " + p.estruturaTam : "Tamanho não informado", can("valores") && centOf(p.estruturaCent) ? "Valor " + money(p.estruturaCent) : "", p.estruturaDesc || "", !pend && isoOk(p.estruturaFeitaEm) ? "Feita em " + br(p.estruturaFeitaEm) + (p.estruturaFeitaPor ? " por " + nameOf(p.estruturaFeitaPor) : "") : ""].filter(Boolean).join(" · ");
+  return `<div style="display:grid;gap:6px">${pedRow(p)}<div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:0 4px 8px"><span class="sub" style="flex:1;min-width:200px">${esc(info)}</span>${w && pend ? `<button type="button" class="btn primary" data-act="est-baixa" data-id="${esc(p.id)}">${ic("check")}Dar baixa: estrutura feita</button>` : ""}${w && !pend && p.estruturaFeitaEm ? `<button type="button" class="btn" data-act="est-reabrir" data-id="${esc(p.id)}">Voltar para pendente</button>` : ""}</div></div>`;
+}
+function estView() {
+  const list = pedFiltered(false).filter(temEstrutura);
+  const pend = list.filter(p => estStatus(p) === "Pendente").sort(byUrgency);
+  const feitas = list.filter(p => estStatus(p) === "Feita").sort((a, b) => String(b.estruturaFeitaEm || b.concluidoEm || "").localeCompare(String(a.estruturaFeitaEm || a.concluidoEm || ""))).slice(0, 30);
+  return `<section class="card"><div class="sec-h"><h2>Estruturas a fazer · ${pend.length}</h2></div><p class="tip">Pedidos com estrutura (tamanho, valor ou tipo preenchido) que ainda não tiveram baixa. Para preencher o tamanho e o valor, abra o pedido e toque em Editar pedido.</p><div class="list">${pend.map(estItem).join("") || emptyBox("Nenhuma estrutura pendente.")}</div></section>
+    <section class="card"><div class="sec-h"><h2>Estruturas feitas</h2></div><div class="list">${feitas.map(estItem).join("") || '<p class="muted">Nenhuma estrutura feita ainda.</p>'}</div></section>`;
+}
 function pedResults() {
+  if (S.pedidosView === "estrutura") return estView();
   if (S.pedidosView === "quadro") {
     const list = pedFiltered(false);
     return `<div class="board" aria-label="Quadro de pedidos por etapa">${STAGES.map(s => {
@@ -1572,7 +1585,7 @@ function pedResults() {
 }
 function viewPedidos() {
   return `<div class="toolbar">
-      <div class="seg" role="group" aria-label="Exibição"><button type="button" data-act="pmode" data-v="quadro" aria-pressed="${S.pedidosView === "quadro"}">Quadro</button><button type="button" data-act="pmode" data-v="lista" aria-pressed="${S.pedidosView === "lista"}">Lista</button></div>
+      <div class="seg" role="group" aria-label="Exibição"><button type="button" data-act="pmode" data-v="quadro" aria-pressed="${S.pedidosView === "quadro"}">Quadro</button><button type="button" data-act="pmode" data-v="lista" aria-pressed="${S.pedidosView === "lista"}">Lista</button><button type="button" data-act="pmode" data-v="estrutura" aria-pressed="${S.pedidosView === "estrutura"}">Estrutura${(() => { const n = S.data.pedidos.filter(p => !isCanc(p) && estStatus(p) === "Pendente").length; return n ? " · " + n : ""; })()}</button></div>
       <label class="search" for="q">${ic("search")}<input id="q" type="search" placeholder="Buscar cliente, nº do pedido, lote ou descrição" value="${esc(S.search)}" autocomplete="off"></label>
       ${(() => { const vs = [...new Map(S.data.pedidos.filter(vendKey).map(p => [vendKey(p), vendName(p)])).entries()].sort((a, b) => a[1].localeCompare(b[1], "pt-BR")); return vs.length ? `<label class="search" for="vend-f" style="flex:0 1 240px;min-width:180px">Vendedor<select id="vend-f" style="border:0;background:none;padding:10px 0;width:100%;color:var(--ink)"><option value="">Todos</option>${vs.map(([k, n]) => `<option value="${esc(k)}"${S.vendFilter === k ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label>` : ""; })()}
     </div>
