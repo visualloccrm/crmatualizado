@@ -3499,11 +3499,11 @@ async function reactivatePed(id) {
   await guard(() => saveRec("pedidos", r, "Reativou o pedido"), `Pedido Nº ${p.numero} reativado.`);
 }
 const temEstrutura = p => !!(p && (p.estruturaTam || p.estruturaDesc || centOf(p.estruturaCent)));
-const estStatus = p => !temEstrutura(p) ? "" : p.estruturaFeitaEm ? "Feita" : "Pendente";
+const estStatus = p => !temEstrutura(p) ? "" : (p.estruturaFeitaEm || stageOf(p) === "Concluído") ? "Feita" : "Pendente";
 function estruturaBlock(p) {
   if (!temEstrutura(p)) return "";
-  const feita = !!p.estruturaFeitaEm, w = canWrite() && !isCanc(p) && (can("etapa") || can("lancar"));
-  return `<h3 class="sec">Estrutura</h3><dl class="facts"><div><dt>Tamanho</dt><dd>${esc(p.estruturaTam) || "Não informado"}</dd></div>${can("valores") ? `<div><dt>Valor</dt><dd>${centOf(p.estruturaCent) ? money(p.estruturaCent) : "—"}</dd></div>` : ""}${p.estruturaDesc ? `<div style="grid-column:1/-1"><dt>Tipo</dt><dd>${esc(p.estruturaDesc)}</dd></div>` : ""}<div style="grid-column:1/-1"><dt>Situação</dt><dd>${feita ? `<span class="chip ok">Feita</span> em ${br(p.estruturaFeitaEm)}${p.estruturaFeitaPor ? " por " + esc(nameOf(p.estruturaFeitaPor)) : ""}` : `<span class="chip warn">Pendente</span>`}</dd></div></dl>${w ? (feita ? `<button type="button" class="btn block" data-act="est-reabrir" data-id="${esc(p.id)}">Voltar estrutura para pendente</button>` : `<button type="button" class="btn primary block" data-act="est-baixa" data-id="${esc(p.id)}">${ic("check")}Dar baixa: estrutura feita</button>`) : ""}`;
+  const feita = estStatus(p) === "Feita", w = canWrite() && !isCanc(p) && (can("etapa") || can("lancar"));
+  return `<h3 class="sec">Estrutura</h3><dl class="facts"><div><dt>Tamanho</dt><dd>${esc(p.estruturaTam) || "Não informado"}</dd></div>${can("valores") ? `<div><dt>Valor</dt><dd>${centOf(p.estruturaCent) ? money(p.estruturaCent) : "—"}</dd></div>` : ""}${p.estruturaDesc ? `<div style="grid-column:1/-1"><dt>Tipo</dt><dd>${esc(p.estruturaDesc)}</dd></div>` : ""}<div style="grid-column:1/-1"><dt>Situação</dt><dd>${feita ? `<span class="chip ok">Feita</span>${isoOk(p.estruturaFeitaEm) ? " em " + br(p.estruturaFeitaEm) : ""}${p.estruturaFeitaPor ? " por " + esc(nameOf(p.estruturaFeitaPor)) : ""}` : `<span class="chip warn">Pendente</span>`}</dd></div></dl>${w ? (feita ? (!p.estruturaFeitaEm ? "" : `<button type="button" class="btn block" data-act="est-reabrir" data-id="${esc(p.id)}">Voltar estrutura para pendente</button>`) : `<button type="button" class="btn primary block" data-act="est-baixa" data-id="${esc(p.id)}">${ic("check")}Dar baixa: estrutura feita</button>`) : ""}`;
 }
 async function estBaixa(id, feita) {
   const p = ped(id); if (!p || isCanc(p) || !canWrite() || !(can("etapa") || can("lancar"))) return;
