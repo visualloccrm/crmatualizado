@@ -41,7 +41,7 @@
   --accent: #6588ff; --accent-ink: #0c111c; --accent-soft: #1c2747; --ok: #4fc890; --warn: #f0b04a; --late: #ff7b8c;
   --shadow: 0 1px 2px rgb(0 0 0 / 40%); color-scheme: dark;
 }
-.s0 { --tone: var(--muted); } .s1 { --tone: #2a62e8; } .s2 { --tone: #7442e0; } .s3 { --tone: #b45f06; } .s4 { --tone: var(--ok); }
+.s0 { --tone: var(--muted); } .s1 { --tone: #2a62e8; } .s2 { --tone: #7442e0; } .s3 { --tone: #b45f06; } .s4 { --tone: var(--ok); } .s5 { --tone: #0e8f8f; }
 .k0 { --tone: #2a62e8; } .k1 { --tone: #0b7f8c; } .k2 { --tone: #b45f06; }
 .late { --tone: var(--late); } .warn { --tone: var(--warn); } .ok { --tone: var(--ok); } .info { --tone: #2a62e8; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .s1, :root:not([data-theme="light"]) .k0, :root:not([data-theme="light"]) .info { --tone: #7fa2ff; } :root:not([data-theme="light"]) .s2 { --tone: #b39aff; } :root:not([data-theme="light"]) .s3, :root:not([data-theme="light"]) .k2 { --tone: #f0b04a; } :root:not([data-theme="light"]) .k1 { --tone: #4fd0dc; } }
@@ -917,12 +917,12 @@ function makeRuntime(session, acc) {
 <script>
 "use strict";
 /* ---------- constantes ---------- */
-const STAGES = ["Orçamento", "Visita pendente", "Instalação pendente", "Manutenção", "Concluído"];
-const NEXT = { "Orçamento": "Visita pendente", "Visita pendente": "Instalação pendente", "Instalação pendente": "Concluído", "Manutenção": "Concluído" };
+const STAGES = ["Orçamento", "Visita pendente", "Fazer estrutura", "Instalação pendente", "Manutenção", "Concluído"];
+const NEXT = { "Orçamento": "Visita pendente", "Visita pendente": "Fazer estrutura", "Fazer estrutura": "Instalação pendente", "Instalação pendente": "Concluído", "Manutenção": "Concluído" };
 const KINDS = ["Visita", "Montagem", "Instalação", "Manutenção"];
 const SIG = ["Pendente", "Enviado", "Confirmado"];
 const TYPES = ["clientes", "agenda", "pedidos"];
-const STAGE_TONE = { "Orçamento": "s0", "Visita pendente": "s1", "Instalação pendente": "s2", "Manutenção": "s3", "Concluído": "s4" };
+const STAGE_TONE = { "Orçamento": "s0", "Visita pendente": "s1", "Fazer estrutura": "s5", "Instalação pendente": "s2", "Manutenção": "s3", "Concluído": "s4" };
 const KIND_TONE = { "Visita": "k0", "Montagem": "s2", "Instalação": "k1", "Manutenção": "k2" };
 const ROLE_NAME = { admin: "Administrador", vendedor: "Vendedor", tecnico: "Técnico" };
 const ROUTES = {
@@ -1422,7 +1422,7 @@ function pedCard(p) {
     ${itensResumo(p) ? `<div class="sub" style="color:var(--ink)">${esc(itensResumo(p))}</div>` : ""}
     ${can("valores") ? `<div class="pc-val">${money(p.centavos)}</div>` : ""}
     ${vendName(p) ? `<div class="sub">${ic("users").replace("<svg ", '<svg style="width:13px;height:13px;vertical-align:-2px" ')} ${esc(vendName(p))}</div>` : ""}
-    <div class="chips">${urgChip(p)}${can("valores") && parcVencidas(p).length ? '<span class="chip urg">Pagamento vencido</span>' : ""}${prazoChip(p)}${p.lote ? `<span class="chip">Lote ${esc(p.lote)}</span>` : ""}${can("clicksize") ? sigChip(p) : ""}${exChip(p)}</div>
+    <div class="chips">${urgChip(p)}${can("valores") && parcVencidas(p).length ? '<span class="chip urg">Pagamento vencido</span>' : ""}${prazoChip(p)}${p.lote ? `<span class="chip">Lote ${esc(p.lote)}</span>` : ""}${estStatus(p) === "Pendente" ? '<span class="chip warn">Estrutura pendente</span>' : ""}${can("clicksize") ? sigChip(p) : ""}${exChip(p)}</div>
   </article>`;
 }
 function pedRow(p, showStage = true) {
@@ -2884,7 +2884,7 @@ function refreshSheet() {
   const nb = $("#sheet .sh-b"); if (nb) nb.scrollTop = st;
 }
 const gone = () => emptyBox("Este registro foi excluído.");
-const suggestKind = st => st === "Instalação pendente" ? "Instalação" : st === "Manutenção" ? "Manutenção" : "Visita";
+const suggestKind = st => st === "Fazer estrutura" ? "Montagem" : st === "Instalação pendente" ? "Instalação" : st === "Manutenção" ? "Manutenção" : "Visita";
 
 function shPedido(id) {
   return {
@@ -2907,9 +2907,10 @@ function shPedido(id) {
         <h3 class="sec">Etapa</h3><div class="stepper">${steps}</div>
         ${w && next ? `<button type="button" class="btn primary block" data-act="set-stage" data-id="${esc(id)}" data-stage="${next}">${ic(next === "Concluído" ? "check" : "chevR")}${next === "Concluído" ? "Concluir pedido" : "Avançar para " + next.toLowerCase()}</button>` : ""}
         ${w && st === "Instalação pendente" ? `<button type="button" class="btn block" data-act="set-stage" data-id="${esc(id)}" data-stage="Manutenção">Enviar para manutenção</button>` : ""}
+        ${estruturaBlock(p)}
         ${!can("clicksize") || canc ? "" : `<h3 class="sec">Assinatura no Click Size</h3><div class="seg wide" role="group" aria-label="Assinatura no Click Size">${SIG.map(s => `<button type="button" ${ws ? `data-act="set-sig" data-id="${esc(id)}" data-v="${s}"` : "disabled"} aria-pressed="${sigOf(p) === s}">${s}</button>`).join("")}</div>
           ${p.referencia || p.confirmacao ? `<p class="meta">${esc([p.referencia && "Referência " + p.referencia, isoOk(p.confirmacao) && "Assinado em " + br(p.confirmacao)].filter(Boolean).join(" · "))}</p>` : ""}`}
-        <dl class="facts">${p.extraDesc ? `<div style="grid-column:1/-1"><dt>Extra</dt><dd>${esc(p.extraDesc)}${centOf(p.extraCent) && can("valores") ? " · " + money(p.extraCent) : ""}</dd></div>` : ""}${p.estruturaDesc ? `<div style="grid-column:1/-1"><dt>Tipo de estrutura</dt><dd>${esc(p.estruturaDesc)}</dd></div>` : ""}<div style="grid-column:1/-1"><dt>Lote do painel</dt><dd>${esc(p.lote) || "Não informado"}</dd></div><div><dt>Data do pedido</dt><dd>${br(p.dia) || "—"}</dd></div><div><dt>Prazo</dt><dd>${br(p.prazo) || "Sem prazo"}</dd></div>
+        <dl class="facts">${p.extraDesc ? `<div style="grid-column:1/-1"><dt>Extra</dt><dd>${esc(p.extraDesc)}${centOf(p.extraCent) && can("valores") ? " · " + money(p.extraCent) : ""}</dd></div>` : ""}<div style="grid-column:1/-1"><dt>Lote do painel</dt><dd>${esc(p.lote) || "Não informado"}</dd></div><div><dt>Data do pedido</dt><dd>${br(p.dia) || "—"}</dd></div><div><dt>Prazo</dt><dd>${br(p.prazo) || "Sem prazo"}</dd></div>
           ${vendName(p) ? `<div><dt>Vendedor</dt><dd>${esc(vendName(p))}</dd></div>` : ""}${isoOk(p.concluidoEm) ? `<div><dt>Concluído em</dt><dd>${br(p.concluidoEm)}</dd></div>` : ""}</dl>
         ${p.descricao ? `<h3 class="sec">Descrição</h3><p class="note">${esc(p.descricao)}</p>` : ""}
         <h3 class="sec">Atendimentos deste pedido</h3>
@@ -3224,6 +3225,7 @@ function shFormPedido(id, preset = {}) {
           <datalist id="prod-list">${[...new Set([...S.data.produtos.map(x => x.nome), ...S.data.pedidos.flatMap(x => itensOf(x).map(i => i.produto))])].sort().map(n => `<option value="${esc(n)}"></option>`).join("")}</datalist></div>
         ${fld("Frete (R$)", "frete", r.freteCent ? fmtInput(centOf(r.freteCent)) : "", 'inputmode="decimal" placeholder="0,00"')}
         ${fld("Estrutura (R$)", "estrutura", r.estruturaCent ? fmtInput(centOf(r.estruturaCent)) : "", 'inputmode="decimal" placeholder="0,00"')}
+        ${fld("Tamanho da estrutura", "estruturaTam", r.estruturaTam, 'autocomplete="off" placeholder="Ex.: 2,00 x 2,00 m"')}
         ${fld("Tipo de estrutura", "estruturaDesc", r.estruturaDesc, 'autocomplete="off" placeholder="Ex.: suporte de parede, totem, treliça"', "wide")}
         ${fld("Extra (escreva o que é)", "extraDesc", r.extraDesc, 'autocomplete="off" placeholder="Ex.: instalação elétrica, player de conteúdo"')}
         ${fld("Valor do extra (R$)", "extra", r.extraCent ? fmtInput(centOf(r.extraCent)) : "", 'inputmode="decimal" placeholder="0,00 (opcional)"')}
@@ -3351,7 +3353,7 @@ function shFormPedido(id, preset = {}) {
         } else if (v.pagForma) pagamento = { forma: v.pagForma, intervalo: Number(v.pagInt) || 30, parcelas: [] };
         else pagamento = null;
         const vendTxt = id && (S.mode === "cloud" ? (r.vendedor || r.criadoPor) !== v.vendedor : (r.vendedorNome || r.lancadoPor || "") !== v.vendedorNome) ? ` (vendedor: ${S.mode === "cloud" ? nameOf(v.vendedor) : v.vendedorNome})` : "";
-        const rec = { ...r, pagamento, ...(S.mode === "cloud" ? { vendedor: v.vendedor } : { vendedorNome: v.vendedorNome }), numero: v.numero, cliente: clienteId, dia: v.dia, prazo: v.prazo || "", centavos: c + fr + es + ex, produtoCent: c, itens: it.itens, freteCent: fr, estruturaCent: es, estruturaDesc: v.estruturaDesc || "", extraCent: ex, extraDesc: v.extraDesc || "", etapa: v.etapa, assinatura: v.assinatura, referencia: v.referencia || "", lote: v.lote || "", confirmacao: v.assinatura === "Confirmado" ? (v.confirmacao || today()) : "", descricao: v.descricao || "" };
+        const rec = { ...r, pagamento, ...(S.mode === "cloud" ? { vendedor: v.vendedor } : { vendedorNome: v.vendedorNome }), numero: v.numero, cliente: clienteId, dia: v.dia, prazo: v.prazo || "", centavos: c + fr + es + ex, produtoCent: c, itens: it.itens, freteCent: fr, estruturaCent: es, estruturaDesc: v.estruturaDesc || "", estruturaTam: v.estruturaTam || "", extraCent: ex, extraDesc: v.extraDesc || "", etapa: v.etapa, assinatura: v.assinatura, referencia: v.referencia || "", lote: v.lote || "", confirmacao: v.assinatura === "Confirmado" ? (v.confirmacao || today()) : "", descricao: v.descricao || "" };
         if (rec.etapa === "Concluído" && stageOf(r) !== "Concluído") rec.concluidoEm = today();
         const loteTxt = (id && (r.lote || "") !== rec.lote ? ` (lote: ${rec.lote || "removido"})` : "") + vendTxt;
         const saved = await guard(() => saveRec("pedidos", rec, id ? "Editou o pedido" + loteTxt : `Lançou o pedido (${money(c + fr + es + ex)})${rec.lote ? " · lote " + rec.lote : ""}`));
@@ -3423,7 +3425,7 @@ function shConcluir(id) {
         const p = a.pedido ? ped(a.pedido) : null;
         if (p && can("etapa")) {
           const st = stageOf(p);
-          const to = a.tipo === "Visita" && st === "Visita pendente" ? "Instalação pendente" : (a.tipo === "Instalação" && st === "Instalação pendente") || (a.tipo === "Manutenção" && st === "Manutenção") ? "Concluído" : null;
+          const to = a.tipo === "Visita" && st === "Visita pendente" ? (estStatus(p) === "Pendente" ? "Fazer estrutura" : "Instalação pendente") : a.tipo === "Montagem" && st === "Fazer estrutura" ? "Instalação pendente" : (a.tipo === "Instalação" && st === "Instalação pendente") || (a.tipo === "Manutenção" && st === "Manutenção") ? "Concluído" : null;
           if (to && await ask(`Mover o pedido Nº ${p.numero} para ${to}?`, to === "Concluído" ? "Concluir pedido" : "Mover pedido")) setStage(p.id, to);
         }
       });
@@ -3495,6 +3497,20 @@ async function reactivatePed(id) {
   const p = ped(id); if (!p) return;
   const r = { ...p, cancelado: false, canceladoEm: "", canceladoPor: "", motivoCancelamento: "" };
   await guard(() => saveRec("pedidos", r, "Reativou o pedido"), `Pedido Nº ${p.numero} reativado.`);
+}
+const temEstrutura = p => !!(p && (p.estruturaTam || p.estruturaDesc || centOf(p.estruturaCent)));
+const estStatus = p => !temEstrutura(p) ? "" : p.estruturaFeitaEm ? "Feita" : "Pendente";
+function estruturaBlock(p) {
+  if (!temEstrutura(p)) return "";
+  const feita = !!p.estruturaFeitaEm, w = canWrite() && !isCanc(p) && (can("etapa") || can("lancar"));
+  return `<h3 class="sec">Estrutura</h3><dl class="facts"><div><dt>Tamanho</dt><dd>${esc(p.estruturaTam) || "Não informado"}</dd></div>${can("valores") ? `<div><dt>Valor</dt><dd>${centOf(p.estruturaCent) ? money(p.estruturaCent) : "—"}</dd></div>` : ""}${p.estruturaDesc ? `<div style="grid-column:1/-1"><dt>Tipo</dt><dd>${esc(p.estruturaDesc)}</dd></div>` : ""}<div style="grid-column:1/-1"><dt>Situação</dt><dd>${feita ? `<span class="chip ok">Feita</span> em ${br(p.estruturaFeitaEm)}${p.estruturaFeitaPor ? " por " + esc(nameOf(p.estruturaFeitaPor)) : ""}` : `<span class="chip warn">Pendente</span>`}</dd></div></dl>${w ? (feita ? `<button type="button" class="btn block" data-act="est-reabrir" data-id="${esc(p.id)}">Voltar estrutura para pendente</button>` : `<button type="button" class="btn primary block" data-act="est-baixa" data-id="${esc(p.id)}">${ic("check")}Dar baixa: estrutura feita</button>`) : ""}`;
+}
+async function estBaixa(id, feita) {
+  const p = ped(id); if (!p || isCanc(p) || !canWrite() || !(can("etapa") || can("lancar"))) return;
+  if (!feita && !(await ask("Voltar a estrutura deste pedido para pendente?", "Voltar para pendente"))) return;
+  const r = { ...p, estruturaFeitaEm: feita ? today() : "", estruturaFeitaPor: feita ? (S.uid || "") : "" };
+  const ok = await guard(() => saveRec("pedidos", r, feita ? "Deu baixa na estrutura (feita)" : "Voltou a estrutura para pendente"), feita ? "Estrutura marcada como feita." : "Estrutura voltou para pendente.");
+  if (ok && feita && stageOf(p) === "Fazer estrutura" && can("etapa") && (await ask(`Mover o pedido Nº ${p.numero} para Instalação pendente?`, "Mover pedido"))) setStage(id, "Instalação pendente");
 }
 async function setSig(id, v) {
   const p = ped(id); if (!p || isCanc(p) || sigOf(p) === v || !SIG.includes(v) || !can("clicksize")) return;
@@ -3765,6 +3781,8 @@ document.addEventListener("click", async e => {
     case "edit-cliente": if (can("editarCli")) openSheet(shFormCliente(id)); break;
     case "set-stage": setStage(id, el.dataset.stage); break;
     case "set-sig": setSig(id, el.dataset.v); break;
+    case "est-baixa": estBaixa(id, true); break;
+    case "est-reabrir": estBaixa(id, false); break;
     case "conclude": if (can("concluir")) openSheet(shConcluir(id)); break;
     case "cancel-ag": if (await ask("Cancelar este atendimento?", "Cancelar atendimento", true)) setAgStatus(id, "Cancelado", "Cancelou o atendimento"); break;
     case "reopen-ag": setAgStatus(id, "Agendado", "Reabriu o atendimento"); break;
