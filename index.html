@@ -1422,7 +1422,7 @@ function pedCard(p) {
     ${itensResumo(p) ? `<div class="sub" style="color:var(--ink)">${esc(itensResumo(p))}</div>` : ""}
     ${can("valores") ? `<div class="pc-val">${money(p.centavos)}</div>` : ""}
     ${vendName(p) ? `<div class="sub">${ic("users").replace("<svg ", '<svg style="width:13px;height:13px;vertical-align:-2px" ')} ${esc(vendName(p))}</div>` : ""}
-    <div class="chips">${urgChip(p)}${can("valores") && parcVencidas(p).length ? '<span class="chip urg">Pagamento vencido</span>' : ""}${prazoChip(p)}${p.lote ? `<span class="chip">Lote ${esc(p.lote)}</span>` : ""}${estStatus(p) === "Pendente" ? '<span class="chip warn">Estrutura pendente</span>' : ""}${can("clicksize") ? sigChip(p) : ""}${exChip(p)}</div>
+    <div class="chips">${urgChip(p)}${can("valores") && parcVencidas(p).length ? '<span class="chip urg">Pagamento vencido</span>' : ""}${prazoChip(p)}${p.lote ? `<span class="chip">Lote ${esc(p.lote)}</span>` : ""}${estChip(p)}${can("clicksize") ? sigChip(p) : ""}${exChip(p)}</div>
   </article>`;
 }
 function pedRow(p, showStage = true) {
@@ -1490,6 +1490,7 @@ function viewHome() {
     ldHomeAlert(),
     (() => { if (!can("estoque")) return ""; const n = locAtivas().filter(m => isoOk(m.retornoPrevisto) && m.retornoPrevisto < today()).length; return n ? `<button type="button" class="alert late" data-act="go-loc">${ic("box")}${n === 1 ? "1 locação com devolução atrasada" : n + " locações com devolução atrasada"}</button>` : ""; })(),
     pVenc.length && `<button type="button" class="alert late" data-act="parc-list">${ic("alert")}${pVenc.length === 1 ? "1 parcela vencida" : pVenc.length + " parcelas vencidas"} · ${money(pVenc.reduce((s2, x) => s2 + x.valorCent, 0))}</button>`,
+    ...(can("pedidos") ? livePeds().filter(p => estDias(p) <= 2).sort((a, b) => estDias(a) - estDias(b)).slice(0, 5).map(p => { const d = estDias(p); return `<button type="button" class="alert ${d <= 0 ? "late" : ""}" data-act="open-pedido" data-id="${esc(p.id)}">${ic("alert")}${d < 0 ? `Estrutura ATRASADA: pedido Nº ${esc(p.numero)} (${esc(cliName(p.cliente))}) tinha que estar pronta em ${br(p.estruturaPrazo)}` : `A estrutura do pedido Nº ${esc(p.numero)} (${esc(cliName(p.cliente))}) tem que estar pronta ${d === 0 ? "hoje" : d === 1 ? "amanhã" : "em " + br(p.estruturaPrazo)}`}</button>`; }) : []),
     nJ && `<button type="button" class="alert late" data-act="just-list">${ic("alert")}${nJ === 1 ? "1 atraso precisa de justificativa" : nJ + " atrasos precisam de justificativa"}</button>`,
     !nU && tLate && `<button type="button" class="alert late" data-act="nav" data-r="tarefas">${ic("check")}${tLate === 1 ? "1 tarefa sua está URGENTE" : tLate + " tarefas suas estão URGENTES"}</button>`,
     nL && `<button type="button" class="alert late" data-act="go-alert" data-f="late">${ic("alert")}${pl(nL, "pedido atrasado", "pedidos atrasados")}</button>`,
@@ -3226,6 +3227,7 @@ function shFormPedido(id, preset = {}) {
         ${fld("Frete (R$)", "frete", r.freteCent ? fmtInput(centOf(r.freteCent)) : "", 'inputmode="decimal" placeholder="0,00"')}
         ${fld("Estrutura (R$)", "estrutura", r.estruturaCent ? fmtInput(centOf(r.estruturaCent)) : "", 'inputmode="decimal" placeholder="0,00"')}
         ${fld("Tamanho da estrutura", "estruturaTam", r.estruturaTam, 'autocomplete="off" placeholder="Ex.: 2,00 x 2,00 m"')}
+        ${fld("Estrutura pronta até (data)", "estruturaPrazo", r.estruturaPrazo, 'type="date"')}
         ${fld("Tipo de estrutura", "estruturaDesc", r.estruturaDesc, 'autocomplete="off" placeholder="Ex.: suporte de parede, totem, treliça"', "wide")}
         ${fld("Extra (escreva o que é)", "extraDesc", r.extraDesc, 'autocomplete="off" placeholder="Ex.: instalação elétrica, player de conteúdo"')}
         ${fld("Valor do extra (R$)", "extra", r.extraCent ? fmtInput(centOf(r.extraCent)) : "", 'inputmode="decimal" placeholder="0,00 (opcional)"')}
@@ -3353,7 +3355,7 @@ function shFormPedido(id, preset = {}) {
         } else if (v.pagForma) pagamento = { forma: v.pagForma, intervalo: Number(v.pagInt) || 30, parcelas: [] };
         else pagamento = null;
         const vendTxt = id && (S.mode === "cloud" ? (r.vendedor || r.criadoPor) !== v.vendedor : (r.vendedorNome || r.lancadoPor || "") !== v.vendedorNome) ? ` (vendedor: ${S.mode === "cloud" ? nameOf(v.vendedor) : v.vendedorNome})` : "";
-        const rec = { ...r, pagamento, ...(S.mode === "cloud" ? { vendedor: v.vendedor } : { vendedorNome: v.vendedorNome }), numero: v.numero, cliente: clienteId, dia: v.dia, prazo: v.prazo || "", centavos: c + fr + es + ex, produtoCent: c, itens: it.itens, freteCent: fr, estruturaCent: es, estruturaDesc: v.estruturaDesc || "", estruturaTam: v.estruturaTam || "", extraCent: ex, extraDesc: v.extraDesc || "", etapa: v.etapa, assinatura: v.assinatura, referencia: v.referencia || "", lote: v.lote || "", confirmacao: v.assinatura === "Confirmado" ? (v.confirmacao || today()) : "", descricao: v.descricao || "" };
+        const rec = { ...r, pagamento, ...(S.mode === "cloud" ? { vendedor: v.vendedor } : { vendedorNome: v.vendedorNome }), numero: v.numero, cliente: clienteId, dia: v.dia, prazo: v.prazo || "", centavos: c + fr + es + ex, produtoCent: c, itens: it.itens, freteCent: fr, estruturaCent: es, estruturaDesc: v.estruturaDesc || "", estruturaTam: v.estruturaTam || "", estruturaPrazo: v.estruturaPrazo || "", extraCent: ex, extraDesc: v.extraDesc || "", etapa: v.etapa, assinatura: v.assinatura, referencia: v.referencia || "", lote: v.lote || "", confirmacao: v.assinatura === "Confirmado" ? (v.confirmacao || today()) : "", descricao: v.descricao || "" };
         if (rec.etapa === "Concluído" && stageOf(r) !== "Concluído") rec.concluidoEm = today();
         const loteTxt = (id && (r.lote || "") !== rec.lote ? ` (lote: ${rec.lote || "removido"})` : "") + vendTxt;
         const saved = await guard(() => saveRec("pedidos", rec, id ? "Editou o pedido" + loteTxt : `Lançou o pedido (${money(c + fr + es + ex)})${rec.lote ? " · lote " + rec.lote : ""}`));
@@ -3498,12 +3500,14 @@ async function reactivatePed(id) {
   const r = { ...p, cancelado: false, canceladoEm: "", canceladoPor: "", motivoCancelamento: "" };
   await guard(() => saveRec("pedidos", r, "Reativou o pedido"), `Pedido Nº ${p.numero} reativado.`);
 }
-const temEstrutura = p => !!(p && (p.estruturaTam || p.estruturaDesc || centOf(p.estruturaCent)));
+const temEstrutura = p => !!(p && (p.estruturaTam || p.estruturaDesc || p.estruturaPrazo || centOf(p.estruturaCent)));
 const estStatus = p => !temEstrutura(p) ? "" : (p.estruturaFeitaEm || stageOf(p) === "Concluído") ? "Feita" : "Pendente";
+const estDias = p => estStatus(p) === "Pendente" && !isCanc(p) && isoOk(p.estruturaPrazo) ? diffDays(p.estruturaPrazo, today()) : Infinity;
+const estChip = p => { if (estStatus(p) !== "Pendente" || isCanc(p)) return ""; const d = estDias(p); if (d === Infinity) return '<span class="chip warn">Estrutura pendente</span>'; return `<span class="chip ${d < 0 ? "urg" : d <= 2 ? "late" : "warn"}">${d < 0 ? "Estrutura atrasada" : d === 0 ? "Estrutura pronta hoje" : d === 1 ? "Estrutura pronta amanhã" : "Estrutura até " + br(p.estruturaPrazo).slice(0, 5)}</span>`; };
 function estruturaBlock(p) {
   if (!temEstrutura(p)) return "";
   const feita = estStatus(p) === "Feita", w = canWrite() && !isCanc(p) && (can("etapa") || can("lancar"));
-  return `<h3 class="sec">Estrutura</h3><dl class="facts"><div><dt>Tamanho</dt><dd>${esc(p.estruturaTam) || "Não informado"}</dd></div>${can("valores") ? `<div><dt>Valor</dt><dd>${centOf(p.estruturaCent) ? money(p.estruturaCent) : "—"}</dd></div>` : ""}${p.estruturaDesc ? `<div style="grid-column:1/-1"><dt>Tipo</dt><dd>${esc(p.estruturaDesc)}</dd></div>` : ""}<div style="grid-column:1/-1"><dt>Situação</dt><dd>${feita ? `<span class="chip ok">Feita</span>${isoOk(p.estruturaFeitaEm) ? " em " + br(p.estruturaFeitaEm) : ""}${p.estruturaFeitaPor ? " por " + esc(nameOf(p.estruturaFeitaPor)) : ""}` : `<span class="chip warn">Pendente</span>`}</dd></div></dl>${w ? (feita ? (!p.estruturaFeitaEm ? "" : `<button type="button" class="btn block" data-act="est-reabrir" data-id="${esc(p.id)}">Voltar estrutura para pendente</button>`) : `<button type="button" class="btn primary block" data-act="est-baixa" data-id="${esc(p.id)}">${ic("check")}Dar baixa: estrutura feita</button>`) : ""}`;
+  return `<h3 class="sec">Estrutura</h3><dl class="facts"><div><dt>Tamanho</dt><dd>${esc(p.estruturaTam) || "Não informado"}</dd></div><div><dt>Pronta até</dt><dd>${isoOk(p.estruturaPrazo) ? br(p.estruturaPrazo) + (estDias(p) < 0 ? ' <span class="chip urg">Atrasada</span>' : "") : "Sem data"}</dd></div>${can("valores") ? `<div><dt>Valor</dt><dd>${centOf(p.estruturaCent) ? money(p.estruturaCent) : "—"}</dd></div>` : ""}${p.estruturaDesc ? `<div style="grid-column:1/-1"><dt>Tipo</dt><dd>${esc(p.estruturaDesc)}</dd></div>` : ""}<div style="grid-column:1/-1"><dt>Situação</dt><dd>${feita ? `<span class="chip ok">Feita</span>${isoOk(p.estruturaFeitaEm) ? " em " + br(p.estruturaFeitaEm) : ""}${p.estruturaFeitaPor ? " por " + esc(nameOf(p.estruturaFeitaPor)) : ""}` : `<span class="chip warn">Pendente</span>`}</dd></div></dl>${w ? (feita ? (!p.estruturaFeitaEm ? "" : `<button type="button" class="btn block" data-act="est-reabrir" data-id="${esc(p.id)}">Voltar estrutura para pendente</button>`) : `<button type="button" class="btn primary block" data-act="est-baixa" data-id="${esc(p.id)}">${ic("check")}Dar baixa: estrutura feita</button>`) : ""}`;
 }
 async function estBaixa(id, feita) {
   const p = ped(id); if (!p || isCanc(p) || !canWrite() || !(can("etapa") || can("lancar"))) return;
