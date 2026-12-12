@@ -537,7 +537,7 @@ button.kpi { font: inherit; color: inherit; }
 button.kpi:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
 @media (max-width: 560px) { .heat { grid-template-columns: 28px repeat(24, minmax(0, 1fr)); gap: 1px; } .heat small { font-size: 9px; } }
 .doc.pdf { width: 794px !important; max-width: none !important; min-height: 1123px; box-shadow: none; }
-.fin-mes-tot{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0 12px}.fin-mes-tot>div{display:flex;flex-direction:column;gap:2px;padding:10px;border:1px solid var(--line);border-radius:10px;min-width:0}.fin-mes-tot strong{font-size:1.05rem}@media(max-width:520px){.fin-mes-tot{grid-template-columns:1fr}}
+.kpi-link{font:inherit;color:inherit;text-align:left;cursor:pointer;width:100%}.kpi-link:hover{border-color:var(--accent);box-shadow:0 2px 10px rgba(0,0,0,.06)}.kpi-ver{float:right;font-weight:600;color:var(--accent);font-size:12px}
 </style>
 </head>
 <body>
@@ -2318,17 +2318,17 @@ function viewFinanceiro() {
       ${monthNav}
       <div class="kpis">
         <div class="kpi"><span>Saldo em contas hoje</span><strong style="color:${saldoTotal() < 0 ? "var(--late)" : "var(--ink)"}">${money(saldoTotal())}</strong><small>${contasFin().length === 1 ? esc(contasFin()[0].nome) : pl(contasFin().length, "conta", "contas")}</small></div>
-        <div class="kpi"><span>Entradas do mês</span><strong style="color:var(--ok)">${money(recR + recA)}</strong><small>${money(recR)} recebido · ${money(recA)} a receber</small></div>
-        <div class="kpi"><span>Saídas do mês</span><strong style="color:var(--late)">${money(despR + despA)}</strong><small>${money(despR)} pago · ${money(despA)} a pagar</small></div>
+        <button type="button" class="kpi kpi-link" data-act="fin-mes-abrir" data-v="receber" aria-label="Ver todas as entradas do mês"><span>Entradas do mês <b class="kpi-ver">Ver todas ›</b></span><strong style="color:var(--ok)">${money(recR + recA)}</strong><small>${money(recR)} recebido · ${money(recA)} a receber</small></button>
+        <button type="button" class="kpi kpi-link" data-act="fin-mes-abrir" data-v="pagar" aria-label="Ver todas as saídas do mês"><span>Saídas do mês <b class="kpi-ver">Ver todas ›</b></span><strong style="color:var(--late)">${money(despR + despA)}</strong><small>${money(despR)} pago · ${money(despA)} a pagar</small></button>
         <div class="kpi"><span>Resultado do mês</span><strong style="color:${recR + recA - despR - despA >= 0 ? "var(--ok)" : "var(--late)"}">${money(recR + recA - despR - despA)}</strong><small>Saldo previsto no fim do mês: ${money(prev)}</small></div></div>
-      <div class="grid2">${finMesBox("receita", ym, L)}${finMesBox("despesa", ym, L)}</div>
       <section class="card"><div class="sec-h"><h2>Saldo por conta</h2>${ed ? `<button type="button" class="btn" data-act="fin-transf">⇄ Transferir entre contas</button>` : ""}</div>
         <div class="acc-grid">${contasFin().map(c => `<button type="button" class="acc" data-act="fin-acc" data-id="${esc(c.id)}"><span class="acc-ic ${c.tipo === "caixa" ? "cx" : ""}" style="${c.tipo === "caixa" ? "" : `background:${/santander/i.test(c.nome) ? "#c8102e" : /sicoob/i.test(c.nome) ? "#00897b" : "var(--accent)"}`}">${c.tipo === "caixa" ? "R$" : esc(initials(c.nome))}</span><span class="acc-nm">${esc(c.nome)}${c.padrao ? ' <span class="chip">principal</span>' : ""}</span><strong style="color:${saldoConta(c.id) < 0 ? "var(--late)" : "var(--ink)"}">${money(saldoConta(c.id))}</strong></button>`).join("")}</div></section>
       <section class="card"><div class="sec-h"><h2>Fluxo de caixa</h2><span class="tip">3 meses antes e 2 depois de ${ymLabel(ym)}</span></div>${finChart(ym)}</section>
       <section class="card"><div class="sec-h"><h2>Demonstrativo do mês (DRE simplificado)</h2><span class="tip">regime de caixa: o que foi recebido e pago no mês</span></div>${dreTable(L, ym)}</section>
       ${desp.some(x => x.vinculo) ? `<section class="card"><div class="sec-h"><h2>Gastos do mês por carro, funcionário e material</h2><button type="button" class="link" data-act="fin-tab" data-v="cadastros">Ver cadastros</button></div>${cadBars(desp.filter(x => x.vinculo))}</section>` : ""}
       <div class="grid2"><section class="card"><h2 style="margin-bottom:12px">Entradas por categoria</h2>${catBars(rec, "var(--ok)")}</section><section class="card"><h2 style="margin-bottom:12px">Saídas por categoria</h2>${catBars(desp, "var(--late)")}</section></div>
-`;
+      <div class="grid2"><section class="card"><div class="sec-h"><h2>Próximos recebimentos</h2><button type="button" class="link" data-act="fin-tab" data-v="receber">Ver todos</button></div><div class="list">${L.filter(x => x.tipo === "receita" && !x.pago).sort((a, b) => a.venc.localeCompare(b.venc)).slice(0, 6).map(lancRow).join("") || emptyBox("Nada a receber.")}</div></section>
+      <section class="card"><div class="sec-h"><h2>Próximos pagamentos</h2><button type="button" class="link" data-act="fin-tab" data-v="pagar">Ver todos</button></div><div class="list">${L.filter(x => x.tipo === "despesa" && !x.pago).sort((a, b) => a.venc.localeCompare(b.venc)).slice(0, 6).map(lancRow).join("") || emptyBox("Nada a pagar.")}</div></section></div>`;
   } else if (tab === "receber" || tab === "pagar") {
     body = finTabela(tab === "receber" ? "receita" : "despesa", ym, monthNav, ed, L);
   } else if (tab === "conciliacao") {
@@ -2358,17 +2358,6 @@ function viewFinanceiro() {
       <p class="tip" style="margin-top:10px">Saldo total: <strong>${money(saldoTotal())}</strong></p></section>`;
   }
   return `<div class="toolbar">${tabs}<span style="flex:1"></span>${acts}</div>${body}`;
-}
-function finMesBox(tipo, ym, L) {
-  const rec = tipo === "receita", l = L.filter(x => x.tipo === tipo && ymOf(x.venc) === ym);
-  const sm = a => a.reduce((t, x) => t + valorEf(x), 0);
-  const ab = l.filter(x => !x.pago).sort((a, b) => a.venc.localeCompare(b.venc)), pg = l.filter(x => x.pago).sort((a, b) => String(b.pagoEm).localeCompare(String(a.pagoEm)));
-  const ven = ab.filter(x => lStatus(x) === "vencido"), cor = rec ? "var(--ok)" : "var(--late)", MAX = 8;
-  const lista = [...ab.slice(0, MAX), ...(ab.length < MAX ? pg.slice(0, MAX - ab.length) : [])];
-  const resto = l.length - lista.length;
-  return `<section class="card"><div class="sec-h"><h2>${rec ? "Contas a receber" : "Contas a pagar"} em ${ymLabel(ym)}</h2><button type="button" class="link" data-act="fin-tab" data-v="${rec ? "receber" : "pagar"}">Ver todas</button></div>
-    <div class="fin-mes-tot"><div><span class="sub">Total do mês</span><strong style="color:${cor}">${money(sm(l))}</strong><span class="sub">${pl(l.length, "conta", "contas")}</span></div><div><span class="sub">${rec ? "Recebido" : "Pago"}</span><strong>${money(sm(pg))}</strong><span class="sub">${pg.length}</span></div><div><span class="sub">${rec ? "A receber" : "A pagar"}</span><strong style="color:${cor}">${money(sm(ab))}</strong><span class="sub">${ab.length}${ven.length ? ` · <b style="color:var(--late)">${ven.length} vencida${ven.length > 1 ? "s" : ""} (${money(sm(ven))})</b>` : ""}</span></div></div>
-    <div class="list">${lista.map(lancRow).join("") || emptyBox(rec ? "Nada a receber neste mês." : "Nada a pagar neste mês.")}</div>${resto > 0 ? `<button type="button" class="link" style="margin-top:8px" data-act="fin-tab" data-v="${rec ? "receber" : "pagar"}">+ ${pl(resto, "conta", "contas")} neste mês</button>` : ""}</section>`;
 }
 const centros = () => S.data.cadastros.filter(c => c.tipo === "centro" && !c.inativo).sort((a, b) => String(a.nome).localeCompare(String(b.nome), "pt-BR"));
 const centroNome = id => S.data.cadastros.find(c => c.id === id && c.tipo === "centro")?.nome || "";
@@ -4189,6 +4178,7 @@ document.addEventListener("click", async e => {
     case "fin-go": S.finTab = el.dataset.v; S.finFiltro = el.dataset.f; S.finPer = "todos"; S.finSel = new Set(); render(); break;
     case "fin-filtro": S.finFiltro = el.dataset.v; S.finSel = new Set(); render(); break;
     case "fin-per": S.finPer = el.dataset.v; S.finSel = new Set(); render(); break;
+    case "fin-mes-abrir": S.finTab = el.dataset.v; S.finPer = "mes"; S.finFiltro = "todos"; S.finSel = new Set(); S.search = ""; S.finContaL = "todas"; render(); window.scrollTo(0, 0); break;
     case "fin-sel": { const s2 = S.finSel || (S.finSel = new Set()); if (s2.has(id)) s2.delete(id); else s2.add(id); render(); break; }
     case "fin-sel-all": { const ids = [...document.querySelectorAll('input[data-act="fin-sel"]')].map(x => x.dataset.id); const s2 = S.finSel || (S.finSel = new Set()); const all = ids.length && ids.every(k => s2.has(k)); ids.forEach(k => all ? s2.delete(k) : s2.add(k)); render(); break; }
     case "fin-sel-clear": S.finSel = new Set(); render(); break;
