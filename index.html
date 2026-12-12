@@ -87,7 +87,8 @@ svg { width: 20px; height: 20px; flex: none; }
 .brand { display: flex; gap: 11px; align-items: center; padding: 0 6px; }
 .brand b { display: block; font-family: var(--font-display); font-size: 18px; letter-spacing: -0.03em; }
 .brand small { color: var(--muted); font-size: 12px; }
-.mark { display: grid; grid-template-columns: repeat(3, 7px); gap: 3px; padding: 6px; background: var(--ink); border-radius: 9px; }
+.mark { display: grid; place-items: center; flex: none; width: 36px; height: 36px; padding: 0; background: #05080b; border: 1px solid rgb(255 255 255 / 14%); border-radius: 10px; }
+.mark svg { width: 19px; height: 19px; fill: #fff; display: block; }
 .mark i { width: 7px; height: 7px; border-radius: 2px; background: #3b6bff; }
 .mark i:nth-child(2), .mark i:nth-child(4), .mark i:nth-child(9) { background: #9fd6ff; }
 .mark i:nth-child(6) { background: #ffffff; }
@@ -464,7 +465,8 @@ button.tcheck:hover { border-color: var(--ok); }
 .d-top { display: flex; justify-content: space-between; align-items: stretch; background: #0e1626; color: #fff; padding: 34px 44px 30px; gap: 20px; position: relative; }
 .d-top::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: linear-gradient(90deg, #3b6bff, #9fd6ff 60%, #ffffff); }
 .d-brand { display: flex; gap: 14px; align-items: center; }
-.d-brand .mark { background: #1b2740; padding: 8px; grid-template-columns: repeat(3, 9px); gap: 4px; border-radius: 11px; }
+.d-brand .mark { background: #05080b; width: 46px; height: 46px; border-radius: 11px; }
+.d-brand .mark svg { width: 25px; height: 25px; }
 .d-brand .mark i { width: 9px; height: 9px; }
 .d-brand b { font: 700 24px/1.1 var(--font-display); letter-spacing: -0.03em; display: block; }
 .d-brand small { color: #a9b6cc; font-size: 12px; display: block; margin-top: 4px; }
@@ -543,14 +545,14 @@ button.kpi:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--lin
 <body>
 <div class="app">
   <aside class="side">
-    <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span><b>VisualLoc</b><small>CRM · Instalações fixas</small></span></div>
+    <div class="brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 224 226" aria-hidden="true"><path d="M0 0h55l55 169H55z"/><path d="M112 114h55v55h-55zM169 57h55v55h-55zM169 171h55v55h-55z"/></svg></span><span><b>VisualLoc</b><small>CRM · Instalações fixas</small></span></div>
     <nav class="snav" id="snav" aria-label="Menu principal"></nav>
     <div class="side-foot" id="side-foot"></div>
   </aside>
   <main class="main" id="main">
     <header class="top">
       <div class="mini-brand-wrap" style="display:flex;align-items:center;gap:10px;min-width:0">
-        <span class="mini-brand mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+        <span class="mini-brand mark" aria-hidden="true"><svg viewBox="0 0 224 226" aria-hidden="true"><path d="M0 0h55l55 169H55z"/><path d="M112 114h55v55h-55zM169 57h55v55h-55zM169 171h55v55h-55z"/></svg></span>
         <div style="min-width:0"><h1 id="pg-title">VisualLoc</h1><p id="pg-sub"></p></div>
       </div>
       <div style="display:flex;align-items:center;gap:8px"><button type="button" class="icon-btn bell" id="bell" data-act="ld-avisos" aria-label="Avisos" hidden></button><span id="sync" class="sync">Carregando</span></div>
@@ -3963,7 +3965,7 @@ function docHTML(p, pdf = false) {
   const cliLinhas = [c.contato, c.telefone, c.email, c.endereco].filter(Boolean).join("\n");
   return `<article class="doc${pdf ? " pdf" : ""}" lang="pt-BR">
     ${isCanc(p) ? '<div class="d-stamp">CANCELADO</div>' : ""}
-    <header class="d-top"><div class="d-brand"><span class="mark" aria-hidden="true">${"<i></i>".repeat(9)}</span><div><b>${esc(E.nome)}</b><small>${esc(E.slogan)}</small></div></div>
+    <header class="d-top"><div class="d-brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 224 226" aria-hidden="true"><path d="M0 0h55l55 169H55z"/><path d="M112 114h55v55h-55zM169 57h55v55h-55zM169 171h55v55h-55z"/></svg></span><div><b>${esc(E.nome)}</b><small>${esc(E.slogan)}</small></div></div>
       <div class="d-title"><span>PEDIDO</span><strong>Nº ${esc(p.numero)}</strong></div></header>
     <dl class="d-band" style="margin:0"><div><dt>Emitido em</dt><dd>${br(p.dia) || "—"}</dd></div><div><dt>Entrega / instalação</dt><dd>${br(p.prazo) || "A combinar"}</dd></div>
       <div><dt>Válido até</dt><dd>${val && isoOk(p.dia) ? br(addDays(p.dia, val)) : "—"}</dd></div><div><dt>Situação</dt><dd>${isCanc(p) ? "Cancelado" : stageOf(p) === "Orçamento" ? "Orçamento" : "Pedido confirmado"}</dd></div></dl>
