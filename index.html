@@ -2299,7 +2299,7 @@ function catBars(list, cor) {
 function viewFinanceiro() {
   const tab = S.finTab || "geral", ym = S.finMes || ymOf(today()), L = allLanc();
   const ed = can("editarFinanceiro") && canWrite();
-  const tabs = `<div class="seg" role="group" aria-label="Financeiro">${[["geral", "Visão geral"], ["receber", "A receber"], ["pagar", "A pagar"], ["extrato", "Extrato"], ["conciliacao", "Conciliação"], ["dre", "DRE"], ["cadastros", "Cadastros"], ["contas", "Contas"]].map(([k, t]) => `<button type="button" data-act="fin-tab" data-v="${k}" aria-pressed="${tab === k}">${t}</button>`).join("")}</div>`;
+  const tabs = `<div class="seg" role="group" aria-label="Financeiro">${[["geral", "Visão geral"], ["receber", "A receber"], ["pagar", "A pagar"], ["extrato", "Extrato"], ["conciliacao", `Conciliação${extPendentes().length ? " · " + extPendentes().length : ""}`], ["dre", "DRE"], ["cadastros", "Cadastros"], ["contas", "Contas"]].map(([k, t]) => `<button type="button" data-act="fin-tab" data-v="${k}" aria-pressed="${tab === k}">${t}</button>`).join("")}</div>`;
   const acts = ed ? `<button type="button" class="btn" style="color:var(--ok)" data-act="fin-new" data-v="receita">${ic("plus")}Receita</button><button type="button" class="btn" style="color:var(--late)" data-act="fin-new" data-v="despesa">${ic("plus")}Despesa</button>` : "";
   const monthNav = `<div class="month" style="justify-content:flex-start;gap:8px"><button type="button" class="icon-btn" data-act="fin-mes" data-n="-1" aria-label="Mês anterior">${ic("chevL")}</button><h2 class="cap" style="min-width:170px;text-align:center">${ymLabel(ym)}</h2><button type="button" class="icon-btn" data-act="fin-mes" data-n="1" aria-label="Próximo mês">${ic("chevR")}</button>${ym !== ymOf(today()) ? `<button type="button" class="link" data-act="fin-mes" data-n="0">Mês atual</button>` : ""}</div>`;
   let body = "";
@@ -2311,7 +2311,8 @@ function viewFinanceiro() {
     const venR = L.filter(x => x.tipo === "receita" && lStatus(x) === "vencido"), venP = L.filter(x => x.tipo === "despesa" && lStatus(x) === "vencido");
     const fimMes = ymAdd(ym, 1) + "-01";
     const prev = saldoTotal() + L.filter(x => !x.pago && x.venc < fimMes).reduce((a, x) => a + (x.tipo === "receita" ? 1 : -1) * valorEf(x), 0);
-    body = `${venR.length || venP.length ? `<div class="alerts">${venR.length ? `<button type="button" class="alert late" data-act="fin-go" data-v="receber" data-f="vencido">${ic("alert")}${pl(venR.length, "recebimento vencido", "recebimentos vencidos")} · ${money(sum(venR))}</button>` : ""}${venP.length ? `<button type="button" class="alert late" data-act="fin-go" data-v="pagar" data-f="vencido">${ic("alert")}${pl(venP.length, "conta vencida a pagar", "contas vencidas a pagar")} · ${money(sum(venP))}</button>` : ""}</div>` : ""}
+    const nExt = extPendentes().length;
+    body = `${nExt ? `<div class="alerts"><button type="button" class="alert" data-act="fin-tab" data-v="conciliacao">${ic("alert")}${pl(nExt, "movimentação do banco pendente de conciliação", "movimentações do banco pendentes de conciliação")}</button></div>` : ""}${venR.length || venP.length ? `<div class="alerts">${venR.length ? `<button type="button" class="alert late" data-act="fin-go" data-v="receber" data-f="vencido">${ic("alert")}${pl(venR.length, "recebimento vencido", "recebimentos vencidos")} · ${money(sum(venR))}</button>` : ""}${venP.length ? `<button type="button" class="alert late" data-act="fin-go" data-v="pagar" data-f="vencido">${ic("alert")}${pl(venP.length, "conta vencida a pagar", "contas vencidas a pagar")} · ${money(sum(venP))}</button>` : ""}</div>` : ""}
       ${monthNav}
       <div class="kpis">
         <div class="kpi"><span>Saldo em contas hoje</span><strong style="color:${saldoTotal() < 0 ? "var(--late)" : "var(--ink)"}">${money(saldoTotal())}</strong><small>${contasFin().length === 1 ? esc(contasFin()[0].nome) : pl(contasFin().length, "conta", "contas")}</small></div>
@@ -2432,7 +2433,7 @@ function finDre(ym, L) {
       ${tr("t", "(=) Resultado líquido", res, true)}
       <tr class="s"><td>Margem líquida</td>${marg.map(v => `<td>${v === null ? "–" : String(v).replace(".", ",") + "%"}</td>`).join("")}</tr></tbody></table></div></section>`;
 }
-/* ---------- conciliação bancária (OFX) ---------- */
+/* ---------- conciliação bancária (OFX) — extrato fica salvo, pendente até conciliar ---------- */
 function parseOFX(txt) {
   const out = [];
   for (const b0 of txt.split(/<STMTTRN>/i).slice(1)) {
@@ -2447,70 +2448,98 @@ function parseOFX(txt) {
   }
   return out;
 }
+const extratoAll = () => S.data.cadastros.filter(c => c.tipo === "extrato");
+const lancByFitid = fitid => allLanc().find(x => x.fitid && x.fitid === fitid);
+const extStatus = t => lancByFitid(t.fitid) ? "conciliado" : t.ignorado ? "ignorado" : "pendente";
+const extPendentes = () => extratoAll().filter(t => extStatus(t) === "pendente");
 async function lerOFX(file) {
+  if (!can("editarFinanceiro") || !canWrite()) return;
   try {
     const buf = await file.arrayBuffer();
     let txt = new TextDecoder("utf-8").decode(buf);
-    if (txt.includes("�")) txt = new TextDecoder("windows-1252").decode(buf);
+    if (txt.includes("\uFFFD")) txt = new TextDecoder("windows-1252").decode(buf);
     const itens = parseOFX(txt);
     if (!itens.length) { toast("Não encontrei movimentações nesse arquivo. Confira se é um extrato OFX.", true); return; }
     const conta = document.getElementById("ofx-conta")?.value || contaPadrao();
-    S.ofx = { conta, nome: file.name, itens: itens.map(x => ({ ...x, fitid: conta + ":" + x.fitid })), ign: new Set() };
-    render(); toast(`${pl(itens.length, "movimentação lida", "movimentações lidas")} do extrato.`);
+    const ja = new Set(extratoAll().map(t => t.fitid));
+    const novos = itens.map(x => ({ ...x, fitid: conta + ":" + x.fitid })).filter(x => !ja.has(x.fitid));
+    if (!novos.length) { toast("Esse extrato já foi importado: nenhuma movimentação nova."); return; }
+    toast(`Importando ${pl(novos.length, "movimentação", "movimentações")}…`);
+    let n = 0;
+    for (const x of novos) { try { await saveRec("cadastros", { tipo: "extrato", nome: x.memo, fitid: x.fitid, conta, data: x.data, valor: x.valor, memo: x.memo, arquivo: file.name, descricao: x.memo, categoria: "", centro: "", ignorado: false }, "Importou do extrato " + file.name); n++; } catch {} }
+    S.extFiltro = "pendente"; render();
+    toast(`${pl(n, "movimentação importada", "movimentações importadas")}. Elas ficam pendentes até você conciliar.`);
   } catch { toast("Não consegui ler o arquivo.", true); }
 }
-function ofxMatches() {
-  const o = S.ofx; if (!o) return [];
-  const L = allLanc(), usados = new Set(), pad = contaPadrao();
-  return o.itens.map((t, i) => {
+function extSugestoes() {
+  const L = allLanc(), usados = new Set(), pad = contaPadrao(), M = new Map();
+  for (const t of extPendentes().sort((a, b) => a.data.localeCompare(b.data))) {
     const tipo = t.valor > 0 ? "receita" : "despesa", abs = Math.abs(t.valor);
-    if (L.some(x => x.fitid === t.fitid)) return { t, i, st: "ok" };
-    if (o.ign.has(t.fitid)) return { t, i, st: "ign" };
-    const cands = L.filter(x => x.tipo === tipo && !x.fitid && !usados.has(x.id) && centOf(x.pago ? (x.valorPagoCent ?? x.valorCent) : x.valorCent) === abs && Math.abs(diffDays(x.pago ? x.pagoEm : x.venc, t.data)) <= 10 && (!x.pago || (x.conta || pad) === o.conta))
+    const cands = L.filter(x => x.tipo === tipo && !x.fitid && !usados.has(x.id) && centOf(x.pago ? (x.valorPagoCent ?? x.valorCent) : x.valorCent) === abs && Math.abs(diffDays(x.pago ? x.pagoEm : x.venc, t.data)) <= 10 && (!x.pago || (x.conta || pad) === t.conta))
       .sort((a, b) => Math.abs(diffDays(a.pago ? a.pagoEm : a.venc, t.data)) - Math.abs(diffDays(b.pago ? b.pagoEm : b.venc, t.data)));
-    if (cands[0]) { usados.add(cands[0].id); return { t, i, st: "match", x: cands[0] }; }
-    return { t, i, st: "novo" };
-  });
+    if (cands[0]) { usados.add(cands[0].id); M.set(t.id, cands[0]); }
+  }
+  return M;
 }
-async function ofxConciliar(i) {
-  const m = ofxMatches().find(k => k.i === i); if (!m || m.st !== "match" || !can("editarFinanceiro") || !canWrite()) return false;
-  const x = m.x, t = m.t, conta = S.ofx.conta;
-  if (!x.pago) return baixar(x.id, true, { data: t.data, valor: Math.abs(t.valor), conta, fitid: t.fitid });
+async function extConciliarSug(id, silencioso) {
+  const t = cadById(id), x = t && extSugestoes().get(id); if (!t || !x || !can("editarFinanceiro") || !canWrite()) return false;
+  if (!x.pago) return baixar(x.id, true, { data: t.data, valor: Math.abs(t.valor), conta: t.conta, fitid: t.fitid });
   if (x.virtual) {
     const p2 = ped(x.pedido); if (!p2) return false;
     const ps = parcelasOf(p2).map(k => ({ ...k })); if (!ps[x.idx]) return false; ps[x.idx].fitid = t.fitid;
-    return guard(() => saveRec("pedidos", { ...p2, pagamento: { ...p2.pagamento, parcelas: ps } }, "Conciliou recebimento com o extrato"), "Conciliado.");
+    return guard(() => saveRec("pedidos", { ...p2, pagamento: { ...p2.pagamento, parcelas: ps } }, "Conciliou recebimento com o extrato"), silencioso ? undefined : "Conciliado.");
   }
   const r = S.data.lancamentos.find(k => k.id === x.id);
-  return guard(() => saveRec("lancamentos", { ...r, fitid: t.fitid }, "Conciliou com o extrato"), "Conciliado.");
+  return guard(() => saveRec("lancamentos", { ...r, fitid: t.fitid }, "Conciliou com o extrato"), silencioso ? undefined : "Conciliado.");
 }
-async function ofxCriar(i) {
-  const m = ofxMatches().find(k => k.i === i); if (!m || m.st !== "novo" || !can("editarFinanceiro") || !canWrite()) return;
-  const t = m.t, tipo = t.valor > 0 ? "receita" : "despesa", abs = Math.abs(t.valor);
-  const cat = document.querySelector(`select[data-ofx-cat="${i}"]`)?.value || "", cc = document.querySelector(`select[data-ofx-cc="${i}"]`)?.value || "";
-  await guard(() => saveRec("lancamentos", { tipo, descricao: t.memo, categoria: cat, centro: cc, vinculo: "", contato: "", forma: "", conta: S.ofx.conta, obs: "Criado pela conciliação do extrato" + (S.ofx.nome ? " (" + S.ofx.nome + ")" : ""), valorCent: abs, venc: t.data, pago: true, pagoEm: t.data, valorPagoCent: abs, fitid: t.fitid, grupo: "", parcela: "", recorrente: false }, "Lançou pela conciliação do extrato"), tipo === "receita" ? "Receita criada e conciliada." : "Despesa criada e conciliada.");
+async function extCriar(id, silencioso) {
+  const t = cadById(id); if (!t || extStatus(t) !== "pendente" || !can("editarFinanceiro") || !canWrite()) return false;
+  const row = document.querySelector(`[data-ext-row="${id}"]`);
+  const val = k => row?.querySelector(`[data-ext-f="${k}"]`)?.value ?? t[k] ?? "";
+  const cat = val("categoria"), desc = String(val("descricao") || t.memo).trim(), cc = val("centro"), contato = String(val("contato") || "").trim();
+  if (!cat) { if (!silencioso) toast("Escolha a categoria (o que é) antes de conciliar.", true); return false; }
+  const tipo = t.valor > 0 ? "receita" : "despesa", abs = Math.abs(t.valor);
+  return guard(async () => {
+    await saveRec("lancamentos", { tipo, descricao: desc, categoria: cat, centro: cc, vinculo: "", contato, forma: "", conta: t.conta, obs: "Conciliado pelo extrato" + (t.arquivo ? " (" + t.arquivo + ")" : ""), valorCent: abs, venc: t.data, pago: true, pagoEm: t.data, valorPagoCent: abs, fitid: t.fitid, grupo: "", parcela: "", recorrente: false }, "Lançou pela conciliação do extrato");
+    await saveRec("cadastros", { ...t, descricao: desc, categoria: cat, centro: cc, contato }, "Conciliou");
+    return true;
+  }, silencioso ? undefined : (tipo === "receita" ? "Receita lançada e conciliada." : "Despesa lançada e conciliada."));
+}
+async function extSalvarCampo(id, k, v) {
+  const t = cadById(id); if (!t || !can("editarFinanceiro") || !canWrite() || t[k] === v) return;
+  try { await saveRec("cadastros", { ...t, [k]: v }, "Preencheu " + k); } catch {}
 }
 function finConciliacao(ed) {
-  const o = S.ofx, cs = contasFin();
+  const cs = contasFin(), fl = S.extFiltro || "pendente", fc = S.extConta || "todas";
   const head = `<section class="card"><div class="sec-h"><h2>Importar extrato do banco</h2></div>
-    <p class="tip">No internet banking do Santander ou do Sicoob, baixe o extrato no formato <b>OFX</b> (também chamado de "Money" ou "Quicken"). Escolha a conta e o arquivo: o sistema procura os lançamentos que batem pelo valor e pela data e você confirma.</p>
-    <div class="toolbar"><label class="search" for="ofx-conta" style="flex:0 1 240px;min-width:180px">Conta<select id="ofx-conta" style="border:0;background:none;padding:10px 0;width:100%;color:var(--ink)">${cs.map(c => `<option value="${esc(c.id)}"${(o ? o.conta : contaPadrao()) === c.id ? " selected" : ""}>${esc(c.nome)}</option>`).join("")}</select></label>
-      ${ed ? `<label class="btn primary" for="ofx-file" style="cursor:pointer">${ic("plus")}Escolher arquivo OFX<input id="ofx-file" type="file" accept=".ofx,.OFX,application/x-ofx" hidden></label>` : '<span class="muted">Só quem pode lançar no financeiro importa extratos.</span>'}
-      ${o ? `<button type="button" class="btn" data-act="ofx-limpar">Fechar extrato</button>` : ""}</div></section>`;
-  if (!o) return head;
-  const M = ofxMatches(), n = k => M.filter(m => m.st === k).length;
-  const catOpts = tipo => (tipo === "receita" ? CAT_REC.filter(c => c !== "Vendas e locações (pedidos)") : catsDesp()).map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
-  const ccOpts = `<option value="">Sem centro de custo</option>${centros().map(c => `<option value="${esc(c.id)}">${esc(c.nome)}</option>`).join("")}`;
-  const row = m => { const t = m.t, rec = t.valor > 0, tipo = rec ? "receita" : "despesa";
-    const acao = m.st === "ok" ? '<span class="chip ok">Conciliado</span>' : m.st === "ign" ? `<span class="chip">Ignorado</span> ${ed ? `<button type="button" class="link" data-act="ofx-desig" data-i="${m.i}">desfazer</button>` : ""}`
-      : m.st === "match" ? `<div style="display:grid;gap:6px"><span><span class="chip info">Encontrado</span> <button type="button" class="link" style="padding:0" data-act="fin-open" data-id="${esc(m.x.id)}">${esc(m.x.descricao)}${m.x.parcela ? " (" + esc(m.x.parcela) + ")" : ""}</button> <span class="sub">${m.x.pago ? (rec ? "recebido " : "pago ") + br(m.x.pagoEm) : "venc. " + br(m.x.venc)}${m.x.contato ? " · " + esc(m.x.contato) : ""}</span></span>${ed ? `<span><button type="button" class="btn primary" style="min-height:34px;padding:4px 12px" data-act="ofx-conc" data-i="${m.i}">${ic("check")}Conciliar</button> <button type="button" class="link" data-act="ofx-ign" data-i="${m.i}">Ignorar</button></span>` : ""}</div>`
-      : ed ? `<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"><span class="chip warn">Não encontrado</span><select data-ofx-cat="${m.i}" style="min-height:34px;max-width:220px"><option value="">Categoria…</option>${catOpts(tipo)}</select><select data-ofx-cc="${m.i}" style="min-height:34px;max-width:180px">${ccOpts}</select><button type="button" class="btn" style="min-height:34px;padding:4px 12px" data-act="ofx-criar" data-i="${m.i}">Criar ${rec ? "receita" : "despesa"}</button><button type="button" class="link" data-act="ofx-ign" data-i="${m.i}">Ignorar</button></div>` : '<span class="chip warn">Não encontrado</span>';
-    return `<tr><td>${br(t.data)}</td><td>${esc(t.memo)}</td><td class="r" style="font-weight:700;color:${rec ? "var(--ok)" : "var(--late)"}">${rec ? "+ " : "− "}${money(Math.abs(t.valor))}</td><td>${acao}</td></tr>`; };
-  const ent = o.itens.filter(t => t.valor > 0).reduce((a, t) => a + t.valor, 0), sai = o.itens.filter(t => t.valor < 0).reduce((a, t) => a - t.valor, 0);
-  return `${head}<div class="fcards" style="grid-template-columns:repeat(4,minmax(0,1fr))"><div class="fcard" style="--tone:var(--ok);cursor:default"><span>Conciliados</span><strong>${n("ok")}</strong><small>de ${o.itens.length} no extrato</small></div><div class="fcard" style="--tone:var(--accent);cursor:default"><span>Encontrados para confirmar</span><strong>${n("match")}</strong><small>batem valor e data</small></div><div class="fcard" style="--tone:var(--warn);cursor:default"><span>Não encontrados</span><strong>${n("novo")}</strong><small>crie o lançamento ou ignore</small></div><div class="fcard" style="--tone:var(--muted);cursor:default"><span>Movimento do extrato</span><strong>${money(ent - sai)}</strong><small>entradas ${money(ent)} · saídas ${money(sai)}</small></div></div>
-    ${ed && n("match") ? `<div class="fbulk"><strong>${pl(n("match"), "movimentação encontrada", "movimentações encontradas")}</strong><span style="flex:1"></span><button type="button" class="btn primary" data-act="ofx-conc-todos">${ic("check")}Conciliar todas as encontradas</button></div>` : ""}
-    <section class="card" style="padding:0;overflow:hidden"><div style="overflow-x:auto"><table class="ftab"><thead><tr><th>Data</th><th>Descrição no banco</th><th class="r">Valor</th><th>No CRM</th></tr></thead><tbody>${M.sort((a, b) => a.t.data.localeCompare(b.t.data)).map(row).join("")}</tbody></table></div></section>
-    <p class="tip">Extrato: ${esc(o.nome || "")} · conta ${esc(contaNome(o.conta))}. Movimentações já conciliadas não são duplicadas se você importar o mesmo arquivo de novo.</p>`;
+    <p class="tip">No internet banking do Santander ou do Sicoob, baixe o extrato em <b>OFX</b> e importe aqui. Cada movimentação fica salva como <b>pendente de conciliação</b>: você vai preenchendo o que é (categoria, descrição) e concilia quando quiser. Se importar o mesmo extrato de novo, nada é duplicado.</p>
+    <div class="toolbar"><label class="search" for="ofx-conta" style="flex:0 1 240px;min-width:180px">Conta do extrato<select id="ofx-conta" style="border:0;background:none;padding:10px 0;width:100%;color:var(--ink)">${cs.map(c => `<option value="${esc(c.id)}"${(fc !== "todas" ? fc : contaPadrao()) === c.id ? " selected" : ""}>${esc(c.nome)}</option>`).join("")}</select></label>
+      ${ed ? `<label class="btn primary" for="ofx-file" style="cursor:pointer">${ic("plus")}Importar arquivo OFX<input id="ofx-file" type="file" accept=".ofx,.OFX,application/x-ofx" hidden></label>` : '<span class="muted">Só quem pode lançar no financeiro importa extratos.</span>'}</div></section>`;
+  const T = extratoAll().filter(t => fc === "todas" || t.conta === fc);
+  const st = t => extStatus(t);
+  const nP = T.filter(t => st(t) === "pendente").length, nC = T.filter(t => st(t) === "conciliado").length, nI = T.filter(t => st(t) === "ignorado").length;
+  if (!T.length && fc === "todas") return head;
+  const sug = extSugestoes();
+  const L = T.filter(t => fl === "todos" || st(t) === fl).sort((a, b) => fl === "pendente" ? a.data.localeCompare(b.data) : b.data.localeCompare(a.data));
+  const catOpts = (tipo, cur) => `<option value="">O que é? (categoria)</option>` + (tipo === "receita" ? CAT_REC.filter(c => c !== "Vendas e locações (pedidos)") : catsDesp()).map(c => `<option value="${esc(c)}"${cur === c ? " selected" : ""}>${esc(c)}</option>`).join("");
+  const ccOpts = cur => `<option value="">Sem centro de custo</option>${centros().map(c => `<option value="${esc(c.id)}"${cur === c.id ? " selected" : ""}>${esc(c.nome)}</option>`).join("")}`;
+  const nPreenchidos = T.filter(t => st(t) === "pendente" && !sug.get(t.id) && t.categoria).length, nSug = T.filter(t => st(t) === "pendente" && sug.get(t.id)).length;
+  const row = t => { const rec = t.valor > 0, tipo = rec ? "receita" : "despesa", s = st(t), x = sug.get(t.id), lx = s === "conciliado" ? lancByFitid(t.fitid) : null;
+    let acao;
+    if (s === "conciliado") acao = `<span class="chip ok">Conciliado</span> ${lx ? `<button type="button" class="link" style="padding:0" data-act="fin-open" data-id="${esc(lx.id)}">${esc(lx.descricao)}</button>${lx.categoria ? ` <span class="sub">· ${esc(lx.categoria)}</span>` : ""}` : ""}`;
+    else if (s === "ignorado") acao = `<span class="chip">Ignorado</span> ${ed ? `<button type="button" class="link" data-act="ext-desig" data-id="${esc(t.id)}">voltar para pendente</button>` : ""}`;
+    else if (x) acao = `<div style="display:grid;gap:6px"><span><span class="chip info">Encontrado no CRM</span> <button type="button" class="link" style="padding:0" data-act="fin-open" data-id="${esc(x.id)}">${esc(x.descricao)}${x.parcela ? " (" + esc(x.parcela) + ")" : ""}</button> <span class="sub">${x.pago ? (rec ? "recebido " : "pago ") + br(x.pagoEm) : "venc. " + br(x.venc)}${x.contato ? " · " + esc(x.contato) : ""}</span></span>${ed ? `<span><button type="button" class="btn primary" style="min-height:34px;padding:4px 12px" data-act="ext-conc" data-id="${esc(t.id)}">${ic("check")}Conciliar</button> <button type="button" class="link" data-act="ext-ign" data-id="${esc(t.id)}">Ignorar</button></span>` : ""}</div>`;
+    else acao = ed ? `<div style="display:grid;gap:6px"><span class="chip warn" style="justify-self:start">Pendente de conciliação</span>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"><select data-ext-f="categoria" data-ext-id="${esc(t.id)}" style="min-height:34px;max-width:230px">${catOpts(tipo, t.categoria)}</select><select data-ext-f="centro" data-ext-id="${esc(t.id)}" style="min-height:34px;max-width:180px">${ccOpts(t.centro)}</select></div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"><input data-ext-f="descricao" data-ext-id="${esc(t.id)}" value="${esc(t.descricao || t.memo)}" placeholder="Descrição" style="min-height:34px;flex:1;min-width:160px"><input data-ext-f="contato" data-ext-id="${esc(t.id)}" value="${esc(t.contato || "")}" placeholder="${rec ? "Cliente" : "Fornecedor"} (opcional)" style="min-height:34px;flex:1;min-width:140px"></div>
+        <span><button type="button" class="btn primary" style="min-height:34px;padding:4px 12px" data-act="ext-criar" data-id="${esc(t.id)}">${ic("check")}Conciliar</button> <button type="button" class="link" data-act="ext-ign" data-id="${esc(t.id)}">Ignorar</button></span></div>` : '<span class="chip warn">Pendente de conciliação</span>';
+    return `<tr data-ext-row="${esc(t.id)}"><td style="white-space:nowrap">${br(t.data)}</td><td>${esc(t.memo)}<div class="sub">${esc(contaNome(t.conta))}</div></td><td class="r" style="font-weight:700;white-space:nowrap;color:${rec ? "var(--ok)" : "var(--late)"}">${rec ? "+ " : "− "}${money(Math.abs(t.valor))}</td><td>${acao}</td></tr>`; };
+  const fbtn = (k, t, n) => `<button type="button" data-act="ext-filtro" data-v="${k}" aria-pressed="${fl === k}">${t}${n != null ? " · " + n : ""}</button>`;
+  return `${head}
+    <div class="toolbar"><div class="fchips" role="group" aria-label="Situação">${fbtn("pendente", "Pendentes", nP)}${fbtn("conciliado", "Conciliados", nC)}${fbtn("ignorado", "Ignorados", nI)}${fbtn("todos", "Todos", T.length)}</div>
+      <label class="search" for="ext-conta" style="flex:0 1 220px;min-width:160px">Conta<select id="ext-conta" style="border:0;background:none;padding:10px 0;width:100%;color:var(--ink)"><option value="todas">Todas</option>${cs.map(c => `<option value="${esc(c.id)}"${fc === c.id ? " selected" : ""}>${esc(c.nome)}</option>`).join("")}</select></label></div>
+    ${ed && fl === "pendente" && (nSug || nPreenchidos) ? `<div class="fbulk">${nSug ? `<button type="button" class="btn primary" data-act="ext-conc-todos">${ic("check")}Conciliar ${pl(nSug, "encontrada", "encontradas")} no CRM</button>` : ""}${nPreenchidos ? `<button type="button" class="btn primary" data-act="ext-criar-todos">${ic("check")}Conciliar ${pl(nPreenchidos, "preenchida", "preenchidas")}</button>` : ""}<span class="sub">O que você preenche fica salvo, mesmo sem conciliar.</span></div>` : ""}
+    <section class="card" style="padding:0;overflow:hidden"><div style="overflow-x:auto"><table class="ftab"><thead><tr><th>Data</th><th>Descrição no banco</th><th class="r">Valor</th><th>No CRM</th></tr></thead><tbody>${L.map(row).join("") || `<tr><td colspan="4" style="text-align:center;padding:28px" class="muted">${fl === "pendente" ? "Nenhuma movimentação pendente de conciliação. Tudo em dia!" : "Nada aqui."}</td></tr>`}</tbody></table></div></section>`;
 }
 function vincSel(val) {
   const grp = Object.entries(CAD).map(([k, d]) => { const l = cadAtivos(k).concat(val && cadById(val)?.tipo === k && cadById(val).inativo ? [cadById(val)] : []); return l.length ? `<optgroup label="${esc(d.t)}">${l.map(c => `<option value="${esc(c.id)}"${c.id === val ? " selected" : ""}>${esc(c.nome)}${c.detalhe ? " · " + esc(c.detalhe) : ""}</option>`).join("")}</optgroup>` : ""; }).join("");
@@ -4152,12 +4181,13 @@ document.addEventListener("click", async e => {
     case "fin-sel-clear": S.finSel = new Set(); render(); break;
     case "fin-bulk-baixa": finBulkBaixa(); break;
     case "dre-regime": S.dreRegime = el.dataset.v; render(); break;
-    case "ofx-limpar": S.ofx = null; render(); break;
-    case "ofx-conc": if (await ofxConciliar(Number(el.dataset.i))) render(); break;
-    case "ofx-conc-todos": { const ms = ofxMatches().filter(m => m.st === "match"); if (!(await ask(`Conciliar ${pl(ms.length, "movimentação", "movimentações")} com os lançamentos encontrados?`, "Conciliar"))) break; let n2 = 0; for (const m of ms) { if (await ofxConciliar(m.i)) n2++; } render(); toast(`${pl(n2, "movimentação conciliada", "movimentações conciliadas")}.`); break; }
-    case "ofx-criar": await ofxCriar(Number(el.dataset.i)); render(); break;
-    case "ofx-ign": { const m = S.ofx?.itens[Number(el.dataset.i)]; if (m) { S.ofx.ign.add(m.fitid); render(); } break; }
-    case "ofx-desig": { const m = S.ofx?.itens[Number(el.dataset.i)]; if (m) { S.ofx.ign.delete(m.fitid); render(); } break; }
+    case "ext-filtro": S.extFiltro = el.dataset.v; render(); break;
+    case "ext-conc": if (await extConciliarSug(id)) render(); break;
+    case "ext-criar": if (await extCriar(id)) render(); break;
+    case "ext-conc-todos": { const ids = [...extSugestoes().keys()].filter(k => S.extConta === undefined || S.extConta === "todas" || cadById(k)?.conta === S.extConta); if (!(await ask(`Conciliar ${pl(ids.length, "movimentação", "movimentações")} com os lançamentos encontrados no CRM?`, "Conciliar"))) break; let n2 = 0; for (const k of ids) { if (await extConciliarSug(k, true)) n2++; } render(); toast(`${pl(n2, "movimentação conciliada", "movimentações conciliadas")}.`); break; }
+    case "ext-criar-todos": { const sg = extSugestoes(); const ids = extPendentes().filter(t => !sg.get(t.id) && t.categoria && (!S.extConta || S.extConta === "todas" || t.conta === S.extConta)).map(t => t.id); if (!(await ask(`Lançar e conciliar ${pl(ids.length, "movimentação preenchida", "movimentações preenchidas")}?`, "Conciliar"))) break; let n2 = 0; for (const k of ids) { if (await extCriar(k, true)) n2++; } render(); toast(`${pl(n2, "movimentação conciliada", "movimentações conciliadas")}.`); break; }
+    case "ext-ign": { const t = cadById(id); if (t && can("editarFinanceiro") && canWrite()) await guard(() => saveRec("cadastros", { ...t, ignorado: true }, "Ignorou no extrato"), "Movimentação ignorada."); break; }
+    case "ext-desig": { const t = cadById(id); if (t && can("editarFinanceiro") && canWrite()) await guard(() => saveRec("cadastros", { ...t, ignorado: false }, "Voltou para pendente"), "Voltou para pendente."); break; }
     case "fin-conta": S.finConta = el.dataset.v; render(); break;
     case "fin-mes": { const n = Number(el.dataset.n); S.finMes = n === 0 ? ymOf(today()) : ymAdd(S.finMes || ymOf(today()), n); render(); break; }
     case "fin-new": if (can("editarFinanceiro") && canWrite()) openSheet(shLanc(el.dataset.v)); break;
@@ -4259,7 +4289,8 @@ document.addEventListener("change", e => {
   if (e.target.id === "fin-cl") { S.finContaL = e.target.value; render(); return; }
   if (e.target.id === "dre-cc") { S.dreCentro = e.target.value; render(); return; }
   if (e.target.id === "ofx-file" && e.target.files[0]) { lerOFX(e.target.files[0]); return; }
-  if (e.target.id === "ofx-conta" && S.ofx) { S.ofx = { ...S.ofx, conta: e.target.value, itens: S.ofx.itens.map(x => ({ ...x, fitid: e.target.value + ":" + x.fitid.split(":").slice(1).join(":") })) }; render(); return; }
+  if (e.target.id === "ext-conta") { S.extConta = e.target.value; render(); return; }
+  if (e.target.dataset?.extF && e.target.dataset?.extId) { extSalvarCampo(e.target.dataset.extId, e.target.dataset.extF, e.target.value); return; }
   if (e.target.id === "vend-f") { S.vendFilter = e.target.value; render(); return; }
   if (e.target.id === "imp-file" && e.target.files[0]) importJson(e.target.files[0]);
   const pk = e.target.dataset?.perm;
