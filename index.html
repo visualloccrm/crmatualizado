@@ -946,7 +946,9 @@ const SIG = ["Pendente", "Enviado", "Confirmado"];
 const TYPES = ["clientes", "agenda", "pedidos"];
 const STAGE_TONE = { "Orçamento": "s0", "Visita pendente": "s1", "Estrutura a fazer": "s5", "Instalação pendente": "s2", "Manutenção": "s3", "Concluído": "s4" };
 const KIND_TONE = { "Visita": "k0", "Montagem": "s2", "Instalação": "k1", "Manutenção": "k2" };
-const ROLE_NAME = { admin: "Administrador", vendedor: "Vendedor", tecnico: "Técnico" };
+const ROLE_NAME = { admin: "Administrador", gerente: "Gerente", vendedor: "Vendedor", financeiro: "Financeiro", tecnico: "Técnico" };
+const EDIT_ROLES = ["gerente", "vendedor", "financeiro", "tecnico"];
+const ROLE_ORDER = ["vendedor", "financeiro", "gerente", "tecnico", "admin"];
 const ROUTES = {
   inicio: { label: "Início", icon: "home" },
   leads: { label: "Leads", icon: "funnel" },
@@ -1051,6 +1053,8 @@ const PERM_GROUPS = [
 const PERM_KEYS = PERM_GROUPS.flatMap(([, l]) => l.map(([k]) => k));
 const DEFAULT_PERMS = {
   vendedor: { ...Object.fromEntries(PERM_KEYS.map(k => [k, true])), relatorios: false, financeiro: false, editarFinanceiro: false },
+  gerente: Object.fromEntries(PERM_KEYS.map(k => [k, true])),
+  financeiro: { inicio: true, pedidos: true, valores: true, lancar: false, etapa: false, clicksize: true, cancelar: false, clientes: true, editarCli: true, agenda: false, "tipo:Visita": false, "tipo:Montagem": false, "tipo:Instalação": false, "tipo:Manutenção": false, agendar: false, concluir: false, tarefas: true, todasTarefas: false, criarTarefa: true, financeiro: true, editarFinanceiro: true, estoque: true, movEstoque: false, editarProdutos: false, relatorios: true, exportar: true, leads: false, editarLeads: false },
   tecnico: { inicio: true, pedidos: false, valores: false, lancar: false, etapa: false, clicksize: false, cancelar: false, clientes: false, editarCli: false, agenda: true, "tipo:Visita": true, "tipo:Montagem": true, "tipo:Instalação": true, "tipo:Manutenção": false, agendar: false, concluir: true, exportar: false, estoque: true, movEstoque: true, editarProdutos: false, tarefas: true, todasTarefas: false, criarTarefa: false }
 };
 const permOf = (r, k) => { const v = S.perms?.[r]?.[k]; return typeof v === "boolean" ? v : !!DEFAULT_PERMS[r]?.[k]; };
@@ -1278,7 +1282,7 @@ function shNovoConvite() {
     title: () => "Convidar pessoa",
     body: () => `<form id="sheet-form" class="form" novalidate>
       ${fld("Nome da pessoa *", "nome", "", 'required autocomplete="off" maxlength="80"', "wide")}
-      <fieldset class="wide"><legend>Perfil</legend><div class="radios">${["vendedor", "tecnico", "admin"].map((k, i) => `<label><input type="radio" name="papel" value="${k}"${i === 0 ? " checked" : ""}>${ROLE_NAME[k]}</label>`).join("")}</div></fieldset>
+      <fieldset class="wide"><legend>Perfil</legend><div class="radios">${ROLE_ORDER.map((k, i) => `<label><input type="radio" name="papel" value="${k}"${i === 0 ? " checked" : ""}>${ROLE_NAME[k]}</label>`).join("")}</div></fieldset>
       ${fld("E-mail da pessoa (opcional, só para referência)", "email", "", 'type="email" inputmode="email" autocomplete="off"', "wide")}
       ${fld("WhatsApp da pessoa (opcional)", "telefone", "", 'type="tel" inputmode="tel"', "wide")}</form>`,
     foot: () => saveFoot("Gerar link de convite"),
@@ -1296,7 +1300,7 @@ function shNovoConvite() {
 /* ---------- acesso por e-mail (master) ---------- */
 const acessoEntrou = em => S.members.some(m => String(m.email || "").toLowerCase() === em);
 const acessoMsg = (a, em) => `Olá, ${a.nome}! Seu acesso ao CRM da VisualLoc como ${ROLE_NAME[a.papel] || "Técnico"} está liberado:\n${APP_URL}\n\nEntre com a sua conta Google ou crie uma senha usando este e-mail: ${em}`;
-const papelRadios = cur => `<fieldset class="wide"><legend>Perfil</legend><div class="radios">${["vendedor", "tecnico", "admin"].map(k => `<label><input type="radio" name="papel" value="${k}"${k === cur ? " checked" : ""}>${ROLE_NAME[k]}</label>`).join("")}</div></fieldset>`;
+const papelRadios = cur => `<fieldset class="wide"><legend>Perfil</legend><div class="radios">${ROLE_ORDER.map(k => `<label><input type="radio" name="papel" value="${k}"${k === cur ? " checked" : ""}>${ROLE_NAME[k]}</label>`).join("")}</div></fieldset>`;
 function shNovoAcesso() {
   return {
     form: true,
@@ -3004,10 +3008,10 @@ function viewMais() {
   const viewAs = (S.owner || !cloud) ? `<section class="card"><h2>Ver o aplicativo como</h2><p class="tip" style="margin:6px 0 10px">Confira o que cada perfil enxerga. Só muda a sua tela.</p>
       <div class="seg wide" role="group" aria-label="Perfil">${Object.entries(ROLE_NAME).map(([k, v]) => `<button type="button" data-act="view-as" data-v="${k}" aria-pressed="${role() === k}">${v}</button>`).join("")}</div></section>` : "";
   const permCard = canEditPerms() ? `<section class="card"><h2>O que cada perfil pode usar</h2>
-      <p class="tip" style="margin:6px 0 12px">Marque o que o Vendedor e o Técnico podem ver e fazer. O Administrador sempre tem acesso a tudo. As mudanças valem na hora para toda a equipe.</p>
-      <div style="overflow-x:auto"><table class="perms"><thead><tr><th scope="col">Permissão</th><th scope="col">Admin.</th><th scope="col">Vendedor</th><th scope="col">Técnico</th></tr></thead>
-      <tbody>${PERM_GROUPS.map(([g, list]) => `<tr class="pg"><th colspan="4" scope="colgroup">${g}</th></tr>${list.map(([k, label]) => `<tr><td>${label}</td><td><input type="checkbox" checked disabled aria-label="Administrador: ${label}"></td>${["vendedor", "tecnico"].map(r => `<td><input type="checkbox" data-perm="${r}|${k}"${permOf(r, k) ? " checked" : ""} aria-label="${ROLE_NAME[r]}: ${label}"></td>`).join("")}</tr>`).join("")}`).join("")}
-      <tr class="pg"><th colspan="4" scope="colgroup">Só o Administrador</th></tr>${["Excluir clientes e agendamentos", "Reativar pedidos cancelados", "Importar dados", "Equipe e permissões"].map(l => `<tr><td>${l}</td><td><input type="checkbox" checked disabled aria-label="Administrador: ${l}"></td><td><input type="checkbox" disabled aria-label="Vendedor: ${l}"></td><td><input type="checkbox" disabled aria-label="Técnico: ${l}"></td></tr>`).join("")}
+      <p class="tip" style="margin:6px 0 12px">Marque o que cada perfil pode ver e fazer: Gerente, Vendedor, Financeiro e Técnico. O Administrador e você (master) sempre têm acesso a tudo. As mudanças valem na hora para toda a equipe.</p>
+      <div style="overflow-x:auto"><table class="perms"><thead><tr><th scope="col">Permissão</th><th scope="col">Admin.</th>${EDIT_ROLES.map(r => `<th scope="col">${ROLE_NAME[r]}</th>`).join("")}</tr></thead>
+      <tbody>${PERM_GROUPS.map(([g, list]) => `<tr class="pg"><th colspan="${EDIT_ROLES.length + 2}" scope="colgroup">${g}</th></tr>${list.map(([k, label]) => `<tr><td>${label}</td><td><input type="checkbox" checked disabled aria-label="Administrador: ${label}"></td>${EDIT_ROLES.map(r => `<td><input type="checkbox" data-perm="${r}|${k}"${permOf(r, k) ? " checked" : ""} aria-label="${ROLE_NAME[r]}: ${label}"></td>`).join("")}</tr>`).join("")}`).join("")}
+      <tr class="pg"><th colspan="${EDIT_ROLES.length + 2}" scope="colgroup">Só o Administrador</th></tr>${["Excluir clientes e agendamentos", "Reativar pedidos cancelados", "Importar dados", "Equipe e permissões"].map(l => `<tr><td>${l}</td><td><input type="checkbox" checked disabled aria-label="Administrador: ${l}"></td>${EDIT_ROLES.map(r => `<td><input type="checkbox" disabled aria-label="${ROLE_NAME[r]}: ${l}"></td>`).join("")}</tr>`).join("")}
       </tbody></table></div><p class="tip" style="margin-top:10px">Nenhum perfil pode excluir pedidos; eles só podem ser cancelados.</p>
       <button type="button" class="btn" data-act="perm-reset" style="margin-top:10px">Voltar ao padrão</button></section>` : "";
   const hasEx = TYPES.some(k => S.data[k].some(r => r.exemplo));
@@ -4222,7 +4226,7 @@ document.addEventListener("click", async e => {
     case "open-inv": if (S.convites[id]) openSheet(shConviteLink(id)); break;
     case "copy-inv": { const inp = $("#inv-link"); try { await navigator.clipboard.writeText(inp.value); toast("Link copiado."); } catch { inp.select(); toast("Pressione Ctrl+C para copiar."); } break; }
     case "del-inv": if (S.owner && (await ask("Cancelar este convite? O link deixa de funcionar.", "Cancelar convite", true))) { if (await guard(() => S.db.collection("convites").doc(id).delete(), "Convite cancelado.")) closeAll(); } break;
-    case "perm-reset": if (canEditPerms() && (await ask("Voltar as permissões de Vendedor e Técnico para o padrão?", "Voltar ao padrão"))) savePerms({ vendedor: {}, tecnico: {} }, "Permissões no padrão."); break;
+    case "perm-reset": if (canEditPerms() && (await ask("Voltar as permissões de Gerente, Vendedor, Financeiro e Técnico para o padrão?", "Voltar ao padrão"))) savePerms(Object.fromEntries(EDIT_ROLES.map(x => [x, {}])), "Permissões no padrão."); break;
     case "logout": if (await ask("Sair da sua conta neste aparelho?", "Sair")) window.VL_LOGOUT?.(); break;
     case "copy-exp": { const t = $("#exp-txt"); try { await navigator.clipboard.writeText(t.value); toast("Copiado."); } catch { t.select(); toast("Pressione Ctrl+C para copiar."); } break; }
   }
@@ -4253,7 +4257,8 @@ document.addEventListener("change", e => {
   const pk = e.target.dataset?.perm;
   if (pk && canEditPerms()) {
     const [r, k] = pk.split("|");
-    const next = { vendedor: { ...(S.perms.vendedor || {}) }, tecnico: { ...(S.perms.tecnico || {}) } };
+    const next = Object.fromEntries(EDIT_ROLES.map(x => [x, { ...(S.perms?.[x] || {}) }]));
+    if (!next[r]) return;
     next[r][k] = e.target.checked;
     savePerms(next, `${ROLE_NAME[r]}: ${e.target.checked ? "liberado" : "bloqueado"}.`);
   }
