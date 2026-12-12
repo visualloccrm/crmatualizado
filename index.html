@@ -43,6 +43,28 @@
 }
 .s0 { --tone: var(--muted); } .s1 { --tone: #2a62e8; } .s2 { --tone: #7442e0; } .s3 { --tone: #b45f06; } .s4 { --tone: var(--ok); } .s5 { --tone: #0e8f8f; }
 .k0 { --tone: #2a62e8; } .k1 { --tone: #0b7f8c; } .k2 { --tone: #b45f06; }
+html.fin-claro.fin-claro { --bg: #f4f6fa; --surface: #ffffff; --surface-2: #f3f5f9; --ink: #1d2733; --muted: #66727f; --line: #e1e6ee; --accent: #1565d8; --accent-ink: #ffffff; --accent-soft: #e6effc; --ok: #11845b; --warn: #a15c00; --late: #d1334b; --shadow: 0 1px 2px rgb(20 40 70 / 6%), 0 2px 10px rgb(20 40 70 / 5%); color-scheme: light; }
+html.fin-claro.fin-claro .s1, html.fin-claro.fin-claro .k0, html.fin-claro.fin-claro .info { --tone: #1565d8; } html.fin-claro.fin-claro .s2 { --tone: #7442e0; } html.fin-claro.fin-claro .s3, html.fin-claro.fin-claro .k2 { --tone: #b45f06; } html.fin-claro.fin-claro .k1 { --tone: #0b7f8c; }
+.ftab { width: 100%; border-collapse: collapse; font-size: 13.5px; min-width: 860px; font-variant-numeric: tabular-nums; }
+.ftab th { text-align: left; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; padding: 10px 10px; border-bottom: 1px solid var(--line); background: var(--surface-2); white-space: nowrap; }
+.ftab td { padding: 11px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.ftab tr:hover td { background: var(--surface-2); }
+.ftab tr.sel td { background: var(--accent-soft); }
+.ftab .r { text-align: right; } .ftab .c { text-align: center; width: 36px; }
+.ftab input[type=checkbox] { width: 18px; height: 18px; min-height: 18px; accent-color: var(--accent); cursor: pointer; }
+.ftab tfoot td { font-weight: 700; background: var(--surface-2); }
+.fcards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+.fcard { text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: grid; gap: 3px; cursor: pointer; border-top: 4px solid var(--tone, var(--line)); color: var(--ink); font: inherit; }
+.fcard span { font-size: 12.5px; color: var(--muted); } .fcard strong { font-family: var(--font-display); font-size: 19px; letter-spacing: -.02em; } .fcard small { font-size: 12px; color: var(--muted); }
+.fcard[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: -1px; }
+.fbulk { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px; background: var(--accent-soft); margin-bottom: 10px; }
+.dre-t { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 1100px; font-variant-numeric: tabular-nums; }
+.dre-t th, .dre-t td { padding: 7px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+.dre-t th:first-child, .dre-t td:first-child { text-align: left; position: sticky; left: 0; background: var(--surface); min-width: 230px; }
+.dre-t thead th { font-size: 12px; color: var(--muted); background: var(--surface-2); }
+.dre-t tr.g td { font-weight: 700; } .dre-t tr.t td { font-weight: 800; background: var(--surface-2); } .dre-t tr.t td:first-child { background: var(--surface-2); }
+.dre-t tr.s td:first-child { padding-left: 26px; color: var(--muted); } .dre-t tr.s td { color: var(--muted); }
+@media (max-width: 1100px) { .fcards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .late { --tone: var(--late); } .warn { --tone: var(--warn); } .ok { --tone: var(--ok); } .info { --tone: #2a62e8; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .s1, :root:not([data-theme="light"]) .k0, :root:not([data-theme="light"]) .info { --tone: #7fa2ff; } :root:not([data-theme="light"]) .s2 { --tone: #b39aff; } :root:not([data-theme="light"]) .s3, :root:not([data-theme="light"]) .k2 { --tone: #f0b04a; } :root:not([data-theme="light"]) .k1 { --tone: #4fd0dc; } }
 :root[data-theme="dark"] .s1, :root[data-theme="dark"] .k0, :root[data-theme="dark"] .info { --tone: #7fa2ff; } :root[data-theme="dark"] .s2 { --tone: #b39aff; } :root[data-theme="dark"] .s3, :root[data-theme="dark"] .k2 { --tone: #f0b04a; } :root[data-theme="dark"] .k1 { --tone: #4fd0dc; }
@@ -1396,6 +1418,7 @@ function render() {
   checkLembretes();
   const f = document.activeElement, keep = f?.id === "q" ? [f.selectionStart, f.selectionEnd] : null;
   renderChrome();
+  document.documentElement.classList.toggle("fin-claro", S.route === "financeiro");
   const v = { inicio: viewHome, leads: viewLeads, pedidos: viewPedidos, agenda: viewAgenda, tarefas: viewTarefas, estoque: viewEstoque, financeiro: viewFinanceiro, relatorios: viewRelatorios, clientes: viewClientes, mais: viewMais }[S.route] || viewHome;
   $("#view").innerHTML = S.ready ? v() : skeleton();
   if (keep && $("#q")) { const q = $("#q"); q.focus(); try { q.setSelectionRange(...keep); } catch {} }
@@ -1422,7 +1445,7 @@ function pedCard(p) {
     ${itensResumo(p) ? `<div class="sub" style="color:var(--ink)">${esc(itensResumo(p))}</div>` : ""}
     ${can("valores") ? `<div class="pc-val">${money(p.centavos)}</div>` : ""}
     ${vendName(p) ? `<div class="sub">${ic("users").replace("<svg ", '<svg style="width:13px;height:13px;vertical-align:-2px" ')} ${esc(vendName(p))}</div>` : ""}
-    <div class="chips">${urgChip(p)}${can("valores") && parcVencidas(p).length ? '<span class="chip urg">Pagamento vencido</span>' : ""}${prazoChip(p)}${p.lote ? `<span class="chip">Lote ${esc(p.lote)}</span>` : ""}${estChip(p)}${can("clicksize") ? sigChip(p) : ""}${exChip(p)}</div>
+    <div class="chips">${urgChip(p)}${can("valores") && parcVencidas(p).length ? '<span class="chip urg">Pagamento vencido</span>' : ""}${prazoChip(p)}${p.lote ? `<span class="chip">Lote ${esc(p.lote)}</span>` : ""}${estChip(p)}${sublocsOf(p).length ? '<span class="chip info">Sublocado</span>' : ""}${can("clicksize") ? sigChip(p) : ""}${exChip(p)}</div>
   </article>`;
 }
 function pedRow(p, showStage = true) {
@@ -2179,7 +2202,7 @@ function shRetorno(movId) {
 
 /* ---------- financeiro ---------- */
 const CAT_REC = ["Vendas e locações (pedidos)", "Venda de produtos", "Locação", "Serviços / instalação", "Manutenção", "Outras receitas"];
-const CAT_DESP = ["Compra de material / fornecedores", "Folha e diárias", "Comissões", "Combustível e frota", "Aluguel", "Água, luz, telefone e internet", "Impostos e taxas", "Marketing", "Manutenção e ferramentas", "Tarifas bancárias", "Pró-labore", "Outras despesas"];
+const CAT_DESP = ["Compra de material / fornecedores", "Folha e diárias", "Comissões", "Combustível e frota", "Aluguel", "Água, luz, telefone e internet", "Impostos e taxas", "Marketing", "Manutenção e ferramentas", "Tarifas bancárias", "Pró-labore", "Sublocação de equipamentos", "Outras despesas"];
 const CAD = {
   carro: { t: "Carros", s: "Carro", det: "Placa / modelo", ph: "Ex.: Saveiro", phd: "Ex.: ABC-1234", cat: "Combustível e frota", ic: "🚗" },
   funcionario: { t: "Funcionários", s: "Funcionário", det: "Função", ph: "Ex.: João", phd: "Ex.: Técnico, motorista", cat: "Folha e diárias", ic: "👷" },
@@ -2198,7 +2221,7 @@ const contasFin = () => S.data.contas.length ? [...S.data.contas].sort((a, b) =>
 const contaPadrao = () => (contasFin().find(c => c.padrao) || contasFin().find(c => c.tipo !== "caixa") || contasFin()[0]).id;
 const contaNome = id => contasFin().find(c => c.id === id)?.nome || contasFin()[0].nome;
 function pedReceb() {
-  return livePeds().filter(p => stageOf(p) !== "Orçamento").flatMap(p => { const ps = parcelasOf(p); return ps.map((x, i) => ({ id: `ped:${p.id}:${i}`, virtual: true, tipo: "receita", descricao: `Pedido Nº ${p.numero}`, parcela: ps.length > 1 ? `${i + 1}/${ps.length}` : "", contato: cliName(p.cliente), categoria: "Vendas e locações (pedidos)", valorCent: x.valorCent, venc: x.venc, pago: !!x.pago, pagoEm: x.pagoEm || "", conta: x.conta || x.contaPrevista || "", pedido: p.id, idx: i, forma: p.pagamento?.forma || "" })); });
+  return livePeds().filter(p => stageOf(p) !== "Orçamento").flatMap(p => { const ps = parcelasOf(p); return ps.map((x, i) => ({ id: `ped:${p.id}:${i}`, virtual: true, tipo: "receita", descricao: `Pedido Nº ${p.numero}`, parcela: ps.length > 1 ? `${i + 1}/${ps.length}` : "", contato: cliName(p.cliente), categoria: "Vendas e locações (pedidos)", valorCent: x.valorCent, venc: x.venc, pago: !!x.pago, pagoEm: x.pagoEm || "", conta: x.conta || x.contaPrevista || "", pedido: p.id, idx: i, forma: p.pagamento?.forma || "", fitid: x.fitid || "" })); });
 }
 const allLanc = () => [...S.data.lancamentos, ...pedReceb()];
 const lancById = id => allLanc().find(x => x.id === id);
@@ -2268,7 +2291,7 @@ function catBars(list, cor) {
 function viewFinanceiro() {
   const tab = S.finTab || "geral", ym = S.finMes || ymOf(today()), L = allLanc();
   const ed = can("editarFinanceiro") && canWrite();
-  const tabs = `<div class="seg" role="group" aria-label="Financeiro">${[["geral", "Visão geral"], ["receber", "A receber"], ["pagar", "A pagar"], ["extrato", "Extrato"], ["cadastros", "Cadastros"], ["contas", "Contas"]].map(([k, t]) => `<button type="button" data-act="fin-tab" data-v="${k}" aria-pressed="${tab === k}">${t}</button>`).join("")}</div>`;
+  const tabs = `<div class="seg" role="group" aria-label="Financeiro">${[["geral", "Visão geral"], ["receber", "A receber"], ["pagar", "A pagar"], ["extrato", "Extrato"], ["conciliacao", "Conciliação"], ["dre", "DRE"], ["cadastros", "Cadastros"], ["contas", "Contas"]].map(([k, t]) => `<button type="button" data-act="fin-tab" data-v="${k}" aria-pressed="${tab === k}">${t}</button>`).join("")}</div>`;
   const acts = ed ? `<button type="button" class="btn" style="color:var(--ok)" data-act="fin-new" data-v="receita">${ic("plus")}Receita</button><button type="button" class="btn" style="color:var(--late)" data-act="fin-new" data-v="despesa">${ic("plus")}Despesa</button>` : "";
   const monthNav = `<div class="month" style="justify-content:flex-start;gap:8px"><button type="button" class="icon-btn" data-act="fin-mes" data-n="-1" aria-label="Mês anterior">${ic("chevL")}</button><h2 class="cap" style="min-width:170px;text-align:center">${ymLabel(ym)}</h2><button type="button" class="icon-btn" data-act="fin-mes" data-n="1" aria-label="Próximo mês">${ic("chevR")}</button>${ym !== ymOf(today()) ? `<button type="button" class="link" data-act="fin-mes" data-n="0">Mês atual</button>` : ""}</div>`;
   let body = "";
@@ -2296,22 +2319,11 @@ function viewFinanceiro() {
       <div class="grid2"><section class="card"><div class="sec-h"><h2>Próximos recebimentos</h2><button type="button" class="link" data-act="fin-tab" data-v="receber">Ver todos</button></div><div class="list">${L.filter(x => x.tipo === "receita" && !x.pago).sort((a, b) => a.venc.localeCompare(b.venc)).slice(0, 6).map(lancRow).join("") || emptyBox("Nada a receber.")}</div></section>
       <section class="card"><div class="sec-h"><h2>Próximos pagamentos</h2><button type="button" class="link" data-act="fin-tab" data-v="pagar">Ver todos</button></div><div class="list">${L.filter(x => x.tipo === "despesa" && !x.pago).sort((a, b) => a.venc.localeCompare(b.venc)).slice(0, 6).map(lancRow).join("") || emptyBox("Nada a pagar.")}</div></section></div>`;
   } else if (tab === "receber" || tab === "pagar") {
-    const tipo = tab === "receber" ? "receita" : "despesa", fl = S.finFiltro || "mes", q = norm(S.search);
-    let l = L.filter(x => x.tipo === tipo);
-    if (fl === "mes") l = l.filter(x => ymOf(x.venc) === ym);
-    if (fl === "vencido") l = l.filter(x => lStatus(x) === "vencido");
-    if (fl === "aberto") l = l.filter(x => !x.pago);
-    if (fl === "pago") l = l.filter(x => x.pago && ymOf(x.pagoEm) === ym);
-    if (q) l = l.filter(x => norm([x.descricao, x.contato, x.categoria].join(" ")).includes(q));
-    if (S.finContaL && S.finContaL !== "todas") l = l.filter(x => (x.conta || contaPadrao()) === S.finContaL);
-    l.sort((a, b) => a.venc.localeCompare(b.venc));
-    const tot = l.reduce((a, x) => a + valorEf(x), 0), ab = l.filter(x => !x.pago).reduce((a, x) => a + valorEf(x), 0);
-    const filtros = [["mes", "Vencimento no mês"], ["aberto", "Todos em aberto"], ["vencido", "Vencidos"], ["pago", tipo === "receita" ? "Recebidos no mês" : "Pagos no mês"]];
-    body = `${fl === "mes" || fl === "pago" ? monthNav : ""}<div class="toolbar"><div class="fchips" role="group" aria-label="Filtro">${filtros.map(([k, t]) => `<button type="button" data-act="fin-filtro" data-v="${k}" aria-pressed="${fl === k}">${t}</button>`).join("")}</div>
-      <label class="search" for="fin-cl" style="flex:0 1 200px;min-width:160px">Conta<select id="fin-cl" style="border:0;background:none;padding:10px 0;width:100%;color:var(--ink)"><option value="todas">Todas</option>${contasFin().map(c => `<option value="${esc(c.id)}"${S.finContaL === c.id ? " selected" : ""}>${esc(c.nome)}</option>`).join("")}</select></label>
-      <label class="search" for="q">${ic("search")}<input id="q" type="search" placeholder="Buscar descrição, ${tipo === "receita" ? "cliente" : "fornecedor"} ou categoria" value="${esc(S.search)}" autocomplete="off"></label></div>
-      <p class="tip">${pl(l.length, "lançamento", "lançamentos")} · total ${money(tot)}${ab ? ` · <b style="color:${tipo === "receita" ? "var(--ok)" : "var(--late)"}">${money(ab)} ${tipo === "receita" ? "a receber" : "a pagar"}</b>` : ""}. Toque no círculo para dar baixa.</p>
-      <div class="list">${l.map(lancRow).join("") || emptyBox("Nenhum lançamento aqui.")}</div>`;
+    body = finTabela(tab === "receber" ? "receita" : "despesa", ym, monthNav, ed, L);
+  } else if (tab === "conciliacao") {
+    body = finConciliacao(ed);
+  } else if (tab === "dre") {
+    body = finDre(ym, L);
   } else if (tab === "extrato") {
     const cs = contasFin(), cid = S.finConta || "todas";
     const pad = contaPadrao();
@@ -2336,6 +2348,162 @@ function viewFinanceiro() {
   }
   return `<div class="toolbar">${tabs}<span style="flex:1"></span>${acts}</div>${body}`;
 }
+const centros = () => S.data.cadastros.filter(c => c.tipo === "centro" && !c.inativo).sort((a, b) => String(a.nome).localeCompare(String(b.nome), "pt-BR"));
+const centroNome = id => S.data.cadastros.find(c => c.id === id && c.tipo === "centro")?.nome || "";
+function finTabela(tipo, ym, monthNav, ed, L) {
+  const rec = tipo === "receita", per = S.finPer || "mes", q = norm(S.search), t0 = today();
+  let fl = S.finFiltro || "todos"; if (fl === "mes" || fl === "aberto") fl = fl === "aberto" ? "aberto" : "todos";
+  let base = L.filter(x => x.tipo === tipo);
+  if (per === "mes") base = base.filter(x => ymOf(x.venc) === ym);
+  if (q) base = base.filter(x => norm([x.descricao, x.contato, x.categoria, centroNome(x.centro)].join(" ")).includes(q));
+  if (S.finContaL && S.finContaL !== "todas") base = base.filter(x => (x.conta || contaPadrao()) === S.finContaL);
+  const grupoDe = x => x.pago ? "pago" : x.venc < t0 ? "vencido" : x.venc === t0 ? "hoje" : "avencer";
+  const soma = l => l.reduce((a, x) => a + valorEf(x), 0);
+  const G = { vencido: base.filter(x => grupoDe(x) === "vencido"), hoje: base.filter(x => grupoDe(x) === "hoje"), avencer: base.filter(x => grupoDe(x) === "avencer"), pago: base.filter(x => grupoDe(x) === "pago") };
+  const l = (fl === "todos" ? base : fl === "aberto" ? base.filter(x => !x.pago) : G[fl] || base).slice().sort((a, b) => a.venc.localeCompare(b.venc) || String(a.descricao).localeCompare(String(b.descricao)));
+  const card = (k, t, list, tone) => `<button type="button" class="fcard" style="--tone:${tone}" data-act="fin-filtro" data-v="${k}" aria-pressed="${fl === k}"><span>${t}</span><strong>${money(soma(list))}</strong><small>${pl(list.length, "lançamento", "lançamentos")}</small></button>`;
+  const sel = S.finSel || (S.finSel = new Set());
+  const vis = new Set(l.map(x => x.id)); for (const id of [...sel]) if (!vis.has(id)) sel.delete(id);
+  const selL = l.filter(x => sel.has(x.id)), selAb = selL.filter(x => !x.pago);
+  const allOn = l.length && l.every(x => sel.has(x.id));
+  const situ = x => { const g = grupoDe(x); return g === "pago" ? `<span class="chip ok">${rec ? "Recebido" : "Pago"}${isoOk(x.pagoEm) ? " " + br(x.pagoEm).slice(0, 5) : ""}</span>` : g === "vencido" ? `<span class="chip urg">Vencido</span>` : g === "hoje" ? `<span class="chip warn">Vence hoje</span>` : `<span class="chip">Em aberto</span>`; };
+  const row = x => `<tr class="${sel.has(x.id) ? "sel" : ""}">${ed ? `<td class="c"><input type="checkbox" data-act="fin-sel" data-id="${esc(x.id)}" aria-label="Selecionar ${esc(x.descricao)}"${sel.has(x.id) ? " checked" : ""}></td>` : ""}
+    <td>${br(x.venc)}</td>
+    <td><button type="button" class="link" style="padding:0;text-align:left;font-weight:600" data-act="fin-open" data-id="${esc(x.id)}">${esc(x.descricao)}${x.parcela ? ` <span class="sub">(${esc(x.parcela)})</span>` : ""}</button>${x.virtual ? ' <span class="chip s1">Pedido</span>' : ""}${x.recorrente ? ' <span class="chip">Mensal</span>' : ""}</td>
+    <td>${esc(x.contato || "—")}</td>
+    <td>${esc(x.categoria || "—")}${x.centro && centroNome(x.centro) ? `<div class="sub">${esc(centroNome(x.centro))}</div>` : ""}${x.vinculo ? `<div class="sub">${esc(cadNome(x.vinculo))}</div>` : ""}</td>
+    <td>${esc(contaNome(x.conta))}</td>
+    <td>${situ(x)}</td>
+    <td class="r" style="font-weight:700;color:${rec ? "var(--ok)" : "var(--late)"}">${money(valorEf(x))}</td>
+    ${ed ? `<td class="r">${x.pago ? `<button type="button" class="btn" style="min-height:34px;padding:4px 10px" data-act="fin-quick" data-id="${esc(x.id)}">Desfazer</button>` : `<button type="button" class="btn primary" style="min-height:34px;padding:4px 10px" data-act="fin-baixa" data-id="${esc(x.id)}">${rec ? "Receber" : "Pagar"}</button>`}</td>` : ""}</tr>`;
+  return `<div class="toolbar"><div class="seg" role="group" aria-label="Período"><button type="button" data-act="fin-per" data-v="mes" aria-pressed="${per === "mes"}">Por mês</button><button type="button" data-act="fin-per" data-v="todos" aria-pressed="${per === "todos"}">Todos os períodos</button></div>${per === "mes" ? monthNav : ""}</div>
+    <div class="fcards">${card("vencido", "Vencidos", G.vencido, "var(--late)")}${card("hoje", "Vencem hoje", G.hoje, "var(--warn)")}${card("avencer", "A vencer", G.avencer, "var(--accent)")}${card("pago", rec ? "Recebidos" : "Pagos", G.pago, "var(--ok)")}${card("todos", "Total do período", base, "var(--muted)")}</div>
+    <div class="toolbar"><label class="search" for="fin-cl" style="flex:0 1 220px;min-width:160px">Conta<select id="fin-cl" style="border:0;background:none;padding:10px 0;width:100%;color:var(--ink)"><option value="todas">Todas</option>${contasFin().map(c => `<option value="${esc(c.id)}"${S.finContaL === c.id ? " selected" : ""}>${esc(c.nome)}</option>`).join("")}</select></label>
+      <label class="search" for="q">${ic("search")}<input id="q" type="search" placeholder="Buscar descrição, ${rec ? "cliente" : "fornecedor"}, categoria ou centro de custo" value="${esc(S.search)}" autocomplete="off"></label></div>
+    ${ed && selL.length ? `<div class="fbulk"><strong>${pl(selL.length, "selecionado", "selecionados")}</strong><span>Total ${money(soma(selL))}</span><span style="flex:1"></span>${selAb.length ? `<button type="button" class="btn primary" data-act="fin-bulk-baixa">${ic("check")}${rec ? "Receber" : "Pagar"} ${pl(selAb.length, "selecionado", "selecionados")} (hoje)</button>` : ""}<button type="button" class="btn" data-act="fin-sel-clear">Limpar seleção</button></div>` : ""}
+    <section class="card" style="padding:0;overflow:hidden"><div style="overflow-x:auto"><table class="ftab"><thead><tr>${ed ? `<th class="c"><input type="checkbox" data-act="fin-sel-all" aria-label="Selecionar todos"${allOn ? " checked" : ""}></th>` : ""}<th>Vencimento</th><th>Descrição</th><th>${rec ? "Cliente" : "Fornecedor"}</th><th>Categoria / centro de custo</th><th>Conta</th><th>Situação</th><th class="r">Valor (R$)</th>${ed ? "<th></th>" : ""}</tr></thead>
+      <tbody>${l.map(row).join("") || `<tr><td colspan="${ed ? 9 : 7}" style="text-align:center;padding:28px" class="muted">Nenhum lançamento aqui.</td></tr>`}</tbody>
+      ${l.length ? `<tfoot><tr>${ed ? "<td></td>" : ""}<td colspan="6">${pl(l.length, "lançamento", "lançamentos")} · em aberto ${money(soma(l.filter(x => !x.pago)))} · ${rec ? "recebido" : "pago"} ${money(soma(l.filter(x => x.pago)))}</td><td class="r">${money(soma(l))}</td>${ed ? "<td></td>" : ""}</tr></tfoot>` : ""}</table></div></section>`;
+}
+async function finBulkBaixa() {
+  const ids = [...(S.finSel || [])].filter(id => { const x = lancById(id); return x && !x.pago; });
+  if (!ids.length || !can("editarFinanceiro") || !canWrite()) return;
+  const tot = ids.reduce((a, id) => a + valorEf(lancById(id)), 0);
+  if (!(await ask(`Dar baixa em ${pl(ids.length, "lançamento", "lançamentos")} (${money(tot)}) com a data de hoje, cada um na sua conta?`, "Dar baixa"))) return;
+  let n = 0; for (const id of ids) { if (await baixar(id, true, { data: today() })) n++; }
+  S.finSel = new Set(); render(); toast(`${pl(n, "baixa registrada", "baixas registradas")}.`);
+}
+/* ---------- DRE gerencial ---------- */
+const DRE_CUSTOS = ["Compra de material / fornecedores", "Comissões", "Folha e diárias", "Sublocação de equipamentos"];
+const dreGrupo = x => x.tipo === "receita" ? "rec" : x.categoria === "Impostos e taxas" ? "imp" : DRE_CUSTOS.includes(x.categoria) ? "cus" : x.categoria === "Tarifas bancárias" ? "fin" : "ope";
+function finDre(ym, L) {
+  const ano = ym.slice(0, 4), meses = [...Array(12)].map((_, i) => `${ano}-${String(i + 1).padStart(2, "0")}`);
+  const reg = S.dreRegime || "caixa", cc = S.dreCentro || "";
+  const dataDe = x => reg === "caixa" ? (x.pago ? x.pagoEm : "") : x.venc;
+  const base = L.filter(x => (x.tipo === "receita" || x.tipo === "despesa") && String(dataDe(x)).slice(0, 4) === ano && (!cc || (cc === "__sem" ? !x.centro : x.centro === cc)));
+  const val = (l, m) => l.filter(x => ymOf(dataDe(x)) === m).reduce((a, x) => a + valorEf(x), 0);
+  const cats = g => [...new Set(base.filter(x => dreGrupo(x) === g).map(x => x.categoria || "Sem categoria"))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  const lg = g => base.filter(x => dreGrupo(x) === g);
+  const serie = l => { const v = meses.map(m => val(l, m)); return [...v, v.reduce((a, b) => a + b, 0)]; };
+  const S_ = { rec: serie(lg("rec")), imp: serie(lg("imp")), cus: serie(lg("cus")), ope: serie(lg("ope")), fin: serie(lg("fin")) };
+  const sub = (a, ...bs) => a.map((v, i) => bs.reduce((s2, b) => s2 - b[i], v));
+  const liq = sub(S_.rec, S_.imp), bruto = sub(liq, S_.cus), res = sub(bruto, S_.ope, S_.fin);
+  const fmt = v => v === 0 ? '<span class="sub">–</span>' : `${v < 0 ? "− " : ""}${money(Math.abs(v))}`;
+  const tr = (cls, nome, vals, cor) => `<tr class="${cls}"><td>${nome}</td>${vals.map(v => `<td${cor ? ` style="color:${v < 0 ? "var(--late)" : v > 0 ? "var(--ok)" : "inherit"}"` : ""}>${fmt(v)}</td>`).join("")}</tr>`;
+  const bloco = (g, nome) => tr("g", nome, S_[g]) + cats(g).map(c => tr("s", esc(c), serie(lg(g).filter(x => (x.categoria || "Sem categoria") === c)))).join("");
+  const marg = res.map((v, i) => S_.rec[i] ? Math.round(v / S_.rec[i] * 1000) / 10 : null);
+  const cs = centros();
+  return `<div class="toolbar"><div class="month" style="justify-content:flex-start;gap:8px"><button type="button" class="icon-btn" data-act="fin-mes" data-n="-12" aria-label="Ano anterior">${ic("chevL")}</button><h2 style="min-width:90px;text-align:center">${ano}</h2><button type="button" class="icon-btn" data-act="fin-mes" data-n="12" aria-label="Próximo ano">${ic("chevR")}</button></div>
+      <div class="seg" role="group" aria-label="Regime"><button type="button" data-act="dre-regime" data-v="caixa" aria-pressed="${reg === "caixa"}">Regime de caixa</button><button type="button" data-act="dre-regime" data-v="competencia" aria-pressed="${reg === "competencia"}">Competência</button></div>
+      <label class="search" for="dre-cc" style="flex:0 1 240px;min-width:180px">Centro de custo<select id="dre-cc" style="border:0;background:none;padding:10px 0;width:100%;color:var(--ink)"><option value="">Todos</option>${cs.map(c => `<option value="${esc(c.id)}"${cc === c.id ? " selected" : ""}>${esc(c.nome)}</option>`).join("")}<option value="__sem"${cc === "__sem" ? " selected" : ""}>Sem centro de custo</option></select></label></div>
+    <p class="tip">${reg === "caixa" ? "Regime de caixa: conta o que foi recebido e pago em cada mês." : "Competência: conta pelo vencimento, mesmo o que ainda não foi pago."} Categorias de custo: ${esc(DRE_CUSTOS.join(", "))}. Impostos e taxas entram como impostos sobre vendas; tarifas bancárias como despesas financeiras; as demais como despesas operacionais.</p>
+    <section class="card" style="padding:0;overflow:hidden"><div style="overflow-x:auto"><table class="dre-t"><thead><tr><th>DRE gerencial ${ano}</th>${meses.map(m => `<th>${monthShort(m)}</th>`).join("")}<th>Total</th></tr></thead><tbody>
+      ${bloco("rec", "(+) Receita bruta")}${bloco("imp", "(−) Impostos sobre vendas")}${tr("t", "(=) Receita líquida", liq)}
+      ${bloco("cus", "(−) Custos dos serviços e produtos")}${tr("t", "(=) Lucro bruto", bruto, true)}
+      ${bloco("ope", "(−) Despesas operacionais")}${bloco("fin", "(−) Despesas financeiras")}
+      ${tr("t", "(=) Resultado líquido", res, true)}
+      <tr class="s"><td>Margem líquida</td>${marg.map(v => `<td>${v === null ? "–" : String(v).replace(".", ",") + "%"}</td>`).join("")}</tr></tbody></table></div></section>`;
+}
+/* ---------- conciliação bancária (OFX) ---------- */
+function parseOFX(txt) {
+  const out = [];
+  for (const b0 of txt.split(/<STMTTRN>/i).slice(1)) {
+    const b = b0.split(/<\/STMTTRN>/i)[0];
+    const g = t => { const m = b.match(new RegExp("<" + t + ">\\s*([^<\\r\\n]*)", "i")); return m ? m[1].trim() : ""; };
+    const dt = g("DTPOSTED").replace(/\D/g, ""); let a = g("TRNAMT");
+    if (a.includes(",") && a.includes(".")) a = a.replace(/\./g, "").replace(",", "."); else a = a.replace(",", ".");
+    const amt = parseFloat(a);
+    if (dt.length < 8 || !Number.isFinite(amt) || !amt) continue;
+    const data = `${dt.slice(0, 4)}-${dt.slice(4, 6)}-${dt.slice(6, 8)}`;
+    out.push({ fitid: g("FITID") || `${data}|${amt}|${g("MEMO")}|${out.length}`, data, valor: Math.round(amt * 100), memo: (g("MEMO") || g("NAME") || "Lançamento do extrato").replace(/\s+/g, " ") });
+  }
+  return out;
+}
+async function lerOFX(file) {
+  try {
+    const buf = await file.arrayBuffer();
+    let txt = new TextDecoder("utf-8").decode(buf);
+    if (txt.includes("�")) txt = new TextDecoder("windows-1252").decode(buf);
+    const itens = parseOFX(txt);
+    if (!itens.length) { toast("Não encontrei movimentações nesse arquivo. Confira se é um extrato OFX.", true); return; }
+    const conta = document.getElementById("ofx-conta")?.value || contaPadrao();
+    S.ofx = { conta, nome: file.name, itens: itens.map(x => ({ ...x, fitid: conta + ":" + x.fitid })), ign: new Set() };
+    render(); toast(`${pl(itens.length, "movimentação lida", "movimentações lidas")} do extrato.`);
+  } catch { toast("Não consegui ler o arquivo.", true); }
+}
+function ofxMatches() {
+  const o = S.ofx; if (!o) return [];
+  const L = allLanc(), usados = new Set(), pad = contaPadrao();
+  return o.itens.map((t, i) => {
+    const tipo = t.valor > 0 ? "receita" : "despesa", abs = Math.abs(t.valor);
+    if (L.some(x => x.fitid === t.fitid)) return { t, i, st: "ok" };
+    if (o.ign.has(t.fitid)) return { t, i, st: "ign" };
+    const cands = L.filter(x => x.tipo === tipo && !x.fitid && !usados.has(x.id) && centOf(x.pago ? (x.valorPagoCent ?? x.valorCent) : x.valorCent) === abs && Math.abs(diffDays(x.pago ? x.pagoEm : x.venc, t.data)) <= 10 && (!x.pago || (x.conta || pad) === o.conta))
+      .sort((a, b) => Math.abs(diffDays(a.pago ? a.pagoEm : a.venc, t.data)) - Math.abs(diffDays(b.pago ? b.pagoEm : b.venc, t.data)));
+    if (cands[0]) { usados.add(cands[0].id); return { t, i, st: "match", x: cands[0] }; }
+    return { t, i, st: "novo" };
+  });
+}
+async function ofxConciliar(i) {
+  const m = ofxMatches().find(k => k.i === i); if (!m || m.st !== "match" || !can("editarFinanceiro") || !canWrite()) return false;
+  const x = m.x, t = m.t, conta = S.ofx.conta;
+  if (!x.pago) return baixar(x.id, true, { data: t.data, valor: Math.abs(t.valor), conta, fitid: t.fitid });
+  if (x.virtual) {
+    const p2 = ped(x.pedido); if (!p2) return false;
+    const ps = parcelasOf(p2).map(k => ({ ...k })); if (!ps[x.idx]) return false; ps[x.idx].fitid = t.fitid;
+    return guard(() => saveRec("pedidos", { ...p2, pagamento: { ...p2.pagamento, parcelas: ps } }, "Conciliou recebimento com o extrato"), "Conciliado.");
+  }
+  const r = S.data.lancamentos.find(k => k.id === x.id);
+  return guard(() => saveRec("lancamentos", { ...r, fitid: t.fitid }, "Conciliou com o extrato"), "Conciliado.");
+}
+async function ofxCriar(i) {
+  const m = ofxMatches().find(k => k.i === i); if (!m || m.st !== "novo" || !can("editarFinanceiro") || !canWrite()) return;
+  const t = m.t, tipo = t.valor > 0 ? "receita" : "despesa", abs = Math.abs(t.valor);
+  const cat = document.querySelector(`select[data-ofx-cat="${i}"]`)?.value || "", cc = document.querySelector(`select[data-ofx-cc="${i}"]`)?.value || "";
+  await guard(() => saveRec("lancamentos", { tipo, descricao: t.memo, categoria: cat, centro: cc, vinculo: "", contato: "", forma: "", conta: S.ofx.conta, obs: "Criado pela conciliação do extrato" + (S.ofx.nome ? " (" + S.ofx.nome + ")" : ""), valorCent: abs, venc: t.data, pago: true, pagoEm: t.data, valorPagoCent: abs, fitid: t.fitid, grupo: "", parcela: "", recorrente: false }, "Lançou pela conciliação do extrato"), tipo === "receita" ? "Receita criada e conciliada." : "Despesa criada e conciliada.");
+}
+function finConciliacao(ed) {
+  const o = S.ofx, cs = contasFin();
+  const head = `<section class="card"><div class="sec-h"><h2>Importar extrato do banco</h2></div>
+    <p class="tip">No internet banking do Santander ou do Sicoob, baixe o extrato no formato <b>OFX</b> (também chamado de "Money" ou "Quicken"). Escolha a conta e o arquivo: o sistema procura os lançamentos que batem pelo valor e pela data e você confirma.</p>
+    <div class="toolbar"><label class="search" for="ofx-conta" style="flex:0 1 240px;min-width:180px">Conta<select id="ofx-conta" style="border:0;background:none;padding:10px 0;width:100%;color:var(--ink)">${cs.map(c => `<option value="${esc(c.id)}"${(o ? o.conta : contaPadrao()) === c.id ? " selected" : ""}>${esc(c.nome)}</option>`).join("")}</select></label>
+      ${ed ? `<label class="btn primary" for="ofx-file" style="cursor:pointer">${ic("plus")}Escolher arquivo OFX<input id="ofx-file" type="file" accept=".ofx,.OFX,application/x-ofx" hidden></label>` : '<span class="muted">Só quem pode lançar no financeiro importa extratos.</span>'}
+      ${o ? `<button type="button" class="btn" data-act="ofx-limpar">Fechar extrato</button>` : ""}</div></section>`;
+  if (!o) return head;
+  const M = ofxMatches(), n = k => M.filter(m => m.st === k).length;
+  const catOpts = tipo => (tipo === "receita" ? CAT_REC.filter(c => c !== "Vendas e locações (pedidos)") : catsDesp()).map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
+  const ccOpts = `<option value="">Sem centro de custo</option>${centros().map(c => `<option value="${esc(c.id)}">${esc(c.nome)}</option>`).join("")}`;
+  const row = m => { const t = m.t, rec = t.valor > 0, tipo = rec ? "receita" : "despesa";
+    const acao = m.st === "ok" ? '<span class="chip ok">Conciliado</span>' : m.st === "ign" ? `<span class="chip">Ignorado</span> ${ed ? `<button type="button" class="link" data-act="ofx-desig" data-i="${m.i}">desfazer</button>` : ""}`
+      : m.st === "match" ? `<div style="display:grid;gap:6px"><span><span class="chip info">Encontrado</span> <button type="button" class="link" style="padding:0" data-act="fin-open" data-id="${esc(m.x.id)}">${esc(m.x.descricao)}${m.x.parcela ? " (" + esc(m.x.parcela) + ")" : ""}</button> <span class="sub">${m.x.pago ? (rec ? "recebido " : "pago ") + br(m.x.pagoEm) : "venc. " + br(m.x.venc)}${m.x.contato ? " · " + esc(m.x.contato) : ""}</span></span>${ed ? `<span><button type="button" class="btn primary" style="min-height:34px;padding:4px 12px" data-act="ofx-conc" data-i="${m.i}">${ic("check")}Conciliar</button> <button type="button" class="link" data-act="ofx-ign" data-i="${m.i}">Ignorar</button></span>` : ""}</div>`
+      : ed ? `<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"><span class="chip warn">Não encontrado</span><select data-ofx-cat="${m.i}" style="min-height:34px;max-width:220px"><option value="">Categoria…</option>${catOpts(tipo)}</select><select data-ofx-cc="${m.i}" style="min-height:34px;max-width:180px">${ccOpts}</select><button type="button" class="btn" style="min-height:34px;padding:4px 12px" data-act="ofx-criar" data-i="${m.i}">Criar ${rec ? "receita" : "despesa"}</button><button type="button" class="link" data-act="ofx-ign" data-i="${m.i}">Ignorar</button></div>` : '<span class="chip warn">Não encontrado</span>';
+    return `<tr><td>${br(t.data)}</td><td>${esc(t.memo)}</td><td class="r" style="font-weight:700;color:${rec ? "var(--ok)" : "var(--late)"}">${rec ? "+ " : "− "}${money(Math.abs(t.valor))}</td><td>${acao}</td></tr>`; };
+  const ent = o.itens.filter(t => t.valor > 0).reduce((a, t) => a + t.valor, 0), sai = o.itens.filter(t => t.valor < 0).reduce((a, t) => a - t.valor, 0);
+  return `${head}<div class="fcards" style="grid-template-columns:repeat(4,minmax(0,1fr))"><div class="fcard" style="--tone:var(--ok);cursor:default"><span>Conciliados</span><strong>${n("ok")}</strong><small>de ${o.itens.length} no extrato</small></div><div class="fcard" style="--tone:var(--accent);cursor:default"><span>Encontrados para confirmar</span><strong>${n("match")}</strong><small>batem valor e data</small></div><div class="fcard" style="--tone:var(--warn);cursor:default"><span>Não encontrados</span><strong>${n("novo")}</strong><small>crie o lançamento ou ignore</small></div><div class="fcard" style="--tone:var(--muted);cursor:default"><span>Movimento do extrato</span><strong>${money(ent - sai)}</strong><small>entradas ${money(ent)} · saídas ${money(sai)}</small></div></div>
+    ${ed && n("match") ? `<div class="fbulk"><strong>${pl(n("match"), "movimentação encontrada", "movimentações encontradas")}</strong><span style="flex:1"></span><button type="button" class="btn primary" data-act="ofx-conc-todos">${ic("check")}Conciliar todas as encontradas</button></div>` : ""}
+    <section class="card" style="padding:0;overflow:hidden"><div style="overflow-x:auto"><table class="ftab"><thead><tr><th>Data</th><th>Descrição no banco</th><th class="r">Valor</th><th>No CRM</th></tr></thead><tbody>${M.sort((a, b) => a.t.data.localeCompare(b.t.data)).map(row).join("")}</tbody></table></div></section>
+    <p class="tip">Extrato: ${esc(o.nome || "")} · conta ${esc(contaNome(o.conta))}. Movimentações já conciliadas não são duplicadas se você importar o mesmo arquivo de novo.</p>`;
+}
 function vincSel(val) {
   const grp = Object.entries(CAD).map(([k, d]) => { const l = cadAtivos(k).concat(val && cadById(val)?.tipo === k && cadById(val).inativo ? [cadById(val)] : []); return l.length ? `<optgroup label="${esc(d.t)}">${l.map(c => `<option value="${esc(c.id)}"${c.id === val ? " selected" : ""}>${esc(c.nome)}${c.detalhe ? " · " + esc(c.detalhe) : ""}</option>`).join("")}</optgroup>` : ""; }).join("");
   return `<label for="f-vinculo">Ligado a (carro, funcionário, material)<select id="f-vinculo" name="vinculo"><option value="">Nenhum</option>${grp}</select>${grp ? "" : `<span class="tip" style="margin:4px 0 0">Cadastre em Financeiro › Cadastros.</span>`}</label>`;
@@ -2358,6 +2526,9 @@ function viewCadastros(ym, monthNav, ed) {
   const extras = S.data.cadastros.filter(c => c.tipo === "categoria").sort((a, b) => String(a.nome).localeCompare(String(b.nome), "pt-BR"));
   return `${monthNav}<p class="tip">Cadastre carros, funcionários, materiais e outros gastos. Ao lançar uma despesa, escolha em <b>Ligado a</b> e o sistema soma quanto cada um custa por mês.</p>
     <div class="grid2">${Object.entries(CAD).map(([k, d]) => sec(k, d)).join("")}</div>
+    <section class="card"><div class="sec-h"><h2>Centros de custo</h2>${ed ? `<button type="button" class="btn" data-act="cad-new" data-v="centro">${ic("plus")}Centro de custo</button>` : ""}</div>
+      <p class="tip">Separe receitas e despesas por área da empresa (ex.: Eventos, Instalações fixas, Locação). Escolha o centro ao lançar e veja o DRE de cada um.</p>
+      <div class="fchips">${S.data.cadastros.filter(c => c.tipo === "centro").sort((a, b) => String(a.nome).localeCompare(String(b.nome), "pt-BR")).map(c => { const l = S.data.lancamentos.filter(x => x.centro === c.id && noMes(x)), r2 = l.reduce((a, x) => a + (x.tipo === "receita" ? 1 : x.tipo === "despesa" ? -1 : 0) * valorEf(x), 0); return `<button type="button" data-act="${ed ? "cad-edit" : "noop"}" data-id="${esc(c.id)}">${esc(c.nome)}${c.inativo ? " (inativo)" : ""} · ${r2 < 0 ? "− " : ""}${money(Math.abs(r2))} no mês</button>`; }).join("") || '<span class="muted">Nenhum ainda.</span>'}</div></section>
     <section class="card"><div class="sec-h"><h2>Categorias de despesa próprias</h2>${ed ? `<button type="button" class="btn" data-act="cad-new" data-v="categoria">${ic("plus")}Categoria</button>` : ""}</div>
       <p class="tip">Além das categorias padrão (${esc(CAT_DESP.slice(0, 4).join(", "))}…). As novas aparecem na hora de lançar uma despesa.</p>
       <div class="fchips">${extras.map(c => `<button type="button" data-act="${ed ? "cad-edit" : "noop"}" data-id="${esc(c.id)}">${esc(c.nome)} · ${money(S.data.lancamentos.filter(x => x.tipo === "despesa" && x.categoria === c.nome && noMes(x)).reduce((a, x) => a + valorEf(x), 0))}</button>`).join("") || '<span class="muted">Nenhuma ainda.</span>'}</div></section>`;
@@ -2385,26 +2556,27 @@ function shCadastro(id) {
   };
 }
 function shFormCad(tipo, id) {
-  const r = id ? cadById(id) : { tipo }, t = r.tipo, cat = t === "categoria", d = CAD[t] || {};
+  const r = id ? cadById(id) : { tipo }, t = r.tipo, cc = t === "centro", cat = t === "categoria" || cc, d = CAD[t] || {};
   return {
     form: true,
-    title: () => cat ? (id ? "Editar categoria" : "Nova categoria de despesa") : (id ? "Editar " : "Cadastrar ") + (d.s || "").toLowerCase(),
+    title: () => cc ? (id ? "Editar centro de custo" : "Novo centro de custo") : cat ? (id ? "Editar categoria" : "Nova categoria de despesa") : (id ? "Editar " : "Cadastrar ") + (d.s || "").toLowerCase(),
     body: () => `<form id="sheet-form" class="form" novalidate>
-      ${fld(cat ? "Nome da categoria *" : "Nome *", "nome", r.nome, `required maxlength="80" placeholder="${cat ? "Ex.: Alimentação da equipe" : esc(d.ph)}"`, "wide")}
+      ${fld(cc ? "Nome do centro de custo *" : cat ? "Nome da categoria *" : "Nome *", "nome", r.nome, `required maxlength="80" placeholder="${cc ? "Ex.: Eventos, Instalações fixas" : cat ? "Ex.: Alimentação da equipe" : esc(d.ph)}"`, "wide")}
+      ${cc && id ? `<label class="wide" style="display:flex;align-items:center;gap:10px;color:var(--ink)"><input type="checkbox" name="inativo" value="sim"${r.inativo ? " checked" : ""} style="width:20px;min-height:20px"> Inativo (não aparece mais para escolher; o histórico continua)</label>` : ""}
       ${cat ? "" : fld(d.det, "detalhe", r.detalhe, `maxlength="80" placeholder="${esc(d.phd)}"`, "wide")}
       ${cat ? "" : area("Observações", "obs", r.obs, 2)}
       ${id && !cat ? `<label class="wide" style="display:flex;align-items:center;gap:10px;color:var(--ink)"><input type="checkbox" name="inativo" value="sim"${r.inativo ? " checked" : ""} style="width:20px;min-height:20px"> Inativo (vendido, desligado, não usa mais). O histórico continua.</label>` : ""}</form>`,
-    foot: () => `${id && isAdmin() && (cat || !S.data.lancamentos.some(x => x.vinculo === id)) ? `<button type="button" class="btn danger" data-act="cad-del" data-id="${esc(id)}">Excluir</button>` : ""}${saveFoot(id ? "Salvar" : "Cadastrar")}`,
+    foot: () => `${id && isAdmin() && (cc ? !S.data.lancamentos.some(x => x.centro === id) : (cat || !S.data.lancamentos.some(x => x.vinculo === id))) ? `<button type="button" class="btn danger" data-act="cad-del" data-id="${esc(id)}">Excluir</button>` : ""}${saveFoot(id ? "Salvar" : "Cadastrar")}`,
     mount: w => w.querySelector("#sheet-form").addEventListener("submit", async e => {
       e.preventDefault();
       const v = formVals(e.target);
       if (!v.nome) { toast("Informe o nome.", true); return; }
-      const dup = S.data.cadastros.find(c => c.tipo === t && c.id !== id && norm(c.nome) === norm(v.nome)) || (cat && CAT_DESP.some(c => norm(c) === norm(v.nome)));
+      const dup = S.data.cadastros.find(c => c.tipo === t && c.id !== id && norm(c.nome) === norm(v.nome)) || (t === "categoria" && CAT_DESP.some(c => norm(c) === norm(v.nome)));
       if (dup) { toast("Já existe um cadastro com esse nome.", true); return; }
       const old = r.nome;
       const saved = await guard(() => saveRec("cadastros", { ...r, tipo: t, nome: v.nome, detalhe: v.detalhe || "", obs: v.obs || "", inativo: !!v.inativo }, id ? "Editou o cadastro" : "Cadastrou"));
       if (!saved) return;
-      if (cat && id && old !== v.nome) await guard(async () => { for (const x of S.data.lancamentos.filter(x => x.tipo === "despesa" && x.categoria === old)) await putRec("lancamentos", { ...x, categoria: v.nome }); });
+      if (t === "categoria" && id && old !== v.nome) await guard(async () => { for (const x of S.data.lancamentos.filter(x => x.tipo === "despesa" && x.categoria === old)) await putRec("lancamentos", { ...x, categoria: v.nome }); });
       closeSheet(); toast(id ? "Cadastro atualizado." : "Cadastrado.");
     })
   };
@@ -2423,6 +2595,7 @@ function shLanc(tipo, id, preset = {}) {
       ${fld("Vencimento *", "venc", r.venc, 'type="date" required')}
       ${sel("Categoria", "categoria", [["", "Escolha a categoria"], ...[...new Set([...cats, ...(r.categoria ? [r.categoria] : [])])].map(c => [c, c])], r.categoria || "")}
       ${rec ? "" : vincSel(r.vinculo)}
+      ${sel("Centro de custo", "centro", [["", centros().length ? "Nenhum" : "Nenhum (cadastre em Cadastros)"], ...centros().map(c => [c.id, c.nome]), ...(r.centro && !centros().some(c => c.id === r.centro) && centroNome(r.centro) ? [[r.centro, centroNome(r.centro)]] : [])], r.centro || "")}
       ${fld(rec ? "Cliente / origem" : "Fornecedor / favorecido", "contato", r.contato, 'list="fin-contatos" autocomplete="off"')}<datalist id="fin-contatos">${contatos.map(n => `<option value="${esc(n)}"></option>`).join("")}</datalist>
       ${sel("Forma de pagamento", "forma", [["", "—"], ...FORMAS_PAG.map(x => [x, x])], r.forma || "")}
       ${sel("Conta", "conta", contasFin().map(c => [c.id, c.nome]), r.conta || contaPadrao())}
@@ -2442,7 +2615,7 @@ function shLanc(tipo, id, preset = {}) {
         if (!v.descricao) { toast("Escreva a descrição.", true); return; }
         if (!Number.isFinite(val) || val <= 0) { toast("Informe o valor, por exemplo 1.500,00.", true); return; }
         if (!isoOk(v.venc)) { toast("Informe o vencimento.", true); return; }
-        const base = { tipo: t, descricao: v.descricao, categoria: v.categoria || "", vinculo: rec ? "" : (v.vinculo || ""), contato: v.contato || "", forma: v.forma || "", conta: v.conta || contaPadrao(), obs: v.obs || "" };
+        const base = { tipo: t, descricao: v.descricao, categoria: v.categoria || "", centro: v.centro || "", vinculo: rec ? "" : (v.vinculo || ""), contato: v.contato || "", forma: v.forma || "", conta: v.conta || contaPadrao(), obs: v.obs || "" };
         if (id) { if (await guard(() => saveRec("lancamentos", { ...r, ...base, valorCent: val, venc: v.venc }, "Editou o lançamento"), "Lançamento atualizado.")) closeSheet(); return; }
         const rep = v.rep || "unica", n = rep === "unica" ? 1 : Math.min(60, Math.max(2, parseInt(v.vezes, 10) || 2));
         const vals = rep === "parcelado" ? (() => { const b = Math.floor(val / n), rest = val - b * n; return [...Array(n)].map((_, i) => b + (i === 0 ? rest : 0)); })() : [...Array(n)].fill(val);
@@ -2462,7 +2635,7 @@ function shLancView(id) {
       const rec = x.tipo === "receita", ed = can("editarFinanceiro") && canWrite();
       const grp = x.grupo ? S.data.lancamentos.filter(k => k.grupo === x.grupo).sort((a, b) => a.venc.localeCompare(b.venc)) : [];
       return `<div class="hero"><div class="chips">${finStatusChip(x)}${x.virtual ? '<span class="chip s1">Parcela de pedido</span>' : ""}</div><strong style="font-size:18px">${esc(x.descricao)}${x.parcela ? " (" + esc(x.parcela) + ")" : ""}</strong><div class="big" style="color:${rec ? "var(--ok)" : "var(--late)"}">${rec ? "+" : "−"} ${money(valorEf(x))}</div></div>
-        <dl class="facts"><div><dt>Vencimento</dt><dd>${br(x.venc)}</dd></div><div><dt>${rec ? "Recebido em" : "Pago em"}</dt><dd>${x.pago ? br(x.pagoEm) : "—"}</dd></div><div><dt>Categoria</dt><dd>${esc(x.categoria || "—")}</dd></div>${x.vinculo ? `<div><dt>${esc(CAD[cadById(x.vinculo)?.tipo]?.s || "Ligado a")}</dt><dd><button type="button" class="link" style="padding:0" data-act="cad-open" data-id="${esc(x.vinculo)}">${esc(cadNome(x.vinculo) || "(removido)")}</button></dd></div>` : ""}<div><dt>${rec ? "Cliente" : "Fornecedor"}</dt><dd>${esc(x.contato || "—")}</dd></div><div><dt>Conta</dt><dd>${esc(contaNome(x.conta))}</dd></div><div><dt>Forma</dt><dd>${esc(x.forma || "—")}</dd></div></dl>
+        <dl class="facts"><div><dt>Vencimento</dt><dd>${br(x.venc)}</dd></div><div><dt>${rec ? "Recebido em" : "Pago em"}</dt><dd>${x.pago ? br(x.pagoEm) : "—"}</dd></div><div><dt>Categoria</dt><dd>${esc(x.categoria || "—")}</dd></div>${x.centro && centroNome(x.centro) ? `<div><dt>Centro de custo</dt><dd>${esc(centroNome(x.centro))}</dd></div>` : ""}${x.fitid ? `<div><dt>Extrato</dt><dd>Conciliado</dd></div>` : ""}${x.vinculo ? `<div><dt>${esc(CAD[cadById(x.vinculo)?.tipo]?.s || "Ligado a")}</dt><dd><button type="button" class="link" style="padding:0" data-act="cad-open" data-id="${esc(x.vinculo)}">${esc(cadNome(x.vinculo) || "(removido)")}</button></dd></div>` : ""}<div><dt>${rec ? "Cliente" : "Fornecedor"}</dt><dd>${esc(x.contato || "—")}</dd></div><div><dt>Conta</dt><dd>${esc(contaNome(x.conta))}</dd></div><div><dt>Forma</dt><dd>${esc(x.forma || "—")}</dd></div></dl>
         ${x.obs ? `<p class="note">${esc(x.obs)}</p>` : ""}
         ${x.virtual && can("pedidos") ? `<button type="button" class="btn block" data-act="open-pedido" data-id="${esc(x.pedido)}">Abrir pedido</button>` : ""}
         ${ed ? `<button type="button" class="btn ${x.pago ? "" : "primary"} block" data-act="${x.pago ? "fin-quick" : "fin-baixa"}" data-id="${esc(id)}">${ic("check")}${x.pago ? "Desfazer baixa" : rec ? "Registrar recebimento" : "Registrar pagamento"}</button>` : ""}
@@ -2497,11 +2670,11 @@ async function baixar(id, pagar, o = {}) {
   if (x.virtual) {
     const p2 = ped(x.pedido); if (!p2) return false;
     const ps = parcelasOf(p2).map(k => ({ ...k })), k = ps[x.idx]; if (!k) return false;
-    k.pago = pagar; k.pagoEm = pagar ? data : ""; k.conta = pagar ? conta : "";
+    k.pago = pagar; k.pagoEm = pagar ? data : ""; k.conta = pagar ? conta : ""; k.fitid = pagar ? (o.fitid || k.fitid || "") : "";
     return guard(() => saveRec("pedidos", { ...p2, pagamento: { ...p2.pagamento, parcelas: ps } }, pagar ? `Recebeu ${x.parcela ? "parcela " + x.parcela : "pagamento"} (${money(k.valorCent)}) no financeiro` : "Desfez recebimento no financeiro"), pagar ? "Recebimento registrado." : "Baixa desfeita.");
   }
   const r = S.data.lancamentos.find(k => k.id === id);
-  return guard(() => saveRec("lancamentos", { ...r, pago: pagar, pagoEm: pagar ? data : "", conta, valorPagoCent: pagar ? (o.valor ?? r.valorCent) : null }, pagar ? (rec ? "Registrou recebimento" : "Registrou pagamento") : "Desfez a baixa"), pagar ? (rec ? "Recebimento registrado." : "Pagamento registrado.") : "Baixa desfeita.");
+  return guard(() => saveRec("lancamentos", { ...r, pago: pagar, pagoEm: pagar ? data : "", conta, valorPagoCent: pagar ? (o.valor ?? r.valorCent) : null, fitid: pagar ? (o.fitid || r.fitid || "") : "" }, pagar ? (rec ? "Registrou recebimento" : "Registrou pagamento") : "Desfez a baixa"), pagar ? (rec ? "Recebimento registrado." : "Pagamento registrado.") : "Baixa desfeita.");
 }
 function dreTable(L, ym) {
   const rec = L.filter(x => x.tipo === "receita" && x.pago && ymOf(x.pagoEm) === ym), desp = L.filter(x => x.tipo === "despesa" && x.pago && ymOf(x.pagoEm) === ym);
@@ -2919,6 +3092,7 @@ function shPedido(id) {
         ${canWrite() && can("agendar") && st !== "Concluído" && !canc ? `<button type="button" class="btn block" data-act="new-agenda" data-cliente="${esc(p.cliente)}" data-pedido="${esc(id)}" data-tipo="${sk}">${ic("plus")}Agendar ${sk.toLowerCase()}</button>` : ""}
         ${itensOf(p).length ? `<h3 class="sec">Produtos</h3><div class="note" style="padding:0"><table class="it-table"><thead><tr><th>Produto</th><th>Tipo</th><th class="r">Qtd</th>${can("valores") ? '<th class="r">Unit.</th><th class="r">Subtotal</th>' : ""}</tr></thead><tbody>${itensOf(p).map(x => `<tr><td>${esc(x.produto)}</td><td>${x.modo === "locacao" ? `Locação<br><span class="sub">até ${br(x.retorno)}</span>` : "Venda"}</td><td class="r">${qtdTxt(x.qtd)}</td>${can("valores") ? `<td class="r">${money(x.unitCent)}</td><td class="r">${money(Math.round(x.qtd * x.unitCent))}</td>` : ""}</tr>`).join("")}</tbody></table></div>` : ""}
         ${pagamentoBlock(p)}
+        ${sublocBlock(p)}
         ${estoqueBlock(p)}
         ${atrasosBlock(p)}
         ${can("tarefas") ? (() => { const ts = S.data.tarefas.filter(t => t.pedido === id && canSeeTarefa(t)).sort(byTarefa); return `<h3 class="sec">Tarefas deste pedido</h3><div class="list">${ts.map(tarRow).join("") || '<p class="muted">Nenhuma tarefa.</p>'}</div>${canWrite() && !canc ? `<button type="button" class="btn block" data-act="new-tarefa" data-pedido="${esc(id)}">${ic("plus")}Criar tarefa para este pedido</button>` : ""}`; })() : ""}
@@ -2987,7 +3161,7 @@ function shCliente(id) {
       const tot = ps.filter(p => !isCanc(p)).reduce((s, p) => s + (Number(p.centavos) || 0), 0);
       return `<div class="hero"><div class="who"><span class="avatar lg">${esc(initials(c.nome))}</span><span><strong>${esc(c.nome)}</strong><span class="sub">${esc([c.contato, c.email].filter(Boolean).join(" · ") || "Sem contato cadastrado")}</span></span></div>${exChip(c) ? `<div class="chips">${exChip(c)}</div>` : ""}</div>
         ${contactBar(c)}
-        <dl class="facts"><div style="grid-column:1/-1"><dt>Endereço da instalação</dt><dd>${esc(c.endereco) || "—"}</dd></div>
+        <dl class="facts">${c.cnpj ? `<div style="grid-column:1/-1"><dt>CNPJ / CPF</dt><dd>${esc(fmtCnpj(c.cnpj))}</dd></div>` : ""}<div style="grid-column:1/-1"><dt>Endereço da instalação</dt><dd>${esc(c.endereco) || "—"}</dd></div>
           <div><dt>Pedidos</dt><dd>${ps.length} (${ps.filter(p => stageOf(p) !== "Concluído" && !isCanc(p)).length} em andamento)</dd></div>${can("valores") ? `<div><dt>Total em pedidos</dt><dd>${money(tot)}</dd></div>` : ""}</dl>
         ${c.obs ? `<h3 class="sec">Observações</h3><p class="note">${esc(c.obs)}</p>` : ""}
         <h3 class="sec">Pedidos</h3><div class="list">${ps.map(p => pedRow(p)).join("") || '<p class="muted">Nenhum pedido.</p>'}</div>
@@ -3009,12 +3183,144 @@ const formVals = f => Object.fromEntries([...new FormData(f)].filter(([, v]) => 
 const saveFoot = (label, extra = "") => `${extra}<button type="button" class="btn" data-act="sheet-back">Cancelar</button><button type="submit" class="btn primary" form="sheet-form">${label}</button>`;
 const clientOpts = () => [...S.data.clientes].sort((a, b) => String(a.nome).localeCompare(String(b.nome), "pt-BR")).map(c => [c.id, c.nome]);
 
+/* ---------- CNPJ: busca automática ---------- */
+const soDig = s => String(s || "").replace(/\D/g, "");
+const fmtCnpj = s => { const d = soDig(s); return d.length === 14 ? d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5") : s; };
+const fmtTel = s => { const d = soDig(s); return d.length === 10 ? d.replace(/^(\d{2})(\d{4})(\d{4})$/, "($1) $2-$3") : d.length === 11 ? d.replace(/^(\d{2})(\d{5})(\d{4})$/, "($1) $2-$3") : (s || ""); };
+const cnpjCache = new Map();
+async function buscaCNPJ(cnpj) {
+  const d = soDig(cnpj); if (d.length !== 14) return null;
+  if (cnpjCache.has(d)) return cnpjCache.get(d);
+  const junta = (...p) => p.filter(Boolean).join(", ");
+  let out = null;
+  try {
+    const r = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${d}`);
+    if (r.ok) { const j = await r.json(); out = { nome: j.razao_social || "", fantasia: j.nome_fantasia || "", telefone: fmtTel(j.ddd_telefone_1 || ""), email: (j.email || "").toLowerCase(), endereco: junta([j.descricao_tipo_de_logradouro, j.logradouro].filter(Boolean).join(" "), j.numero, j.complemento, j.bairro, j.municipio && (j.municipio + (j.uf ? "/" + j.uf : "")), j.cep && "CEP " + String(j.cep).replace(/^(\d{5})(\d{3})$/, "$1-$2")), situacao: j.descricao_situacao_cadastral || "" }; }
+  } catch {}
+  if (!out) {
+    try {
+      const r = await fetch(`https://publica.cnpj.ws/cnpj/${d}`);
+      if (r.ok) { const j = await r.json(), s2 = j.estabelecimento || {}; out = { nome: j.razao_social || "", fantasia: s2.nome_fantasia || "", telefone: fmtTel((s2.ddd1 || "") + (s2.telefone1 || "")), email: (s2.email || "").toLowerCase(), endereco: junta([s2.tipo_logradouro, s2.logradouro].filter(Boolean).join(" "), s2.numero, s2.complemento, s2.bairro, s2.cidade?.nome && (s2.cidade.nome + (s2.estado?.sigla ? "/" + s2.estado.sigla : "")), s2.cep && "CEP " + String(s2.cep).replace(/^(\d{5})(\d{3})$/, "$1-$2")), situacao: s2.situacao_cadastral || "" }; }
+    } catch {}
+  }
+  if (out) cnpjCache.set(d, out);
+  return out;
+}
+function cnpjBind(f, campo, map) {
+  const inp = f?.elements?.[campo]; if (!inp) return;
+  let ultimo = "";
+  const tip = document.createElement("span"); tip.className = "tip"; tip.style.margin = "4px 0 0"; tip.style.display = "block"; inp.after(tip);
+  const run = async (forcar) => {
+    const d = soDig(inp.value);
+    if (d.length !== 14) { if (forcar && d.length) tip.textContent = "O CNPJ tem 14 números."; return; }
+    if (d === ultimo && !forcar) return; ultimo = d;
+    tip.textContent = "Buscando dados do CNPJ…";
+    const j = await buscaCNPJ(d);
+    if (!inp.isConnected) return;
+    if (!j) { tip.textContent = "Não encontrei esse CNPJ (ou a consulta está fora do ar). Preencha à mão."; return; }
+    inp.value = fmtCnpj(d);
+    const set = (k, v) => { const el = f.elements[map[k]]; if (el && v && (!el.value.trim() || forcar === "tudo")) { el.value = v; el.dispatchEvent(new Event("input", { bubbles: true })); } };
+    set("nome", j.nome); set("fantasia", j.fantasia); set("telefone", j.telefone); set("email", j.email); set("endereco", j.endereco);
+    tip.textContent = `Dados preenchidos pela Receita: ${j.nome}${j.situacao ? " · situação " + j.situacao.toLowerCase() : ""}. Confira antes de salvar.`;
+  };
+  inp.addEventListener("input", () => run(false));
+  inp.addEventListener("blur", () => run(true));
+}
+/* ---------- sublocação ---------- */
+const parceiros = () => S.data.cadastros.filter(c => c.tipo === "parceiro").sort((a, b) => String(a.nome).localeCompare(String(b.nome), "pt-BR"));
+const sublocsOf = p => Array.isArray(p?.sublocacoes) ? p.sublocacoes : [];
+function sublocBlock(p) {
+  const L = sublocsOf(p), w = canWrite() && can("lancar") && !isCanc(p);
+  if (!L.length && !w) return "";
+  const lanc = s => S.data.lancamentos.find(x => x.id === s.lancId);
+  const tot = L.reduce((a, s) => a + centOf(s.valorCent), 0);
+  return `<h3 class="sec">Sublocação</h3>
+    ${L.length ? `<div class="list">${L.map((s, i) => { const pc = cadById(s.parceiro), lx = lanc(s); return `<div class="row" style="cursor:default;align-items:flex-start"><span class="row-main"><strong>${esc(s.item || "Material sublocado")}${Number(s.qtd) > 1 ? " · " + esc(qtdTxt(s.qtd)) + " un" : ""}</strong>
+      <span class="sub">${esc(pc?.nome || s.parceiroNome || "Parceiro")}${pc?.cnpj || s.parceiroCnpj ? " · CNPJ " + esc(fmtCnpj(pc?.cnpj || s.parceiroCnpj)) : ""}${pc?.telefone ? " · " + esc(pc.telefone) : ""}</span>
+      <span class="sub">${can("valores") ? "Valor " + money(s.valorCent) + " · " : ""}pagar até ${br(s.venc) || "—"}${isoOk(s.devolucao) ? " · devolver em " + br(s.devolucao) : ""}</span>
+      <span class="chips">${lx ? (lx.pago ? `<span class="chip ok">Pago ${br(lx.pagoEm).slice(0, 5)}</span>` : `<span class="chip ${lx.venc < today() ? "urg" : "warn"}">${lx.venc < today() ? "Pagamento vencido" : "A pagar no financeiro"}</span>`) : '<span class="chip">Sem lançamento</span>'}${s.devolvido ? '<span class="chip ok">Devolvido</span>' : isoOk(s.devolucao) && s.devolucao < today() ? '<span class="chip late">Devolução atrasada</span>' : ""}</span></span>
+      ${w ? `<span style="display:grid;gap:6px">${!s.devolvido ? `<button type="button" class="btn" style="min-height:34px;padding:4px 10px" data-act="sub-dev" data-id="${esc(p.id)}" data-i="${i}">Devolvido</button>` : ""}<button type="button" class="icon-btn" data-act="sub-edit" data-id="${esc(p.id)}" data-i="${i}" aria-label="Editar sublocação">${ic("edit")}</button></span>` : ""}</div>`; }).join("")}</div>${can("valores") && L.length > 1 ? `<p class="tip">Total sublocado: <strong>${money(tot)}</strong></p>` : ""}` : '<p class="muted">Nenhum material sublocado de parceiro neste pedido.</p>'}
+    ${w ? `<button type="button" class="btn block" data-act="sub-new" data-id="${esc(p.id)}">${ic("plus")}Adicionar sublocação (material de parceiro)</button>` : ""}`;
+}
+function shSubloc(pid, idx) {
+  const p = ped(pid), cur = idx != null ? sublocsOf(p)[idx] : null, r = cur || { venc: today(), qtd: 1 };
+  const pc0 = cur ? cadById(cur.parceiro) : null;
+  return {
+    form: true,
+    title: () => cur ? "Editar sublocação" : "Nova sublocação",
+    body: () => `<form id="sheet-form" class="form" novalidate>
+      <p class="tip wide" style="margin:0">Pedido Nº ${esc(p.numero)} · ${esc(cliName(p.cliente))}. O valor entra em <b>A pagar</b> no financeiro, na categoria Sublocação de equipamentos.</p>
+      ${sel("Empresa parceira *", "parceiro", [["__novo", "+ Nova empresa parceira"], ...parceiros().map(c => [c.id, `${c.nome}${c.cnpj ? " · " + fmtCnpj(c.cnpj) : ""}`])], pc0 ? pc0.id : (parceiros()[0]?.id || "__novo"), "", "wide")}
+      <fieldset class="wide newcli" id="sub-novo" style="border-style:solid"><legend style="grid-column:1/-1;font-weight:700;color:var(--ink)">Dados da empresa parceira</legend>
+        ${fld("CNPJ *", "pCnpj", pc0?.cnpj ? fmtCnpj(pc0.cnpj) : "", 'inputmode="numeric" placeholder="00.000.000/0000-00 (busca os dados sozinho)"', "wide")}
+        ${fld("Razão social / nome *", "pNome", pc0?.nome || "", 'maxlength="120"', "wide")}
+        ${fld("Pessoa de contato", "pContato", pc0?.contato || "")}${fld("Telefone / WhatsApp", "pTelefone", pc0?.telefone || "", 'type="tel"')}
+        ${fld("E-mail", "pEmail", pc0?.email || "", 'type="email"', "wide")}
+        <label class="wide" for="f-pEndereco" style="grid-column:1/-1">Endereço<input id="f-pEndereco" name="pEndereco" value="${esc(pc0?.endereco || "")}"></label></fieldset>
+      ${fld("O que foi sublocado *", "item", r.item, 'maxlength="140" placeholder="Ex.: 10 gabinetes P3,9 outdoor"', "wide")}
+      ${fld("Quantidade", "qtd", r.qtd ?? 1, 'inputmode="decimal"')}
+      ${fld("Valor a pagar ao parceiro (R$) *", "valor", r.valorCent ? fmtInput(r.valorCent) : "", 'inputmode="decimal" placeholder="0,00"')}
+      ${fld("Pagar até *", "venc", r.venc, 'type="date"')}
+      ${fld("Devolver ao parceiro em", "devolucao", r.devolucao || "", 'type="date"')}
+      ${sel("Conta para pagar", "conta", contasFin().map(c => [c.id, c.nome]), r.conta || contaPadrao(), "", "wide")}
+      ${area("Observações", "obs", r.obs, 2)}</form>`,
+    foot: () => `${cur ? `<button type="button" class="btn danger" data-act="sub-del" data-id="${esc(pid)}" data-i="${idx}">Remover</button>` : ""}${saveFoot(cur ? "Salvar" : "Lançar sublocação")}`,
+    mount: w => {
+      const f = w.querySelector("#sheet-form");
+      const fill = () => { const id2 = f.elements.parceiro.value, c = cadById(id2); if (id2 === "__novo") return; if (c) { f.elements.pCnpj.value = c.cnpj ? fmtCnpj(c.cnpj) : ""; f.elements.pNome.value = c.nome || ""; f.elements.pContato.value = c.contato || ""; f.elements.pTelefone.value = c.telefone || ""; f.elements.pEmail.value = c.email || ""; f.elements.pEndereco.value = c.endereco || ""; } };
+      f.elements.parceiro.addEventListener("change", () => { if (f.elements.parceiro.value === "__novo") ["pCnpj", "pNome", "pContato", "pTelefone", "pEmail", "pEndereco"].forEach(k => f.elements[k].value = ""); else fill(); });
+      if (!cur) fill();
+      cnpjBind(f, "pCnpj", { nome: "pNome", telefone: "pTelefone", email: "pEmail", endereco: "pEndereco" });
+      f.addEventListener("submit", async e => {
+        e.preventDefault();
+        const v = formVals(f), val = parseMoney(v.valor), cn = soDig(v.pCnpj);
+        if (cn.length !== 14) { toast("Informe o CNPJ da empresa parceira (14 números).", true); f.elements.pCnpj.focus(); return; }
+        if (!v.pNome) { toast("Informe o nome da empresa parceira.", true); f.elements.pNome.focus(); return; }
+        if (!v.item) { toast("Escreva o que foi sublocado.", true); f.elements.item.focus(); return; }
+        if (!Number.isFinite(val) || val <= 0) { toast("Informe o valor da sublocação, por exemplo 1.500,00.", true); f.elements.valor.focus(); return; }
+        if (!isoOk(v.venc)) { toast("Informe até quando pagar o parceiro.", true); f.elements.venc.focus(); return; }
+        const ok = await guard(async () => {
+          let pcId = v.parceiro !== "__novo" ? v.parceiro : (parceiros().find(c => soDig(c.cnpj) === cn)?.id || "");
+          const dadosP = { tipo: "parceiro", nome: v.pNome, cnpj: cn, contato: v.pContato || "", telefone: v.pTelefone || "", email: v.pEmail || "", endereco: v.pEndereco || "" };
+          const pcOld = pcId ? cadById(pcId) : null;
+          const pc = await saveRec("cadastros", { ...(pcOld || {}), ...dadosP }, pcOld ? "Atualizou empresa parceira" : "Cadastrou empresa parceira");
+          pcId = pc.id;
+          const p2 = ped(pid), lista = sublocsOf(p2).map(x => ({ ...x }));
+          const s = { ...(cur || { id: newId() }), parceiro: pcId, parceiroNome: v.pNome, parceiroCnpj: cn, item: v.item, qtd: parseQtd(v.qtd || "1") || 1, valorCent: val, venc: v.venc, devolucao: v.devolucao || "", conta: v.conta || contaPadrao(), obs: v.obs || "" };
+          const desc = `Sublocação: ${v.item} · Pedido Nº ${p2.numero}`;
+          const lOld = s.lancId ? S.data.lancamentos.find(x => x.id === s.lancId) : null;
+          const lanc = lOld ? (lOld.pago ? { ...lOld, descricao: desc, contato: v.pNome } : { ...lOld, descricao: desc, contato: v.pNome, valorCent: val, venc: v.venc, conta: s.conta, obs: s.obs })
+            : { tipo: "despesa", descricao: desc, categoria: "Sublocação de equipamentos", centro: "", vinculo: "", contato: v.pNome, forma: "", conta: s.conta, obs: s.obs, valorCent: val, venc: v.venc, pago: false, pagoEm: "", valorPagoCent: null, pedido: pid, subloc: s.id, grupo: "", parcela: "", recorrente: false };
+          const lr = await saveRec("lancamentos", lanc, lOld ? "Atualizou a sublocação" : `Sublocação do pedido Nº ${p2.numero} (${v.pNome})`);
+          s.lancId = lr.id;
+          if (cur) lista[idx] = s; else lista.push(s);
+          await saveRec("pedidos", { ...ped(pid), sublocacoes: lista }, cur ? `Editou sublocação (${v.pNome})` : `Sublocou de ${v.pNome}: ${v.item} (${money(val)})`);
+          return true;
+        });
+        if (ok) { closeSheet(); toast(cur ? "Sublocação atualizada." : "Sublocação lançada e enviada para A pagar no financeiro."); }
+      });
+    }
+  };
+}
+async function sublocDel(pid, idx) {
+  const p = ped(pid), s = sublocsOf(p)[idx]; if (!s || !can("lancar") || !canWrite()) return;
+  const lx = S.data.lancamentos.find(x => x.id === s.lancId);
+  if (!(await ask(lx && !lx.pago ? "Remover esta sublocação? A conta a pagar dela também sai do financeiro." : "Remover esta sublocação do pedido?" + (lx?.pago ? " O pagamento já feito continua no financeiro." : ""), "Remover", true))) return;
+  const ok = await guard(async () => { if (lx && !lx.pago) await delRec("lancamentos", lx.id); await saveRec("pedidos", { ...p, sublocacoes: sublocsOf(p).filter((_, i) => i !== idx) }, `Removeu sublocação (${s.parceiroNome || ""})`); return true; });
+  if (ok) { closeAll(); openSheet(shPedido(pid)); toast("Sublocação removida."); }
+}
+async function sublocDev(pid, idx) {
+  const p = ped(pid), L = sublocsOf(p).map(x => ({ ...x })); if (!L[idx] || !can("lancar") || !canWrite()) return;
+  L[idx].devolvido = today();
+  await guard(() => saveRec("pedidos", { ...p, sublocacoes: L }, `Devolveu ao parceiro: ${L[idx].item}`), "Marcado como devolvido ao parceiro.");
+}
 function shFormCliente(id, after) {
   const r = id ? cli(id) : {};
   return {
     form: true,
     title: () => id ? "Editar cliente" : "Novo cliente",
     body: () => `<form id="sheet-form" class="form" novalidate>
+      ${fld("CNPJ (ou CPF)", "cnpj", r.cnpj ? fmtCnpj(r.cnpj) : "", 'inputmode="numeric" placeholder="Digite o CNPJ: os dados são preenchidos sozinhos"', "wide")}
       ${fld("Nome ou empresa *", "nome", r.nome, 'required autocomplete="organization"', "wide")}
       ${fld("Pessoa de contato", "contato", r.contato)}
       ${fld("Telefone / WhatsApp", "telefone", r.telefone, 'type="tel" inputmode="tel" placeholder="(11) 99999-9999"')}
@@ -3022,7 +3328,7 @@ function shFormCliente(id, after) {
       ${area("Endereço da instalação", "endereco", r.endereco, 2)}
       ${area("Observações", "obs", r.obs)}</form>`,
     foot: () => saveFoot(id ? "Salvar" : "Cadastrar cliente"),
-    mount: w => w.querySelector("#sheet-form").addEventListener("submit", async e => {
+    mount: w => (cnpjBind(w.querySelector("#sheet-form"), "cnpj", { nome: "nome", telefone: "telefone", email: "email", endereco: "endereco" }), w.querySelector("#sheet-form")).addEventListener("submit", async e => {
       e.preventDefault();
       const v = formVals(e.target);
       if (!v.nome) { toast("Informe o nome do cliente.", true); e.target.elements.nome.focus(); return; }
@@ -3214,6 +3520,7 @@ function shFormPedido(id, preset = {}) {
         <button type="button" class="btn" data-act="paste-fill">Preencher os campos</button><p id="paste-msg" class="tip" style="margin-top:8px"></p></details>`}
       ${sel("Cliente *", "cliente", [["", "Escolha o cliente"], ...clientOpts(), ["__novo", "+ Novo cliente (preencher abaixo)"]], r.cliente, "required", "wide")}
       <div class="newcli wide" id="newcli" hidden>
+        ${fld("CNPJ (busca os dados sozinho)", "novoCnpj", "", 'inputmode="numeric" placeholder="00.000.000/0000-00"', "wide")}
         ${fld("Nome ou empresa *", "novoNome", "")}${fld("Pessoa de contato", "novoContato", "")}
         ${fld("Telefone / WhatsApp", "novoTelefone", "", 'type="tel" inputmode="tel"')}${fld("E-mail", "novoEmail", "", 'type="email"')}
         <label class="wide" for="f-novoEndereco" style="grid-column:1/-1">Endereço da instalação<input id="f-novoEndereco" name="novoEndereco" value=""></label></div>
@@ -3264,6 +3571,7 @@ function shFormPedido(id, preset = {}) {
         spec.drawParc?.();
       };
       f.addEventListener("change", e => { if (["cliente", "assinatura"].includes(e.target.name)) spec.sync(); });
+      cnpjBind(f, "novoCnpj", { nome: "novoNome", telefone: "novoTelefone", email: "novoEmail", endereco: "novoEndereco" });
       spec.itens ||= itensIni.map(x => ({ ...x }));
       const drawItens = () => {
         f.querySelector("#itens-rows").innerHTML = spec.itens.map((x, i) => { const q = parseQtd(x.qtd), u = parseMoney(x.unit); return `<div class="it-row" data-i="${i}">
@@ -3337,7 +3645,7 @@ function shFormPedido(id, preset = {}) {
         let clienteId = v.cliente;
         if (clienteId === "__novo") {
           if (!v.novoNome) { toast("Informe o nome do novo cliente.", true); f.elements.novoNome.focus(); return; }
-          const cand = { nome: v.novoNome, contato: v.novoContato || "", telefone: v.novoTelefone || "", email: v.novoEmail || "", endereco: v.novoEndereco || "", obs: "" };
+          const cand = { nome: v.novoNome, cnpj: soDig(v.novoCnpj || ""), contato: v.novoContato || "", telefone: v.novoTelefone || "", email: v.novoEmail || "", endereco: v.novoEndereco || "", obs: "" };
           const m = matchClient(cand);
           if (m.length > 1) { toast("Há mais de um cliente parecido. Escolha o cliente na lista.", true); return; }
           if (m[0]) clienteId = m[0].id;
@@ -3786,6 +4094,10 @@ document.addEventListener("click", async e => {
     case "set-stage": setStage(id, el.dataset.stage); break;
     case "set-sig": setSig(id, el.dataset.v); break;
     case "est-baixa": estBaixa(id, true); break;
+    case "sub-new": if (ped(id) && can("lancar") && canWrite()) openSheet(shSubloc(id, null)); break;
+    case "sub-edit": if (ped(id) && can("lancar") && canWrite()) openSheet(shSubloc(id, Number(el.dataset.i))); break;
+    case "sub-del": sublocDel(id, Number(el.dataset.i)); break;
+    case "sub-dev": sublocDev(id, Number(el.dataset.i)); break;
     case "est-reabrir": estBaixa(id, false); break;
     case "conclude": if (can("concluir")) openSheet(shConcluir(id)); break;
     case "cancel-ag": if (await ask("Cancelar este atendimento?", "Cancelar atendimento", true)) setAgStatus(id, "Cancelado", "Cancelou o atendimento"); break;
@@ -3816,9 +4128,21 @@ document.addEventListener("click", async e => {
     case "toggle-tarefa": toggleTarefa(id); break;
     case "del-tarefa": { const x = S.data.tarefas.find(t => t.id === id); if (x && canEditTarefa(x) && (await ask("Excluir esta tarefa?", "Excluir", true)) && (await guard(() => delRec("tarefas", id), "Tarefa excluída."))) closeAll(); break; }
     case "just-list": openSheet(shJustList()); break;
-    case "fin-tab": S.finTab = el.dataset.v; S.finFiltro = S.finFiltro || "mes"; S.search = ""; render(); break;
-    case "fin-go": S.finTab = el.dataset.v; S.finFiltro = el.dataset.f; render(); break;
-    case "fin-filtro": S.finFiltro = el.dataset.v; render(); break;
+    case "fin-tab": S.finTab = el.dataset.v; S.finFiltro = "todos"; S.finSel = new Set(); S.search = ""; render(); break;
+    case "fin-go": S.finTab = el.dataset.v; S.finFiltro = el.dataset.f; S.finPer = "todos"; S.finSel = new Set(); render(); break;
+    case "fin-filtro": S.finFiltro = el.dataset.v; S.finSel = new Set(); render(); break;
+    case "fin-per": S.finPer = el.dataset.v; S.finSel = new Set(); render(); break;
+    case "fin-sel": { const s2 = S.finSel || (S.finSel = new Set()); if (s2.has(id)) s2.delete(id); else s2.add(id); render(); break; }
+    case "fin-sel-all": { const ids = [...document.querySelectorAll('input[data-act="fin-sel"]')].map(x => x.dataset.id); const s2 = S.finSel || (S.finSel = new Set()); const all = ids.length && ids.every(k => s2.has(k)); ids.forEach(k => all ? s2.delete(k) : s2.add(k)); render(); break; }
+    case "fin-sel-clear": S.finSel = new Set(); render(); break;
+    case "fin-bulk-baixa": finBulkBaixa(); break;
+    case "dre-regime": S.dreRegime = el.dataset.v; render(); break;
+    case "ofx-limpar": S.ofx = null; render(); break;
+    case "ofx-conc": if (await ofxConciliar(Number(el.dataset.i))) render(); break;
+    case "ofx-conc-todos": { const ms = ofxMatches().filter(m => m.st === "match"); if (!(await ask(`Conciliar ${pl(ms.length, "movimentação", "movimentações")} com os lançamentos encontrados?`, "Conciliar"))) break; let n2 = 0; for (const m of ms) { if (await ofxConciliar(m.i)) n2++; } render(); toast(`${pl(n2, "movimentação conciliada", "movimentações conciliadas")}.`); break; }
+    case "ofx-criar": await ofxCriar(Number(el.dataset.i)); render(); break;
+    case "ofx-ign": { const m = S.ofx?.itens[Number(el.dataset.i)]; if (m) { S.ofx.ign.add(m.fitid); render(); } break; }
+    case "ofx-desig": { const m = S.ofx?.itens[Number(el.dataset.i)]; if (m) { S.ofx.ign.delete(m.fitid); render(); } break; }
     case "fin-conta": S.finConta = el.dataset.v; render(); break;
     case "fin-mes": { const n = Number(el.dataset.n); S.finMes = n === 0 ? ymOf(today()) : ymAdd(S.finMes || ymOf(today()), n); render(); break; }
     case "fin-new": if (can("editarFinanceiro") && canWrite()) openSheet(shLanc(el.dataset.v)); break;
@@ -3918,6 +4242,9 @@ function handleNew(kind, ds) {
 document.addEventListener("change", e => {
   if (e.target.id === "t-pessoa") { S.tarefaPessoa = e.target.value; render(); return; }
   if (e.target.id === "fin-cl") { S.finContaL = e.target.value; render(); return; }
+  if (e.target.id === "dre-cc") { S.dreCentro = e.target.value; render(); return; }
+  if (e.target.id === "ofx-file" && e.target.files[0]) { lerOFX(e.target.files[0]); return; }
+  if (e.target.id === "ofx-conta" && S.ofx) { S.ofx = { ...S.ofx, conta: e.target.value, itens: S.ofx.itens.map(x => ({ ...x, fitid: e.target.value + ":" + x.fitid.split(":").slice(1).join(":") })) }; render(); return; }
   if (e.target.id === "vend-f") { S.vendFilter = e.target.value; render(); return; }
   if (e.target.id === "imp-file" && e.target.files[0]) importJson(e.target.files[0]);
   const pk = e.target.dataset?.perm;
