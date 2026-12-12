@@ -1449,6 +1449,7 @@ function pedCard(p) {
     ${itensResumo(p) ? `<div class="sub" style="color:var(--ink)">${esc(itensResumo(p))}</div>` : ""}
     ${can("valores") ? `<div class="pc-val">${money(p.centavos)}</div>` : ""}
     ${vendName(p) ? `<div class="sub">${ic("users").replace("<svg ", '<svg style="width:13px;height:13px;vertical-align:-2px" ')} ${esc(vendName(p))}</div>` : ""}
+    ${isoOk(p.dataMontagem) || isoOk(p.dataEvento) ? `<div class="sub" style="color:var(--ink)">${isoOk(p.dataMontagem) ? "Montagem " + br(p.dataMontagem).slice(0, 5) : ""}${isoOk(p.dataMontagem) && isoOk(p.dataEvento) ? " · " : ""}${isoOk(p.dataEvento) ? "Evento " + br(p.dataEvento).slice(0, 5) : ""}</div>` : ""}
     <div class="chips">${urgChip(p)}${can("valores") && parcVencidas(p).length ? '<span class="chip urg">Pagamento vencido</span>' : ""}${prazoChip(p)}${p.lote ? `<span class="chip">Lote ${esc(p.lote)}</span>` : ""}${estChip(p)}${locAtrasadas().some(m => m.pedido === p.id) ? `<span class="chip urg">${ic("alert")}Locação atrasada</span>` : ""}${sublocsOf(p).length ? '<span class="chip info">Sublocado</span>' : ""}${can("clicksize") ? sigChip(p) : ""}${exChip(p)}</div>
   </article>`;
 }
@@ -3091,7 +3092,7 @@ function shPedido(id) {
         ${estruturaBlock(p)}
         ${!can("clicksize") || canc ? "" : `<h3 class="sec">Assinatura no Click Size</h3><div class="seg wide" role="group" aria-label="Assinatura no Click Size">${SIG.map(s => `<button type="button" ${ws ? `data-act="set-sig" data-id="${esc(id)}" data-v="${s}"` : "disabled"} aria-pressed="${sigOf(p) === s}">${s}</button>`).join("")}</div>
           ${p.referencia || p.confirmacao ? `<p class="meta">${esc([p.referencia && "Referência " + p.referencia, isoOk(p.confirmacao) && "Assinado em " + br(p.confirmacao)].filter(Boolean).join(" · "))}</p>` : ""}`}
-        <dl class="facts">${p.extraDesc ? `<div style="grid-column:1/-1"><dt>Extra</dt><dd>${esc(p.extraDesc)}${centOf(p.extraCent) && can("valores") ? " · " + money(p.extraCent) : ""}</dd></div>` : ""}<div style="grid-column:1/-1"><dt>Lote do painel</dt><dd>${esc(p.lote) || "Não informado"}</dd></div><div><dt>Data do pedido</dt><dd>${br(p.dia) || "—"}</dd></div><div><dt>Prazo</dt><dd>${br(p.prazo) || "Sem prazo"}</dd></div>
+        <dl class="facts">${p.extraDesc ? `<div style="grid-column:1/-1"><dt>Extra</dt><dd>${esc(p.extraDesc)}${centOf(p.extraCent) && can("valores") ? " · " + money(p.extraCent) : ""}</dd></div>` : ""}<div style="grid-column:1/-1"><dt>Lote do painel</dt><dd>${esc(p.lote) || "Não informado"}</dd></div><div><dt>Data do pedido</dt><dd>${br(p.dia) || "—"}</dd></div><div><dt>Montagem</dt><dd>${isoOk(p.dataMontagem) ? br(p.dataMontagem) : "Sem data"}</dd></div><div><dt>Evento</dt><dd>${isoOk(p.dataEvento) ? br(p.dataEvento) : "Sem data"}</dd></div><div><dt>Prazo</dt><dd>${br(p.prazo) || "Sem prazo"}</dd></div>
           ${vendName(p) ? `<div><dt>Vendedor</dt><dd>${esc(vendName(p))}</dd></div>` : ""}${isoOk(p.concluidoEm) ? `<div><dt>Concluído em</dt><dd>${br(p.concluidoEm)}</dd></div>` : ""}</dl>
         ${p.descricao ? `<h3 class="sec">Descrição</h3><p class="note">${esc(p.descricao)}</p>` : ""}
         <h3 class="sec">Atendimentos deste pedido</h3>
@@ -3546,6 +3547,8 @@ function shFormPedido(id, preset = {}) {
         ${fld("Extra (escreva o que é)", "extraDesc", r.extraDesc, 'autocomplete="off" placeholder="Ex.: instalação elétrica, player de conteúdo"')}
         ${fld("Valor do extra (R$)", "extra", r.extraCent ? fmtInput(centOf(r.extraCent)) : "", 'inputmode="decimal" placeholder="0,00 (opcional)"')}
         <p class="wide" id="tot-line" style="margin:0;font-weight:700;color:var(--ink)"></p></fieldset>
+      ${fld("Data da montagem (início)", "dataMontagem", r.dataMontagem, 'type="date"')}
+      ${fld("Data do evento (início)", "dataEvento", r.dataEvento, 'type="date"')}
       ${fld("Prazo", "prazo", r.prazo, 'type="date"')}
       ${S.mode === "cloud"
         ? sel("Vendedor *", "vendedor", [["", "Escolha o vendedor"], ...memberOptions()], r.vendedor || (id ? (r.criadoPor || "") : (S.uid || "")), isAdmin() ? "required" : "required", "wide")
@@ -3580,6 +3583,10 @@ function shFormPedido(id, preset = {}) {
       f.addEventListener("change", e => { if (["cliente", "assinatura"].includes(e.target.name)) spec.sync(); });
       cnpjBind(f, "novoCnpj", { nome: "novoNome", telefone: "novoTelefone", email: "novoEmail", endereco: "novoEndereco" });
       spec.itens ||= itensIni.map(x => ({ ...x }));
+      const estVis = () => {
+        const venda = spec.itens.some(x => x.modo !== "locacao");
+        ["estrutura", "estruturaTam", "estruturaPrazo", "estruturaDesc"].forEach(n => { const el = f.elements[n], l = el?.closest("label"); if (!el || !l) return; l.style.display = venda ? "" : "none"; if (!venda && el.value) el.value = ""; });
+      };
       const drawItens = () => {
         f.querySelector("#itens-rows").innerHTML = spec.itens.map((x, i) => { const q = parseQtd(x.qtd), u = parseMoney(x.unit); return `<div class="it-row" data-i="${i}">
           <select aria-label="Produto ${i + 1}" data-k="pid" class="it-prod"><option value="">${S.data.produtos.length ? "Escolha o produto do estoque" : "Nenhum produto no estoque"}</option>${[...S.data.produtos].sort((a2, b2) => String(a2.nome).localeCompare(String(b2.nome), "pt-BR")).map(pr => `<option value="${esc(pr.id)}"${pr.id === x.pid ? " selected" : ""}>${esc(pr.nome)} · ${qtdTxt(saldo(pr.id))} ${esc(pr.unidade || "un")} disp.${pr.uso === "venda" ? " (só venda)" : pr.uso === "locacao" ? " (só locação)" : ""}</option>`).join("")}</select>
@@ -3589,6 +3596,7 @@ function shFormPedido(id, preset = {}) {
           <span class="it-sub">${Number.isFinite(q) && Number.isFinite(u) ? money(Math.round(q * u)) : "—"}</span>
           <button type="button" class="icon-btn" data-act="item-del" data-i="${i}" aria-label="Remover produto ${i + 1}"${spec.itens.length === 1 ? " disabled" : ""}>${ic("x")}</button>
           <div class="it-extra">${!x.pid && x.produto ? `<span class="sub" style="color:var(--late)">Antes estava "${esc(x.produto)}". Escolha o produto do estoque.</span>` : ""}${x.modo === "locacao" ? `<label>Devolução (volta ao estoque) *<input type="date" data-k="retorno" value="${esc(x.retorno || "")}"></label>` : ""}<span class="it-disp">${dispHint(x)}</span></div></div>`; }).join("");
+        estVis();
       };
       spec.drawItens = drawItens; drawItens();
       if (!spec.parc) { spec.parc = (r.pagamento?.parcelas || []).map(x => ({ venc: x.venc, valor: fmtInput(centOf(x.valorCent)), pago: !!x.pago, pagoEm: x.pagoEm || "" })); spec.parcAuto = !spec.parc.length; }
@@ -3670,7 +3678,7 @@ function shFormPedido(id, preset = {}) {
         } else if (v.pagForma) pagamento = { forma: v.pagForma, intervalo: Number(v.pagInt) || 30, parcelas: [] };
         else pagamento = null;
         const vendTxt = id && (S.mode === "cloud" ? (r.vendedor || r.criadoPor) !== v.vendedor : (r.vendedorNome || r.lancadoPor || "") !== v.vendedorNome) ? ` (vendedor: ${S.mode === "cloud" ? nameOf(v.vendedor) : v.vendedorNome})` : "";
-        const rec = { ...r, pagamento, ...(S.mode === "cloud" ? { vendedor: v.vendedor } : { vendedorNome: v.vendedorNome }), numero: v.numero, cliente: clienteId, dia: v.dia, prazo: v.prazo || "", centavos: c + fr + es + ex, produtoCent: c, itens: it.itens, freteCent: fr, estruturaCent: es, estruturaDesc: v.estruturaDesc || "", estruturaTam: v.estruturaTam || "", estruturaPrazo: v.estruturaPrazo || "", extraCent: ex, extraDesc: v.extraDesc || "", etapa: v.etapa, assinatura: v.assinatura, referencia: v.referencia || "", lote: v.lote || "", confirmacao: v.assinatura === "Confirmado" ? (v.confirmacao || today()) : "", descricao: v.descricao || "" };
+        const rec = { ...r, pagamento, ...(S.mode === "cloud" ? { vendedor: v.vendedor } : { vendedorNome: v.vendedorNome }), numero: v.numero, cliente: clienteId, dia: v.dia, prazo: v.prazo || "", dataMontagem: v.dataMontagem || "", dataEvento: v.dataEvento || "", centavos: c + fr + es + ex, produtoCent: c, itens: it.itens, freteCent: fr, estruturaCent: es, estruturaDesc: v.estruturaDesc || "", estruturaTam: v.estruturaTam || "", estruturaPrazo: v.estruturaPrazo || "", extraCent: ex, extraDesc: v.extraDesc || "", etapa: v.etapa, assinatura: v.assinatura, referencia: v.referencia || "", lote: v.lote || "", confirmacao: v.assinatura === "Confirmado" ? (v.confirmacao || today()) : "", descricao: v.descricao || "" };
         if (rec.etapa === "Concluído" && stageOf(r) !== "Concluído") rec.concluidoEm = today();
         const loteTxt = (id && (r.lote || "") !== rec.lote ? ` (lote: ${rec.lote || "removido"})` : "") + vendTxt;
         const saved = await guard(() => saveRec("pedidos", rec, id ? "Editou o pedido" + loteTxt : `Lançou o pedido (${money(c + fr + es + ex)})${rec.lote ? " · lote " + rec.lote : ""}`));
@@ -3815,7 +3823,7 @@ async function reactivatePed(id) {
   const r = { ...p, cancelado: false, canceladoEm: "", canceladoPor: "", motivoCancelamento: "" };
   await guard(() => saveRec("pedidos", r, "Reativou o pedido"), `Pedido Nº ${p.numero} reativado.`);
 }
-const temEstrutura = p => !!(p && (p.estruturaTam || p.estruturaDesc || p.estruturaPrazo || centOf(p.estruturaCent)));
+const temEstrutura = p => !!(p && (!itensOf(p).length || itensOf(p).some(x => x.modo !== "locacao")) && (p.estruturaTam || p.estruturaDesc || p.estruturaPrazo || centOf(p.estruturaCent)));
 const estStatus = p => !temEstrutura(p) ? "" : (p.estruturaFeitaEm || stageOf(p) === "Concluído") ? "Feita" : "Pendente";
 const estDias = p => estStatus(p) === "Pendente" && !isCanc(p) && isoOk(p.estruturaPrazo) ? diffDays(p.estruturaPrazo, today()) : Infinity;
 const estChip = p => { if (estStatus(p) !== "Pendente" || isCanc(p)) return ""; const d = estDias(p); if (d === Infinity) return '<span class="chip warn">Estrutura pendente</span>'; return `<span class="chip ${d < 0 ? "urg" : d <= 2 ? "late" : "warn"}">${d < 0 ? "Estrutura atrasada" : d === 0 ? "Estrutura pronta hoje" : d === 1 ? "Estrutura pronta amanhã" : "Estrutura até " + br(p.estruturaPrazo).slice(0, 5)}</span>`; };
