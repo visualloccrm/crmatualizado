@@ -1423,7 +1423,7 @@ function render() {
   checkLembretes();
   const f = document.activeElement, keep = f?.id === "q" ? [f.selectionStart, f.selectionEnd] : null;
   renderChrome();
-  document.documentElement.classList.toggle("fin-claro", S.route === "financeiro");
+  document.documentElement.classList.remove("fin-claro");
   const v = { inicio: viewHome, leads: viewLeads, pedidos: viewPedidos, agenda: viewAgenda, tarefas: viewTarefas, estoque: viewEstoque, financeiro: viewFinanceiro, relatorios: viewRelatorios, clientes: viewClientes, mais: viewMais }[S.route] || viewHome;
   $("#view").innerHTML = S.ready ? v() : skeleton();
   if (keep && $("#q")) { const q = $("#q"); q.focus(); try { q.setSelectionRange(...keep); } catch {} }
