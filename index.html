@@ -1545,11 +1545,12 @@ function viewHome() {
   const concl = P.filter(p => stageOf(p) === "Concluído" && String(p.concluidoEm || p.dia || "").slice(0, 7) === mes);
   const aguard = P.filter(p => sigOf(p) !== "Confirmado" && stageOf(p) !== "Concluído");
   const sum = l => l.reduce((s, p) => s + (Number(p.centavos) || 0), 0);
+  const andam = abertos.filter(p => stageOf(p) !== "Orçamento"), orcs = abertos.filter(p => stageOf(p) === "Orçamento");
   const counts = STAGES.map(s => [s, P.filter(p => stageOf(p) === s)]);
   const total = P.length || 1;
   return `${banner}${alerts.length ? `<div class="alerts">${alerts.join("")}</div>` : ""}${urgC}${fixC}
     <div class="kpis">
-      <div class="kpi"><span>Em andamento</span><strong>${money(sum(abertos))}</strong><small>${pl(abertos.length, "pedido", "pedidos")}</small></div>
+      <div class="kpi"><span>Em andamento</span><strong>${money(sum(andam))}</strong><small>${pl(andam.length, "pedido fechado", "pedidos fechados")}${orcs.length ? ` · ${pl(orcs.length, "orçamento", "orçamentos")} à parte` : ""}</small></div>
       <div class="kpi"><span>Concluído neste mês</span><strong>${money(sum(concl))}</strong><small>${pl(concl.length, "pedido", "pedidos")}</small></div>
       <div class="kpi"><span>Assinatura Click Size pendente</span><strong>${aguard.length}</strong><small>${money(sum(aguard))}</small></div>
       <div class="kpi"><span>Clientes</span><strong>${S.data.clientes.length}</strong><small>${pl(hoje.length, "atendimento hoje", "atendimentos hoje")}</small></div>
