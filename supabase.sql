@@ -99,7 +99,7 @@ begin
   select d.data into a from public.docs d where d.col = 'acessos' and d.id = em;
   if a is null then return json_build_object('dono', false, 'membro', false, 'email', em); end if;
 
-  papel := case when a ->> 'papel' in ('admin', 'vendedor', 'tecnico') then a ->> 'papel' else 'tecnico' end;
+  papel := case when a ->> 'papel' in ('admin', 'gerente', 'vendedor', 'financeiro', 'tecnico') then a ->> 'papel' else 'tecnico' end;
 
   insert into public.docs (col, id, data)
   values ('config', 'papeis', jsonb_build_object('papeis', jsonb_build_object(uid, papel)))
@@ -138,7 +138,7 @@ begin
     update public.docs set data = jsonb_set(data, '{papeis}', coalesce(data -> 'papeis', '{}'::jsonb) - uid), updated_at = now()
      where col = 'config' and id = 'papeis';
   else
-    p := case when new.data ->> 'papel' in ('admin', 'vendedor', 'tecnico') then new.data ->> 'papel' else 'tecnico' end;
+    p := case when new.data ->> 'papel' in ('admin', 'gerente', 'vendedor', 'financeiro', 'tecnico') then new.data ->> 'papel' else 'tecnico' end;
     insert into public.docs (col, id, data)
     values ('config', 'papeis', jsonb_build_object('papeis', jsonb_build_object(uid, p)))
     on conflict (col, id) do update
