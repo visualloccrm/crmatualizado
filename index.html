@@ -1445,7 +1445,7 @@ function pedCard(p) {
     ${itensResumo(p) ? `<div class="sub" style="color:var(--ink)">${esc(itensResumo(p))}</div>` : ""}
     ${can("valores") ? `<div class="pc-val">${money(p.centavos)}</div>` : ""}
     ${vendName(p) ? `<div class="sub">${ic("users").replace("<svg ", '<svg style="width:13px;height:13px;vertical-align:-2px" ')} ${esc(vendName(p))}</div>` : ""}
-    <div class="chips">${urgChip(p)}${can("valores") && parcVencidas(p).length ? '<span class="chip urg">Pagamento vencido</span>' : ""}${prazoChip(p)}${p.lote ? `<span class="chip">Lote ${esc(p.lote)}</span>` : ""}${estChip(p)}${sublocsOf(p).length ? '<span class="chip info">Sublocado</span>' : ""}${can("clicksize") ? sigChip(p) : ""}${exChip(p)}</div>
+    <div class="chips">${urgChip(p)}${can("valores") && parcVencidas(p).length ? '<span class="chip urg">Pagamento vencido</span>' : ""}${prazoChip(p)}${p.lote ? `<span class="chip">Lote ${esc(p.lote)}</span>` : ""}${estChip(p)}${locAtrasadas().some(m => m.pedido === p.id) ? `<span class="chip urg">${ic("alert")}Locação atrasada</span>` : ""}${sublocsOf(p).length ? '<span class="chip info">Sublocado</span>' : ""}${can("clicksize") ? sigChip(p) : ""}${exChip(p)}</div>
   </article>`;
 }
 function pedRow(p, showStage = true) {
@@ -1511,7 +1511,7 @@ function viewHome() {
   const PJ = pendJust(), nJ = PJ.ag.length + PJ.ped.length;
   const alerts = [
     ldHomeAlert(),
-    (() => { if (!can("estoque")) return ""; const n = locAtivas().filter(m => isoOk(m.retornoPrevisto) && m.retornoPrevisto < today()).length; return n ? `<button type="button" class="alert late" data-act="go-loc">${ic("box")}${n === 1 ? "1 locação com devolução atrasada" : n + " locações com devolução atrasada"}</button>` : ""; })(),
+    (() => { if (!can("estoque")) return ""; const n = locAtivas().filter(m => isoOk(m.retornoPrevisto) && m.retornoPrevisto < today()).length; return n ? `<button type="button" class="alert late" data-act="go-loc">${ic("box")}${n === 1 ? "1 locação atrasada: o produto não voltou para o estoque" : n + " locações atrasadas: produtos que não voltaram para o estoque"}</button>` : ""; })(),
     pVenc.length && `<button type="button" class="alert late" data-act="parc-list">${ic("alert")}${pVenc.length === 1 ? "1 parcela vencida" : pVenc.length + " parcelas vencidas"} · ${money(pVenc.reduce((s2, x) => s2 + x.valorCent, 0))}</button>`,
     ...(can("pedidos") ? livePeds().filter(p => estDias(p) <= 2).sort((a, b) => estDias(a) - estDias(b)).slice(0, 5).map(p => { const d = estDias(p); return `<button type="button" class="alert ${d <= 0 ? "late" : ""}" data-act="open-pedido" data-id="${esc(p.id)}">${ic("alert")}${d < 0 ? `Estrutura ATRASADA: pedido Nº ${esc(p.numero)} (${esc(cliName(p.cliente))}) tinha que estar pronta em ${br(p.estruturaPrazo)}` : `A estrutura do pedido Nº ${esc(p.numero)} (${esc(cliName(p.cliente))}) tem que estar pronta ${d === 0 ? "hoje" : d === 1 ? "amanhã" : "em " + br(p.estruturaPrazo)}`}</button>`; }) : []),
     nJ && `<button type="button" class="alert late" data-act="just-list">${ic("alert")}${nJ === 1 ? "1 atraso precisa de justificativa" : nJ + " atrasos precisam de justificativa"}</button>`,
@@ -1822,9 +1822,11 @@ function meusAlertas() {
     out.push({ key: `tar|${x.id}|${x.dia}|${x.dia === t ? "hoje" : "vespera"}`, hoje: x.dia === t, hora: x.hora || "", act: "open-tarefa", id: x.id, txt: `Tarefa: ${x.titulo}` });
   }
   if (can("estoque")) for (const m of locAtivas()) {
-    if (m.retornoPrevisto !== t && m.retornoPrevisto !== am) continue;
+    const atrasada = isoOk(m.retornoPrevisto) && m.retornoPrevisto < t;
+    if (!atrasada && m.retornoPrevisto !== t && m.retornoPrevisto !== am) continue;
     const pd = m.pedido ? ped(m.pedido) : null;
     if (S.mode === "cloud" && !(isAdmin() || (pd && pd.vendedor === S.uid) || m.por === S.uid)) continue;
+    if (atrasada) { out.push({ key: `loc|${m.id}|atraso|${t}`, hoje: true, hora: "", act: "open-loc", id: m.id, txt: `LOCAÇÃO ATRASADA: ${qtdTxt(pendLoc(m))}× ${prodNome(m.produto)} não voltou para o estoque · ${cliName(m.cliente)}${pd ? " · Pedido Nº " + pd.numero : ""} · devia voltar em ${br(m.retornoPrevisto)}` }); continue; }
     out.push({ key: `loc|${m.id}|${m.retornoPrevisto}|${m.retornoPrevisto === t ? "hoje" : "vespera"}`, hoje: m.retornoPrevisto === t, hora: "", act: "open-loc", id: m.id, txt: `Devolução de locação: ${qtdTxt(pendLoc(m))}× ${prodNome(m.produto)} · ${cliName(m.cliente)}` });
   }
   const ak = { ...acks(), ...(S.acksMem || {}) };
@@ -1985,6 +1987,7 @@ function saldo(pid) {
   return Math.round(s * 1000) / 1000;
 }
 const locadoFora = pid => locAtivas().filter(m => m.produto === pid).reduce((s, m) => s + pendLoc(m), 0);
+const locAtrasadas = () => locAtivas().filter(m => isoOk(m.retornoPrevisto) && m.retornoPrevisto < today());
 function dispHint(x) {
   const pr = prodById(x.pid);
   if (!pr) return "";
@@ -2048,7 +2051,7 @@ function prodRow(pr) {
   const sd = saldo(pr.id), fora = locadoFora(pr.id), baixo = pr.minimo !== "" && pr.minimo != null && sd <= Number(pr.minimo);
   return `<button type="button" class="row" data-act="open-prod" data-id="${esc(pr.id)}"><span class="avatar" style="font-size:12px">${ic("box")}</span>
     <span class="row-main"><strong>${esc(pr.nome)}</strong>${pr.codigo || pr.categoria ? `<span class="sub">${esc([pr.codigo && "Cód. " + pr.codigo, pr.categoria].filter(Boolean).join(" · "))}</span>` : ""}
-    <span class="chips"><span class="chip ${pr.uso === "locacao" ? "s2" : pr.uso === "ambos" ? "s1" : "s4"}">${USO[pr.uso] || "Venda"}</span>${fora ? `<span class="chip info">${qtdTxt(fora)} locado${fora === 1 ? "" : "s"}</span>` : ""}${baixo ? `<span class="chip late">Estoque baixo</span>` : ""}</span></span>
+    <span class="chips"><span class="chip ${pr.uso === "locacao" ? "s2" : pr.uso === "ambos" ? "s1" : "s4"}">${USO[pr.uso] || "Venda"}</span>${fora ? `<span class="chip info">${qtdTxt(fora)} locado${fora === 1 ? "" : "s"}</span>` : ""}${(() => { const at = locAtrasadas().filter(m => m.produto === pr.id).reduce((s, m) => s + pendLoc(m), 0); return at ? `<span class="chip urg">${ic("alert")}${qtdTxt(at)} não voltou${at === 1 ? "" : "ram"} (atrasado)</span>` : ""; })()}${baixo ? `<span class="chip late">Estoque baixo</span>` : ""}</span></span>
     <span class="row-end" style="text-align:right">${qtdTxt(sd)}<br><span class="sub">${esc(pr.unidade || "un")} em estoque</span></span>${ic("chevR")}</button>`;
 }
 function viewEstoque() {
