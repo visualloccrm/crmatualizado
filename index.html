@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+049<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
@@ -1053,7 +1053,7 @@ const PERM_GROUPS = [
 const PERM_KEYS = PERM_GROUPS.flatMap(([, l]) => l.map(([k]) => k));
 const DEFAULT_PERMS = {
   vendedor: { ...Object.fromEntries(PERM_KEYS.map(k => [k, true])), relatorios: false, financeiro: false, editarFinanceiro: false },
-  gerente: Object.fromEntries(PERM_KEYS.map(k => [k, true])),
+  gerente: { leads: true, editarLeads: true, inicio: true, pedidos: true, valores: true, lancar: true, etapa: true, clicksize: true, cancelar: true, clientes: true, editarCli: true, agenda: true, "tipo:Visita": true, "tipo:Montagem": false, "tipo:Instalação": false, "tipo:Manutenção": false, agendar: true, concluir: false, tarefas: true, todasTarefas: true, criarTarefa: true, financeiro: false, editarFinanceiro: false, estoque: true, movEstoque: false, editarProdutos: false, relatorios: true, exportar: false },
   financeiro: { inicio: true, pedidos: true, valores: true, lancar: false, etapa: false, clicksize: true, cancelar: false, clientes: true, editarCli: true, agenda: false, "tipo:Visita": false, "tipo:Montagem": false, "tipo:Instalação": false, "tipo:Manutenção": false, agendar: false, concluir: false, tarefas: true, todasTarefas: false, criarTarefa: true, financeiro: true, editarFinanceiro: true, estoque: true, movEstoque: false, editarProdutos: false, relatorios: true, exportar: true, leads: false, editarLeads: false },
   tecnico: { inicio: true, pedidos: false, valores: false, lancar: false, etapa: false, clicksize: false, cancelar: false, clientes: false, editarCli: false, agenda: true, "tipo:Visita": true, "tipo:Montagem": true, "tipo:Instalação": true, "tipo:Manutenção": false, agendar: false, concluir: true, exportar: false, estoque: true, movEstoque: true, editarProdutos: false, tarefas: true, todasTarefas: false, criarTarefa: false }
 };
