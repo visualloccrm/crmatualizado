@@ -1332,7 +1332,7 @@ function shAcesso(em) {
       const a = S.acessos[em]; if (!a) return gone();
       const msg = acessoMsg(a, em);
       const wa = digits(a.telefone).length >= 8 ? waLink(a.telefone) + "?text=" + encodeURIComponent(msg) : "https://wa.me/?text=" + encodeURIComponent(msg);
-      return `<div class="hero"><strong style="font-size:17px">${esc(a.nome || em)}</strong><div class="sub">${esc(em)}</div><div class="chips">${acessoEntrou(em) ? '<span class="chip ok">Já entrou</span>' : '<span class="chip warn">Ainda não entrou</span>'}</div></div>
+      return `<div class="hero"><strong style="font-size:17px">${esc(a.nome || em)}</strong><div class="sub">${esc(em)}</div><div class="chips">${acessoEntrou(em) ? '<span class="chip ok">Ativo: já entrou no CRM</span>' : '<span class="chip warn">Pendente: ainda não aceitou o convite (não entrou)</span>'}</div></div>
         <form id="sheet-form" class="form" novalidate>
           ${fld("Nome", "nome", a.nome || "", 'required maxlength="80"', "wide")}
           ${papelRadios(a.papel || "tecnico")}
@@ -3000,12 +3000,12 @@ function viewMais() {
     ? (S.readOnly ? "Você pode ver os dados, mas não alterar. Fale com o administrador." : "Os dados ficam salvos na nuvem e aparecem na hora para todos da equipe que usam este aplicativo, no celular ou no computador.")
     : "Modo de teste: os dados ficam só neste navegador.";
   const pend = Object.entries(S.convites).filter(([, c]) => !c.usadoPor).sort((a, b) => String(b[1].criadoEm).localeCompare(String(a[1].criadoEm)));
-  const accList = Object.entries(S.acessos).sort((a, b) => String(a[1].nome || a[0]).localeCompare(String(b[1].nome || b[0]), "pt-BR"));
+  const accList = Object.entries(S.acessos).sort((a, b) => (acessoEntrou(a[0]) - acessoEntrou(b[0])) || String(a[1].nome || a[0]).localeCompare(String(b[1].nome || b[0]), "pt-BR"));
   const meNm = memberOf(S.uid)?.nome || "Você";
   const members = cloud && S.owner ? `<section class="card"><div class="sec-h"><h2>Acesso ao CRM</h2><button type="button" class="btn primary" data-act="new-inv">${ic("plus")}Autorizar e-mail</button></div>
       <p class="tip" style="margin:0 0 10px">Só entram no CRM os e-mails desta lista, com a conta Google ou com e-mail e senha. Para tirar alguém, abra o nome e toque em Remover acesso: a pessoa sai na hora.</p>
       <div class="member"><span class="avatar">${esc(initials(meNm))}</span><div><strong>${esc(meNm)} (master)</strong><div class="sub">${esc(window.claude?.email || "")}</div></div><span class="chip s1">Administrador</span></div>
-      ${accList.map(([em, a]) => `<button type="button" class="row" data-act="open-acc" data-id="${esc(em)}" style="margin-bottom:6px"><span class="avatar">${esc(initials(a.nome || em))}</span><span class="row-main"><strong>${esc(a.nome || em)}</strong><span class="sub">${esc(em)} · ${esc(ROLE_NAME[a.papel] || "Técnico")} · ${acessoEntrou(em) ? "já entrou" : "ainda não entrou"}</span></span>${ic("chevR")}</button>`).join("") || '<p class="muted">Nenhum e-mail autorizado ainda.</p>'}</section>` : "";
+      ${accList.map(([em, a]) => `<button type="button" class="row" data-act="open-acc" data-id="${esc(em)}" style="margin-bottom:6px"><span class="avatar">${esc(initials(a.nome || em))}</span><span class="row-main"><strong>${esc(a.nome || em)}</strong><span class="sub">${esc(em)} · ${esc(ROLE_NAME[a.papel] || "Técnico")}</span><span class="chips">${acessoEntrou(em) ? '<span class="chip ok">Ativo</span>' : `<span class="chip warn">Pendente${a.criadoEm ? " desde " + esc(String(a.criadoEm).slice(0, 10).split("-").reverse().join("/")) : ""}</span>`}</span></span>${ic("chevR")}</button>`).join("") || '<p class="muted">Nenhum e-mail autorizado ainda.</p>'}</section>` : "";
   const viewAs = (S.owner || !cloud) ? `<section class="card"><h2>Ver o aplicativo como</h2><p class="tip" style="margin:6px 0 10px">Confira o que cada perfil enxerga. Só muda a sua tela.</p>
       <div class="seg wide" role="group" aria-label="Perfil">${Object.entries(ROLE_NAME).map(([k, v]) => `<button type="button" data-act="view-as" data-v="${k}" aria-pressed="${role() === k}">${v}</button>`).join("")}</div></section>` : "";
   const permCard = canEditPerms() ? `<section class="card"><h2>O que cada perfil pode usar</h2>
