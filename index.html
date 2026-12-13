@@ -1540,6 +1540,7 @@ function viewHome() {
     eqHomeAlert(),
     frotaHomeAlert(),
     escalaHomeAlert(),
+    comissaoHomeAlert(),
     ldHomeAlert(),
     (() => { if (!can("estoque")) return ""; const n = locAtivas().filter(m => isoOk(m.retornoPrevisto) && m.retornoPrevisto < today()).length; return n ? `<button type="button" class="alert late" data-act="go-loc">${ic("box")}${n === 1 ? "1 locação atrasada: o produto não voltou para o estoque" : n + " locações atrasadas: produtos que não voltaram para o estoque"}</button>` : ""; })(),
     pVenc.length && `<button type="button" class="alert late" data-act="parc-list">${ic("alert")}${pVenc.length === 1 ? "1 parcela vencida" : pVenc.length + " parcelas vencidas"} · ${money(pVenc.reduce((s2, x) => s2 + x.valorCent, 0))}</button>`,
@@ -2900,7 +2901,7 @@ function viewRelatorios() {
   }).sort((a, b) => b.open - a.open || b.late - a.late);
   const recent = [...evts.map(x => ({ ...x, kind: "ag", ref: `${x.a.tipo} · ${cliName(x.a.cliente)}`, d: x.diaPrevisto })), ...P.flatMap(p => (p.atrasos || []).filter(x => inR(x.prazoPrevisto, rg)).map(x => ({ ...x, kind: "ped", ref: `Pedido Nº ${p.numero} · ${cliName(p.cliente)}`, d: x.prazoPrevisto })))].sort((a, b) => String(b.em).localeCompare(String(a.em))).slice(0, 12);
   const th = 'style="text-align:right"';
-  return `<div class="toolbar"><div class="seg" role="group" aria-label="Período">${Object.entries(PERIODOS).map(([k, t]) => `<button type="button" data-act="rel-per" data-v="${k}" aria-pressed="${(S.relPer || "mes") === k}">${t}</button>`).join("")}</div><span class="tip">${br(rg[0])} a ${br(rg[1])}</span></div>
+  return `${comissaoCard()}<div class="toolbar"><div class="seg" role="group" aria-label="Período">${Object.entries(PERIODOS).map(([k, t]) => `<button type="button" data-act="rel-per" data-v="${k}" aria-pressed="${(S.relPer || "mes") === k}">${t}</button>`).join("")}</div><span class="tip">${br(rg[0])} a ${br(rg[1])}</span></div>
     ${can("valores") ? `<div class="kpis">
       <div class="kpi"><span>Vendas fechadas</span><strong>${money(sum(fech))}</strong><small>${pl(fech.length, "pedido", "pedidos")}</small></div>
       <div class="kpi"><span>Pedidos lançados</span><strong>${lanc.length}</strong><small>${money(sum(lanc))}</small></div>
@@ -3298,6 +3299,7 @@ function shPedido(id) {
         ${canWrite() && can("agendar") && st !== "Concluído" && !canc ? `<button type="button" class="btn block" data-act="new-agenda" data-cliente="${esc(p.cliente)}" data-pedido="${esc(id)}" data-tipo="${sk}">${ic("plus")}Agendar ${sk.toLowerCase()}</button>` : ""}
         ${itensOf(p).length ? `<h3 class="sec">Produtos</h3><div class="note" style="padding:0"><table class="it-table"><thead><tr><th>Produto</th><th>Tipo</th><th class="r">Qtd</th>${can("valores") ? '<th class="r">Unit.</th><th class="r">Subtotal</th>' : ""}</tr></thead><tbody>${itensOf(p).map(x => `<tr><td>${esc(x.produto)}</td><td>${x.modo === "locacao" ? `Locação<br><span class="sub">até ${br(x.retorno)}</span>` : "Venda"}</td><td class="r">${qtdTxt(x.qtd)}</td>${can("valores") ? `<td class="r">${money(x.unitCent)}</td><td class="r">${money(Math.round(x.qtd * x.unitCent))}</td>` : ""}</tr>`).join("")}</tbody></table></div>` : ""}
         ${pagamentoBlock(p)}
+        ${comissaoBlock(p)}
         ${equipeBlock(p)}
         ${extrasBlock(p)}
         ${sublocBlock(p)}
@@ -3435,6 +3437,94 @@ function cnpjBind(f, campo, map) {
   };
   inp.addEventListener("input", () => run(false));
   inp.addEventListener("blur", () => run(true));
+}
+/* ---------- comissões ---------- */
+const comPct = p => p.comissaoPct === "" || p.comissaoPct == null || !Number.isFinite(Number(p.comissaoPct)) ? null : Number(p.comissaoPct);
+const comValor = p => comPct(p) == null ? 0 : Math.round((Number(p.centavos) || 0) * comPct(p) / 100);
+const extPct = p => !p.extNome ? null : (p.extPct === "" || p.extPct == null || !Number.isFinite(Number(p.extPct)) ? 10 : Number(p.extPct));
+const extValor = p => extPct(p) == null ? 0 : Math.round((Number(p.centavos) || 0) * extPct(p) / 100);
+const pctTxt = n => String(n).replace(".", ",") + "%";
+/* cada linha de comissão: { p, k (quem recebe), n (nome), pct, val, fechada, ext } */
+function comLinhas(ym) {
+  const out = [];
+  S.data.pedidos.filter(p => fechado(p) && ymOf(p.dia) === ym).forEach(p => {
+    out.push({ p, k: vendKey(p) || "—", n: vendName(p) || "Sem vendedor", pct: comPct(p), val: comValor(p), fechada: !!p.comissaoLanc, ext: false });
+    if (p.extNome) out.push({ p, k: "ext:" + String(p.extNome).trim().toLowerCase(), n: String(p.extNome).trim() + " (externo)", pct: extPct(p), val: extValor(p), fechada: !!p.extLanc, ext: true });
+  });
+  return out;
+}
+function comDados(ym) {
+  const by = new Map();
+  comLinhas(ym).forEach(x => { if (!by.has(x.k)) by.set(x.k, { k: x.k, n: x.n, ext: x.ext, ls: [] }); by.get(x.k).ls.push(x); });
+  return [...by.values()].map(o => ({ ...o, vendido: o.ls.reduce((a, x) => a + (Number(x.p.centavos) || 0), 0), com: o.ls.reduce((a, x) => a + x.val, 0), aberta: o.ls.filter(x => !x.fechada && x.pct != null), semPct: o.ls.filter(x => x.pct == null) })).sort((a, b) => b.com - a.com);
+}
+function comissaoCard() {
+  if (!can("valores")) return "";
+  const ym = S.comMes || today().slice(0, 7), L = comDados(ym), podeFechar = canWrite() && (isAdmin() || can("editarFinanceiro"));
+  const tot = L.reduce((a, o) => a + o.com, 0);
+  return `<section class="card" style="margin-bottom:14px"><div class="sec-h"><h2>Comissões</h2><div class="toolbar" style="gap:6px"><button type="button" class="icon-btn" data-act="com-mes" data-v="-1" aria-label="Mês anterior">${ic("chevL")}</button><strong class="cap" style="min-width:140px;text-align:center">${esc(ymLabel(ym))}</strong><button type="button" class="icon-btn" data-act="com-mes" data-v="1" aria-label="Próximo mês">${ic("chevR")}</button></div></div>
+    <p class="tip" style="margin:4px 0 10px">Pedidos fechados no mês, pela data do pedido. Comissão = valor do pedido × % do pedido. Vendedor externo entra separado (padrão 10%). Total do mês: <b>${money(tot)}</b>.</p>
+    ${L.length ? `<div style="overflow-x:auto"><table class="perms rel"><thead><tr><th scope="col">Quem recebe</th><th scope="col">Pedidos</th><th scope="col">Vendido</th><th scope="col">Comissão</th><th scope="col">Situação</th><th scope="col"></th></tr></thead><tbody>
+      ${L.map(o => { const ab = o.aberta.reduce((a, x) => a + x.val, 0); return `<tr><td><strong>${esc(o.n)}</strong></td><td>${o.ls.length}</td><td>${money(o.vendido)}</td><td><b>${money(o.com)}</b></td>
+        <td>${o.aberta.length ? `<span class="chip warn">${money(ab)} a fechar</span>` : o.ls.some(x => x.fechada) ? '<span class="chip ok">Fechada</span>' : ""}${o.semPct.length ? ` <span class="chip late">${o.semPct.length} sem %</span>` : ""}</td>
+        <td style="white-space:nowrap"><button type="button" class="btn" style="min-height:34px" data-act="com-ver" data-id="${esc(ym + "|" + o.k)}">Ver pedidos</button>${podeFechar && o.aberta.length ? ` <button type="button" class="btn primary" style="min-height:34px" data-act="com-fechar" data-id="${esc(ym + "|" + o.k)}">Fechar</button>` : ""}</td></tr>`; }).join("")}</tbody></table></div>` : emptyBox("Nenhum pedido fechado neste mês.")}
+    ${podeFechar ? `<p class="tip" style="margin-top:8px">Ao fechar, a comissão vai para <b>A pagar</b> no financeiro (categoria Comissões, vencimento dia 10 do mês seguinte) e os pedidos ficam marcados como comissão fechada.</p>` : ""}</section>`;
+}
+function shComissao(key) {
+  const i = key.indexOf("|"), ym = key.slice(0, i), k = key.slice(i + 1);
+  return {
+    title: () => { const o = comDados(ym).find(x => x.k === k); return `Comissão · ${o ? o.n : ""} · ${ymLabel(ym)}`; },
+    body: () => { const o = comDados(ym).find(x => x.k === k); if (!o) return emptyBox("Sem pedidos.");
+      return `<div class="list">${o.ls.map(x => `<button type="button" class="row" data-act="open-pedido" data-id="${esc(x.p.id)}"><span class="row-main"><strong>Nº ${esc(x.p.numero)} · ${esc(cliName(x.p.cliente))}</strong><span class="sub">${esc(br(x.p.dia))} · ${money(x.p.centavos)} · ${x.pct == null ? "sem %" : pctTxt(x.pct)}</span>
+        <span class="chips">${x.pct == null ? '<span class="chip late">Informe o % no pedido</span>' : x.fechada ? '<span class="chip ok">Comissão fechada</span>' : '<span class="chip warn">A fechar</span>'}</span></span><span class="row-end">${money(x.val)}</span></button>`).join("")}</div>
+        <p class="tip" style="margin-top:10px">Total: <b>${money(o.com)}</b> sobre ${money(o.vendido)} vendidos.</p>`; }
+  };
+}
+async function comFechar(key) {
+  const i = key.indexOf("|"), ym = key.slice(0, i), k = key.slice(i + 1), o = comDados(ym).find(x => x.k === k); if (!o || !o.aberta.length) return;
+  const val = o.aberta.reduce((a, x) => a + x.val, 0);
+  if (!(await ask(`Fechar a comissão de ${o.n} em ${ymLabel(ym)}: ${money(val)} (${pl(o.aberta.length, "pedido", "pedidos")})? Vai para A pagar no financeiro.${o.semPct.length ? ` ${pl(o.semPct.length, "pedido está", "pedidos estão")} sem % e ${o.semPct.length === 1 ? "fica" : "ficam"} de fora.` : ""}`, "Fechar comissão"))) return;
+  const venc = ymAdd(ym, 1) + "-10";
+  const ok = await guard(async () => {
+    const l = await saveRec("lancamentos", { tipo: "despesa", descricao: `Comissão ${o.n} · ${ymLabel(ym)}`, categoria: "Comissões", centro: "", vinculo: "", contato: o.n, forma: "", conta: contaPadrao(), obs: "Pedidos: " + o.aberta.map(x => `Nº ${x.p.numero} (${pctTxt(x.pct)} de ${money(x.p.centavos)})`).join(", "), valorCent: val, venc, pago: false, pagoEm: "", valorPagoCent: null, grupo: "", parcela: "", comissao: { quem: k, mes: ym } }, `Fechou comissão de ${o.n} (${ymLabel(ym)})`);
+    for (const x of o.aberta) await saveRec("pedidos", { ...ped(x.p.id), ...(x.ext ? { extLanc: l.id, extValor: x.val } : { comissaoLanc: l.id, comissaoValor: x.val }) }, `Comissão ${x.ext ? "do externo " : ""}fechada: ${money(x.val)} (${pctTxt(x.pct)})`);
+    return true;
+  });
+  if (ok) toast(`Comissão de ${o.n} fechada: ${money(val)} em A pagar.`);
+}
+function comissaoHomeAlert() {
+  if (S.mode !== "cloud" || !S.uid || isAdmin() || !can("valores")) return "";
+  const ym = today().slice(0, 7), o = comDados(ym).find(x => x.k === S.uid);
+  if (!o || !o.com) return "";
+  return `<button type="button" class="alert" data-act="com-ver" data-id="${esc(ym + "|" + S.uid)}">${ic("money")}Sua comissão em ${esc(ymLabel(ym))}: ${money(o.com)} (${pl(o.ls.length, "pedido", "pedidos")})</button>`;
+}
+function comissaoBlock(p) {
+  if (!can("valores") || isCanc(p)) return "";
+  const adm = isAdmin() && canWrite();
+  const linha = (nome, pct, val, fech, campo) => `<div class="row" style="cursor:default"><span class="row-main"><strong>${esc(nome)}</strong><span class="sub">${pct == null ? "Sem % informado" : pctTxt(pct) + " · " + money(val)}</span><span class="chips">${fech ? '<span class="chip ok">Comissão fechada</span>' : ""}</span></span>${adm ? `<button type="button" class="btn" style="min-height:34px" data-act="com-pct" data-id="${esc(p.id + "|" + campo)}">Alterar %</button>` : ""}</div>`;
+  return `<h3 class="sec">Comissão</h3><div class="list">${linha(vendName(p) || "Vendedor", comPct(p), comValor(p), !!p.comissaoLanc, "vend")}${p.extNome ? linha(p.extNome + " (externo)", extPct(p), extValor(p), !!p.extLanc, "ext") : ""}</div>
+    ${adm && !p.extNome ? `<button type="button" class="btn block" data-act="com-pct" data-id="${esc(p.id + "|ext")}">${ic("plus")}Adicionar vendedor externo (comissão 10%)</button>` : ""}`;
+}
+function comAlterarPct(key) {
+  const [pid, campo] = key.split("|"), p = ped(pid); if (!p) return;
+  const ext = campo === "ext";
+  openSheet({
+    form: true,
+    title: () => ext ? "Vendedor externo" : "Comissão do vendedor",
+    body: () => `<form id="sheet-form" class="form" novalidate>
+      ${ext ? fld("Nome do vendedor externo", "extNome", p.extNome || "", 'maxlength="80" placeholder="Ex.: Tiago Bezutte"', "wide") : `<p class="tip wide" style="margin:0">Vendedor: <b>${esc(vendName(p) || "—")}</b> · Pedido Nº ${esc(p.numero)} · ${money(p.centavos)}</p>`}
+      ${fld("Comissão (%)", "pct", ext ? (p.extNome ? extPct(p) : 10) : (comPct(p) ?? ""), 'inputmode="decimal" list="com-list2"')}<datalist id="com-list2"><option value="10"></option><option value="5"></option><option value="3"></option></datalist>
+      ${(ext ? p.extLanc : p.comissaoLanc) ? `<p class="tip wide" style="margin:0;color:var(--warn)">A comissão deste pedido já foi fechada. Mudar o % aqui não altera o valor que já foi para A pagar; se precisar, ajuste o lançamento no financeiro.</p>` : ""}
+      ${ext && p.extNome ? `<p class="tip wide" style="margin:0">Para tirar o vendedor externo, apague o nome e salve.</p>` : ""}</form>`,
+    foot: () => saveFoot("Salvar"),
+    mount: w => { const f = w.querySelector("#sheet-form"); f.addEventListener("submit", async e => {
+      e.preventDefault(); const v = formVals(f), n = v.pct === "" ? "" : Math.max(0, Math.min(50, Number(String(v.pct).replace(",", ".")) || 0));
+      const patch = ext ? (v.extNome ? { extNome: v.extNome.trim(), extPct: n === "" ? 10 : n } : { extNome: "", extPct: "" }) : { comissaoPct: n };
+      const txt = ext ? (v.extNome ? `Vendedor externo: ${v.extNome.trim()} (${pctTxt(patch.extPct)})` : "Tirou o vendedor externo") : `Alterou a comissão do vendedor para ${n === "" ? "sem %" : pctTxt(n)}`;
+      const ok = await guard(() => saveRec("pedidos", { ...ped(pid), ...patch }, txt));
+      if (ok) { closeSheet(); toast("Comissão atualizada."); }
+    }); }
+  });
 }
 /* ---------- escala e eventos ---------- */
 const FASES = [["montagem", "Montagem", "dataMontagem"], ["evento", "Evento", "dataEvento"], ["retirada", "Retirada", "dataRetirada"]];
@@ -4099,6 +4189,7 @@ function shFormPedido(id, preset = {}) {
       ${S.mode === "cloud"
         ? sel("Vendedor *", "vendedor", [["", "Escolha o vendedor"], ...memberOptions()], r.vendedor || (id ? (r.criadoPor || "") : (S.uid || "")), isAdmin() ? "required" : "required", "wide")
         : fld("Vendedor *", "vendedorNome", r.vendedorNome || r.lancadoPor || "", 'list="vend-list" autocomplete="off" required', "wide") + `<datalist id="vend-list">${[...new Set(S.data.pedidos.map(x => x.vendedorNome || x.lancadoPor).filter(Boolean))].map(n => `<option value="${esc(n)}"></option>`).join("")}</datalist>`}
+      ${can("valores") ? fld("Comissão do vendedor (%)", "comissaoPct", r.comissaoPct ?? (id ? "" : "5"), `inputmode="decimal" list="com-list" placeholder="Ex.: 5 ou 3"${r.comissaoLanc && !isAdmin() ? " readonly" : ""}`) + '<datalist id="com-list"><option value="5"></option><option value="3"></option></datalist>' + fld("Vendedor externo (se houver)", "extNome", r.extNome || "", `maxlength="80" placeholder="Nome de quem indicou / comissionado"${r.extLanc && !isAdmin() ? " readonly" : ""}`) + fld("Comissão do externo (%)", "extPct", r.extNome ? extPct(r) : 10, `inputmode="decimal"${r.extLanc && !isAdmin() ? " readonly" : ""}`) : ""}
       ${sel("Etapa", "etapa", STAGES, stageOf(r), "", "wide")}
       ${sel("Assinatura no Click Size", "assinatura", SIG, sigOf(r))}
       ${fld("Referência no Click Size", "referencia", r.referencia)}
@@ -4224,7 +4315,7 @@ function shFormPedido(id, preset = {}) {
         } else if (v.pagForma) pagamento = { forma: v.pagForma, intervalo: Number(v.pagInt) || 30, parcelas: [] };
         else pagamento = null;
         const vendTxt = id && (S.mode === "cloud" ? (r.vendedor || r.criadoPor) !== v.vendedor : (r.vendedorNome || r.lancadoPor || "") !== v.vendedorNome) ? ` (vendedor: ${S.mode === "cloud" ? nameOf(v.vendedor) : v.vendedorNome})` : "";
-        const rec = { ...r, pagamento, ...(S.mode === "cloud" ? { vendedor: v.vendedor } : { vendedorNome: v.vendedorNome }), numero: v.numero, cliente: clienteId, dia: v.dia, prazo: v.prazo || "", dataMontagem: v.dataMontagem || "", dataEvento: v.dataEvento || "", centavos: c + fr + es + ex, produtoCent: c, itens: it.itens, freteCent: fr, estruturaCent: es, estruturaDesc: v.estruturaDesc || "", estruturaTam: v.estruturaTam || "", estruturaPrazo: v.estruturaPrazo || "", extraCent: ex, extraDesc: v.extraDesc || "", etapa: v.etapa, assinatura: v.assinatura, referencia: v.referencia || "", lote: v.lote || "", confirmacao: v.assinatura === "Confirmado" ? (v.confirmacao || today()) : "", descricao: v.descricao || "" };
+        const rec = { ...r, pagamento, ...(S.mode === "cloud" ? { vendedor: v.vendedor } : { vendedorNome: v.vendedorNome }), ...(v.comissaoPct !== undefined && (!r.comissaoLanc || isAdmin()) ? { comissaoPct: v.comissaoPct === "" ? "" : Math.max(0, Math.min(50, Number(String(v.comissaoPct).replace(",", ".")) || 0)) } : {}), ...(v.extNome !== undefined && (!r.extLanc || isAdmin()) ? { extNome: (v.extNome || "").trim(), extPct: v.extNome ? (v.extPct === "" ? 10 : Math.max(0, Math.min(50, Number(String(v.extPct).replace(",", ".")) || 0))) : "" } : {}), numero: v.numero, cliente: clienteId, dia: v.dia, prazo: v.prazo || "", dataMontagem: v.dataMontagem || "", dataEvento: v.dataEvento || "", centavos: c + fr + es + ex, produtoCent: c, itens: it.itens, freteCent: fr, estruturaCent: es, estruturaDesc: v.estruturaDesc || "", estruturaTam: v.estruturaTam || "", estruturaPrazo: v.estruturaPrazo || "", extraCent: ex, extraDesc: v.extraDesc || "", etapa: v.etapa, assinatura: v.assinatura, referencia: v.referencia || "", lote: v.lote || "", confirmacao: v.assinatura === "Confirmado" ? (v.confirmacao || today()) : "", descricao: v.descricao || "" };
         if (rec.etapa === "Concluído" && stageOf(r) !== "Concluído") rec.concluidoEm = today();
         const loteTxt = (id && (r.lote || "") !== rec.lote ? ` (lote: ${rec.lote || "removido"})` : "") + vendTxt;
         const saved = await guard(() => saveRec("pedidos", rec, id ? "Editou o pedido" + loteTxt : `Lançou o pedido (${money(c + fr + es + ex)})${rec.lote ? " · lote " + rec.lote : ""}`));
@@ -4675,6 +4766,10 @@ document.addEventListener("click", async e => {
     case "aud-lixeira": openSheet(shLixeira()); break;
     case "aud-hist": openSheet(shHistGeral()); break;
     case "aud-rest": restaurar(id); break;
+    case "com-mes": S.comMes = ymAdd(S.comMes || today().slice(0, 7), Number(el.dataset.v)); render(); break;
+    case "com-fechar": comFechar(id); break;
+    case "com-ver": openSheet(shComissao(id)); break;
+    case "com-pct": if (isAdmin() && canWrite()) comAlterarPct(id); break;
     case "fr-pegar": if (canWrite() && can("frota")) openSheet(shFrotaUso(id)); break;
     case "fr-devolver": if (canWrite() && can("frota")) openSheet(shFrotaUso(id, true)); break;
     case "fr-oleo": if (canWrite() && can("editarFrota")) openSheet(shFrotaOleo(id)); break;
