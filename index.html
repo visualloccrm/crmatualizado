@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VisualLoc CRM</title>
+<title>VL CRM</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" defer></script>
@@ -540,12 +540,14 @@ button.kpi:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--lin
 @media (max-width: 560px) { .heat { grid-template-columns: 28px repeat(24, minmax(0, 1fr)); gap: 1px; } .heat small { font-size: 9px; } }
 .doc.pdf { width: 794px !important; max-width: none !important; min-height: 1123px; box-shadow: none; }
 .kpi-link{font:inherit;color:inherit;text-align:left;cursor:pointer;width:100%}.kpi-link:hover{border-color:var(--accent);box-shadow:0 2px 10px rgba(0,0,0,.06)}.kpi-ver{float:right;font-weight:600;color:var(--accent);font-size:12px}
+.mark svg { fill: #15DED8; }
+.esc-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.esc-h{font-size:12px;font-weight:700;color:var(--muted);text-align:center;padding:4px 0}.esc-c{min-height:92px;border:1px solid var(--line);border-radius:10px;padding:4px;display:flex;flex-direction:column;gap:3px;min-width:0}.esc-c.vazio{border:0}.esc-c.hoje{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}.esc-n{font-size:12px;font-weight:700;color:var(--muted)}.esc-e{all:unset;cursor:pointer;display:block;font-size:11.5px;line-height:1.25;padding:3px 5px;border-radius:6px;background:color-mix(in srgb,var(--tone,var(--accent)) 16%,transparent);color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.esc-e i{display:block;font-style:normal;color:var(--muted);overflow:hidden;text-overflow:ellipsis}.esc-e:focus-visible{outline:2px solid var(--accent)}@media(max-width:760px){.esc-cal{display:none}}
 </style>
 </head>
 <body>
 <div class="app">
   <aside class="side">
-    <div class="brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 224 226" aria-hidden="true"><path d="M0 0h55l55 169H55z"/><path d="M112 114h55v55h-55zM169 57h55v55h-55zM169 171h55v55h-55z"/></svg></span><span><b>VisualLoc</b><small>CRM · Instalações fixas</small></span></div>
+    <div class="brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 224 226" aria-hidden="true"><path d="M0 0h55l55 169H55z"/><path d="M112 114h55v55h-55zM169 57h55v55h-55zM169 171h55v55h-55z"/></svg></span><span><b>VL</b><small>CRM · Instalações fixas</small></span></div>
     <nav class="snav" id="snav" aria-label="Menu principal"></nav>
     <div class="side-foot" id="side-foot"></div>
   </aside>
@@ -553,7 +555,7 @@ button.kpi:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--lin
     <header class="top">
       <div class="mini-brand-wrap" style="display:flex;align-items:center;gap:10px;min-width:0">
         <span class="mini-brand mark" aria-hidden="true"><svg viewBox="0 0 224 226" aria-hidden="true"><path d="M0 0h55l55 169H55z"/><path d="M112 114h55v55h-55zM169 57h55v55h-55zM169 171h55v55h-55z"/></svg></span>
-        <div style="min-width:0"><h1 id="pg-title">VisualLoc</h1><p id="pg-sub"></p></div>
+        <div style="min-width:0"><h1 id="pg-title">VL</h1><p id="pg-sub"></p></div>
       </div>
       <div style="display:flex;align-items:center;gap:8px"><button type="button" class="icon-btn bell" id="bell" data-act="ld-avisos" aria-label="Avisos" hidden></button><span id="sync" class="sync">Carregando</span></div>
     </header>
@@ -610,8 +612,8 @@ document.head.appendChild(css);
 const gate = document.createElement("div");
 gate.id = "vl-gate";
 gate.innerHTML = `<canvas aria-hidden="true"></canvas>
-  <div class="vl-stage"><svg class="vl-mark" viewBox="0 0 224 226" role="img" aria-label="VisualLoc"><path fill="#fff" d="M0 0h55l55 169H55z"/><path fill="#fff" d="M112 114h55v55h-55zM169 57h55v55h-55zM169 171h55v55h-55z"/></svg></div>
-  <div class="vl-side"><div class="vl-wm">Visual<b>Loc</b> CRM</div><h1>Cada painel aceso começa aqui.</h1><p class="vl-lead">Pedidos, agenda, instalações e estoque da equipe VisualLoc, num lugar só.</p><div class="vl-box"></div></div>`;
+  <div class="vl-stage"><svg class="vl-mark" viewBox="0 0 224 226" role="img" aria-label="VL"><path fill="#15DED8" d="M0 0h55l55 169H55z"/><path fill="#15DED8" d="M112 114h55v55h-55zM169 57h55v55h-55zM169 171h55v55h-55z"/></svg></div>
+  <div class="vl-side"><div class="vl-wm"><b>VL</b> CRM</div><h1>Cada painel aceso começa aqui.</h1><p class="vl-lead">Pedidos, agenda, instalações e estoque da equipe VL, num lugar só.</p><div class="vl-box"></div></div>`;
 document.body.appendChild(gate);
 const panel = gate.querySelector(".vl-box");
 function screen(html, mount) { panel.innerHTML = html; mount?.(gate); panel.querySelector("input")?.focus({ preventScroll: true }); }
@@ -962,6 +964,9 @@ const ROUTES = {
   financeiro: { label: "Financeiro", icon: "money" },
   relatorios: { label: "Relatórios", icon: "chart" },
   clientes: { label: "Clientes", icon: "users" },
+  escala: { label: "Escala e eventos", icon: "cal" },
+  frota: { label: "Frota", icon: "car" },
+  equipe: { label: "Equipe no mapa", icon: "pin" },
   mais: { label: "Mais", icon: "more" }
 };
 const LKEY = "visualloc-app-v1";
@@ -977,6 +982,7 @@ const ICONS = {
   plus: "M12 5v14M5 12h14",
   phone: "M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2",
   chat: "M21 12a8 8 0 0 1-11.8 7L4 20l1.1-4.9A8 8 0 1 1 21 12z",
+  car: "M5 16V11l2-5h10l2 5v5M3 16h18v3h-3v-2H6v2H3zM7 13h.01M17 13h.01M5 11h14",
   pin: "M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
   search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4",
   camera: "M4 8h3l2-3h6l2 3h3v11H4zM12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z",
@@ -1051,6 +1057,8 @@ const PERM_GROUPS = [
   ["Tarefas", [["tarefas", "Ver as próprias tarefas"], ["todasTarefas", "Ver as tarefas de toda a equipe"], ["criarTarefa", "Criar e passar tarefas para outras pessoas"]]],
   ["Financeiro", [["financeiro", "Ver o financeiro (contas a pagar e a receber, saldos)"], ["editarFinanceiro", "Lançar, editar e dar baixa no financeiro"]]],
   ["Estoque", [["estoque", "Ver o estoque e as locações"], ["movEstoque", "Dar entrada, baixa e registrar retorno de locação"], ["editarProdutos", "Cadastrar e editar produtos"]]],
+  ["Escala", [["escala", "Ver a escala e o calendário de eventos"], ["todaEscala", "Ver a escala de toda a equipe (não só a própria)"], ["editarEscala", "Escalar técnicos nos pedidos"]]],
+  ["Frota", [["frota", "Ver a frota, pegar e devolver carros"], ["editarFrota", "Cadastrar carros e registrar troca de óleo"]]],
   ["Outros", [["relatorios", "Ver relatórios de vendas e produtividade da equipe"], ["exportar", "Exportar backup dos dados"]]]
 ];
 const PERM_KEYS = PERM_GROUPS.flatMap(([, l]) => l.map(([k]) => k));
@@ -1060,6 +1068,10 @@ const DEFAULT_PERMS = {
   financeiro: { inicio: true, pedidos: true, valores: true, lancar: false, etapa: false, clicksize: true, cancelar: false, clientes: true, editarCli: true, agenda: false, "tipo:Visita": false, "tipo:Montagem": false, "tipo:Instalação": false, "tipo:Manutenção": false, agendar: false, concluir: false, tarefas: true, todasTarefas: false, criarTarefa: true, financeiro: true, editarFinanceiro: true, estoque: true, movEstoque: false, editarProdutos: false, relatorios: true, exportar: true, leads: false, editarLeads: false },
   tecnico: { inicio: true, pedidos: false, valores: false, lancar: false, etapa: false, clicksize: false, cancelar: false, clientes: false, editarCli: false, agenda: true, "tipo:Visita": true, "tipo:Montagem": true, "tipo:Instalação": true, "tipo:Manutenção": false, agendar: false, concluir: true, exportar: false, estoque: true, movEstoque: true, editarProdutos: false, tarefas: true, todasTarefas: false, criarTarefa: false }
 };
+Object.values(DEFAULT_PERMS).forEach(o => { if (o.frota === undefined) o.frota = true; if (o.editarFrota === undefined) o.editarFrota = false; });
+Object.values(DEFAULT_PERMS).forEach(o => { if (o.escala === undefined) o.escala = true; if (o.todaEscala === undefined) o.todaEscala = true; if (o.editarEscala === undefined) o.editarEscala = false; });
+DEFAULT_PERMS.tecnico.todaEscala = false; DEFAULT_PERMS.gerente.editarEscala = true;
+DEFAULT_PERMS.gerente.editarFrota = true; DEFAULT_PERMS.vendedor.editarFrota = false;
 const permOf = (r, k) => { const v = S.perms?.[r]?.[k]; return typeof v === "boolean" ? v : !!DEFAULT_PERMS[r]?.[k]; };
 const can = k => role() === "admin" || permOf(role(), k);
 const canKind = t => can("tipo:" + t);
@@ -1148,7 +1160,9 @@ async function saveRec(type, rec, txt) {
   await putRec(type, r);
   return r;
 }
-async function delRec(type, id) {
+async function delRec(type, id, motivo = "") {
+  const old = (S.data[type] || []).find(r => r.id === id);
+  if (old && !old.exemplo && !(type === "cadastros" && ["excluido", "localizacao"].includes(old.tipo))) await putRec("cadastros", { id: "exc-" + newId(), tipo: "excluido", col: type, recId: id, dados: JSON.parse(JSON.stringify(old)), motivo: motivo || "", por: S.uid || "", porNome: memberOf(S.uid)?.nome || (S.mode === "cloud" ? "" : "Você"), em: nowStamp() });
   if (S.mode === "cloud") {
     await S.db.collection(type).doc(id).delete();
     if (type === "agenda") await S.db.collection("fotos").doc(id).delete().catch(() => {});
@@ -1264,7 +1278,7 @@ function maybeShowInvite() {
   if (memberOf(S.uid)?.convite === INVITE_HASH) { clearInviteHash(); return; }
   openSheet({
     form: true, locked: true,
-    title: () => "Bem-vindo ao CRM VisualLoc",
+    title: () => "Bem-vindo ao CRM VL",
     body: () => `<form id="sheet-form" class="form" novalidate>
       <p class="wide" style="margin:0">Você foi convidado como <strong>${esc(ROLE_NAME[c.papel] || "")}</strong>. Confira seu nome: ele aparece em tudo o que você lançar ou alterar.</p>
       ${fld("Seu nome *", "nome", c.nome, 'required autocomplete="name" maxlength="80"', "wide")}</form>`,
@@ -1302,7 +1316,7 @@ function shNovoConvite() {
 }
 /* ---------- acesso por e-mail (master) ---------- */
 const acessoEntrou = em => S.members.some(m => String(m.email || "").toLowerCase() === em);
-const acessoMsg = (a, em) => `Olá, ${a.nome}! Seu acesso ao CRM da VisualLoc como ${ROLE_NAME[a.papel] || "Técnico"} está liberado:\n${APP_URL}\n\nEntre com a sua conta Google ou crie uma senha usando este e-mail: ${em}`;
+const acessoMsg = (a, em) => `Olá, ${a.nome}! Seu acesso ao CRM da VL como ${ROLE_NAME[a.papel] || "Técnico"} está liberado:\n${APP_URL}\n\nEntre com a sua conta Google ou crie uma senha usando este e-mail: ${em}`;
 const papelRadios = cur => `<fieldset class="wide"><legend>Perfil</legend><div class="radios">${ROLE_ORDER.map(k => `<label><input type="radio" name="papel" value="${k}"${k === cur ? " checked" : ""}>${ROLE_NAME[k]}</label>`).join("")}</div></fieldset>`;
 function shNovoAcesso() {
   return {
@@ -1356,7 +1370,7 @@ function shAcesso(em) {
     })
   };
 }
-function inviteMsg(c, t) { return `Olá, ${c.nome}! Este é o seu acesso ao CRM da VisualLoc como ${ROLE_NAME[c.papel]}:\n${inviteLink(t)}\n\nNa primeira vez, toque em Criar conta, use seu e-mail${c.email ? " (" + c.email + ")" : ""} e uma senha, confirme seu nome e pronto.`; }
+function inviteMsg(c, t) { return `Olá, ${c.nome}! Este é o seu acesso ao CRM da VL como ${ROLE_NAME[c.papel]}:\n${inviteLink(t)}\n\nNa primeira vez, toque em Criar conta, use seu e-mail${c.email ? " (" + c.email + ")" : ""} e uma senha, confirme seu nome e pronto.`; }
 function shConviteLink(t) {
   return {
     title: () => "Link de convite",
@@ -1404,6 +1418,9 @@ function renderChrome() {
     financeiro: ["Financeiro", "Entradas, saídas, contas a pagar e a receber"],
     relatorios: ["Relatórios", "Vendas por vendedor e produtividade"],
     clientes: ["Clientes", "Clientes de instalação fixa"],
+    escala: ["Escala e eventos", "Feiras, eventos e quem vai em cada um"],
+    frota: ["Frota", "Carros, quilometragem e troca de óleo"],
+    equipe: ["Equipe no mapa", "Onde cada funcionário está agora"],
     mais: ["Mais", "Equipe, perfis e dados"]
   }[S.route];
   $("#pg-title").textContent = T[0]; $("#pg-sub").textContent = T[1];
@@ -1426,8 +1443,10 @@ function render() {
   const f = document.activeElement, keep = f?.id === "q" ? [f.selectionStart, f.selectionEnd] : null;
   renderChrome();
   document.documentElement.classList.remove("fin-claro");
-  const v = { inicio: viewHome, leads: viewLeads, pedidos: viewPedidos, agenda: viewAgenda, tarefas: viewTarefas, estoque: viewEstoque, financeiro: viewFinanceiro, relatorios: viewRelatorios, clientes: viewClientes, mais: viewMais }[S.route] || viewHome;
-  $("#view").innerHTML = S.ready ? v() : skeleton();
+  const v = { inicio: viewHome, leads: viewLeads, pedidos: viewPedidos, agenda: viewAgenda, tarefas: viewTarefas, estoque: viewEstoque, financeiro: viewFinanceiro, relatorios: viewRelatorios, clientes: viewClientes, escala: viewEscala, frota: viewFrota, equipe: viewEquipe, mais: viewMais }[S.route] || viewHome;
+  $("#view").innerHTML = S.ready ? geoBanner() + v() : skeleton();
+  if (S.ready && S.route === "equipe") eqMapInit();
+  geoWatchAlerts(); frotaWatch();
   if (keep && $("#q")) { const q = $("#q"); q.focus(); try { q.setSelectionRange(...keep); } catch {} }
   refreshSheet();
 }
@@ -1518,6 +1537,9 @@ function viewHome() {
   const pVenc = can("valores") ? livePeds().flatMap(parcVencidas) : [];
   const PJ = pendJust(), nJ = PJ.ag.length + PJ.ped.length;
   const alerts = [
+    eqHomeAlert(),
+    frotaHomeAlert(),
+    escalaHomeAlert(),
     ldHomeAlert(),
     (() => { if (!can("estoque")) return ""; const n = locAtivas().filter(m => isoOk(m.retornoPrevisto) && m.retornoPrevisto < today()).length; return n ? `<button type="button" class="alert late" data-act="go-loc">${ic("box")}${n === 1 ? "1 locação atrasada: o produto não voltou para o estoque" : n + " locações atrasadas: produtos que não voltaram para o estoque"}</button>` : ""; })(),
     pVenc.length && `<button type="button" class="alert late" data-act="parc-list">${ic("alert")}${pVenc.length === 1 ? "1 parcela vencida" : pVenc.length + " parcelas vencidas"} · ${money(pVenc.reduce((s2, x) => s2 + x.valorCent, 0))}</button>`,
@@ -1796,7 +1818,7 @@ async function avisarAgenda(rec, quem) {
   const p = rec.pedido ? ped(rec.pedido) : null;
   const email = S.mode === "cloud" && rec.responsavel && rec.responsavel !== S.uid ? memberEmail(rec.responsavel) : "";
   const input = {
-    summary: `${effPrio(rec) === "Urgente" ? "URGENTE: " : ""}${rec.tipo ? rec.tipo + ": " : "Tarefa VisualLoc: "}${rec.titulo}`,
+    summary: `${effPrio(rec) === "Urgente" ? "URGENTE: " : ""}${rec.tipo ? rec.tipo + ": " : "Tarefa VL: "}${rec.titulo}`,
     startTime: `${rec.dia}T${hora}:00`, endTime: `${rec.dia}T${fim}:00`, timeZone: "America/Sao_Paulo",
     description: [`Responsável: ${quem}`, p ? `Pedido Nº ${p.numero} · ${cliName(p.cliente)}` : "", rec.descricao || "", `Abrir o CRM: ${APP_URL}`].filter(Boolean).join("\n"),
     overrideReminders: [{ method: "popup", minutes: 30 }, { method: "popup", minutes: 0 }, { method: "email", minutes: 60 }]
@@ -3027,6 +3049,148 @@ function viewClientes() {
 }
 
 /* ---------- tela: mais ---------- */
+/* ---------- localização da equipe ---------- */
+const GEO = { watch: null, last: null, sent: 0, sentPos: null, estado: "", prev: {}, avisados: {} };
+const geoTrack = () => S.mode === "cloud" && S.ready && !!S.uid && !S.owner && !S.readOnly && !S.viewAs;
+function distM(a, b) { const R = 6371000, r = x => x * Math.PI / 180, dLa = r(b.lat - a.lat), dLo = r(b.lng - a.lng); const h = Math.sin(dLa / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLo / 2) ** 2; return Math.round(2 * R * Math.asin(Math.sqrt(h))); }
+const fmtDist = m => m == null ? "" : m < 1000 ? m + " m" : (m / 1000).toFixed(m < 10000 ? 1 : 0).replace(".", ",") + " km";
+const horaDe = iso => { const d = new Date(iso); return isNaN(d) ? "" : new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }).format(d); };
+const diaDe = iso => { const d = new Date(iso); return isNaN(d) ? "" : new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Sao_Paulo" }).format(d); };
+async function geoSave(extra = {}) {
+  const me = memberOf(S.uid), p = GEO.last;
+  const rec = { id: "loc-" + S.uid, tipo: "localizacao", uid: S.uid, nome: me?.nome || window.claude?.email || "Funcionário", papel: role(), estado: GEO.estado || "aguardando", em: new Date().toISOString(), ...(p ? { lat: p.lat, lng: p.lng, acc: p.acc, posEm: p.em } : {}), ...extra };
+  GEO.sent = Date.now(); GEO.sentPos = p;
+  try { await putRec("cadastros", rec); } catch {}
+}
+function geoStart() {
+  if (GEO.watch != null || !geoTrack()) return;
+  if (!("geolocation" in navigator)) { GEO.watch = 0; GEO.estado = "indisponivel"; geoSave(); return; }
+  GEO.watch = navigator.geolocation.watchPosition(pos => {
+    GEO.last = { lat: pos.coords.latitude, lng: pos.coords.longitude, acc: Math.round(pos.coords.accuracy), em: new Date(pos.timestamp).toISOString() };
+    const virou = GEO.estado !== "ativo"; GEO.estado = "ativo";
+    const andou = !GEO.sentPos || distM(GEO.sentPos, GEO.last) > 40;
+    if (virou || Date.now() - GEO.sent > 60000 || (andou && Date.now() - GEO.sent > 15000)) geoSave();
+    if (virou) scheduleRender();
+  }, err => { const novo = err.code === 1 ? "negado" : "erro"; if (GEO.estado !== novo || Date.now() - GEO.sent > 60000) { GEO.estado = novo; geoSave(); scheduleRender(); } }, { enableHighAccuracy: true, maximumAge: 15000, timeout: 30000 });
+}
+setInterval(() => { if (!geoTrack()) return; geoStart(); if (document.visibilityState === "visible" && Date.now() - GEO.sent > 60000) geoSave(); }, 20000);
+document.addEventListener("visibilitychange", () => {
+  if (!geoTrack() || GEO.watch == null) return;
+  if (document.visibilityState === "hidden") geoSave({ estado: "pausado" });
+  else geoSave();
+});
+window.addEventListener("pagehide", () => { if (geoTrack() && GEO.watch != null) geoSave({ estado: "pausado" }); });
+function geoBanner() {
+  if (!geoTrack()) return "";
+  geoStart();
+  if (GEO.estado === "negado") return `<div class="banner" style="border-color:var(--late);background:color-mix(in srgb,var(--late) 10%,var(--surface));margin-bottom:12px"><p><strong>Sua localização está bloqueada.</strong> A empresa precisa da sua localização enquanto você usa o CRM no trabalho. Libere a localização para este site nas configurações do navegador e recarregue a página.</p></div>`;
+  if (GEO.estado === "indisponivel") return `<div class="banner" style="margin-bottom:12px"><p>Este aparelho não informa a localização.</p></div>`;
+  return `<p class="tip" style="margin:0 0 10px">${ic("pin").replace("<svg ", '<svg style="width:13px;height:13px;vertical-align:-2px" ')} ${GEO.estado === "ativo" ? "Sua localização está sendo compartilhada com a empresa enquanto o CRM está aberto." : "O CRM vai pedir sua localização: ela é compartilhada com a empresa enquanto o CRM está aberto, no horário de trabalho."}</p>`;
+}
+/* ----- visão do administrador ----- */
+const eqLocs = () => S.data.cadastros.filter(c => c.tipo === "localizacao").sort((a, b) => String(a.nome).localeCompare(String(b.nome), "pt-BR"));
+function eqStatus(l) {
+  const min = Math.max(0, Math.round((Date.now() - Date.parse(l.em)) / 60000));
+  const desde = diaDe(l.em) === today() ? "às " + horaDe(l.em) : "em " + br(diaDe(l.em)) + " " + horaDe(l.em);
+  if (l.estado === "negado") return { on: false, alerta: true, cls: "late", txt: "Bloqueou a localização " + desde };
+  if (l.estado === "saiu") return { on: false, alerta: true, cls: "late", txt: "Saiu do CRM " + desde };
+  if (l.estado === "pausado") return { on: false, alerta: true, cls: "late", txt: "Fechou o CRM " + desde };
+  if (l.estado === "ativo" && min <= 3) return { on: true, alerta: false, cls: "ok", txt: "Agora" };
+  if (l.estado === "ativo") return { on: false, alerta: min > 5, cls: min > 5 ? "late" : "warn", txt: "Sem sinal há " + pl(min, "minuto", "minutos") };
+  return { on: false, alerta: false, cls: "", txt: "Sem localização ainda" };
+}
+const eqHojeDe = l => sortAg(S.data.agenda.filter(a => a.dia === today() && a.status !== "Cancelado" && (a.responsavel && l.nome && String(a.responsavel).trim().toLowerCase() === String(l.nome).trim().toLowerCase())));
+const geoMem = {};
+function agGeo(a) { const addr = a.endereco || cli(a.cliente)?.endereco || ""; if (!addr) return null; if (a.geo && a.geo.addr === addr) return a.geo; return geoMem[addr] || null; }
+async function geocode(addr) {
+  if (geoMem[addr] !== undefined) return geoMem[addr];
+  geoMem[addr] = null;
+  try { const r = await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br&q=" + encodeURIComponent(addr)); const j = await r.json(); if (j[0]) geoMem[addr] = { lat: +j[0].lat, lng: +j[0].lon, addr }; } catch {}
+  return geoMem[addr];
+}
+let eqGeoBusy = false;
+async function eqGeocodeHoje() {
+  if (eqGeoBusy) return; eqGeoBusy = true;
+  const falta = S.data.agenda.filter(a => a.dia === today() && a.status !== "Cancelado" && !agGeo(a)).map(a => a.endereco || cli(a.cliente)?.endereco || "").filter(x => x && geoMem[x] === undefined);
+  for (const addr of [...new Set(falta)].slice(0, 15)) { await geocode(addr); await new Promise(r => setTimeout(r, 1100)); }
+  eqGeoBusy = false; if (falta.length && S.route === "equipe") scheduleRender();
+}
+function viewEquipe() {
+  if (!isAdmin()) return emptyBox("Só o administrador vê a localização da equipe.");
+  eqGeocodeHoje();
+  const locs = eqLocs();
+  const rows = locs.map(l => {
+    const st = eqStatus(l), hoje = eqHojeDe(l), alvo = hoje.find(a => agGeo(a) && a.status !== "Concluído") || hoje.find(a => agGeo(a));
+    const d = alvo && l.lat != null ? distM(l, agGeo(alvo)) : null;
+    const cheg = hoje.flatMap(a => (a.chegadas || []).filter(c => c.uid === l.uid).map(c => ({ ...c, a })));
+    return `<div class="row" style="cursor:default"><span class="avatar">${esc(initials(l.nome))}</span><span class="row-main"><strong>${esc(l.nome)}</strong>
+      <span class="sub">${hoje.length ? "Hoje: " + hoje.map(a => esc((a.hora || "") + " " + (a.tipo || "") + " · " + cliName(a.cliente))).join(" | ") : "Sem atendimento hoje na agenda"}</span>
+      ${cheg.length ? `<span class="sub">Chegada: ${cheg.map(c => `${esc(String(c.em).slice(11, 16))}${c.dist != null ? " (a " + fmtDist(c.dist) + ")" : ""}`).join(", ")}</span>` : ""}
+      <span class="chips"><span class="chip ${st.cls}">${esc(st.txt)}</span>${d != null ? `<span class="chip ${d <= 500 ? "ok" : "late"}">${d <= 500 ? "No local do atendimento" : "A " + fmtDist(d) + " do atendimento"}</span>` : ""}${l.acc && st.on ? `<span class="chip">precisão ${fmtDist(l.acc)}</span>` : ""}</span></span>
+      ${l.lat != null ? `<a class="btn" href="https://www.google.com/maps?q=${l.lat},${l.lng}" target="_blank" rel="noopener">${ic("pin")}Mapa</a>` : ""}</div>`;
+  }).join("");
+  return `<section class="card"><div class="sec-h"><h2>Equipe no mapa</h2><span class="sub">Atualiza sozinho</span></div>
+    <div id="eq-map" style="height:420px;border-radius:12px;overflow:hidden;background:var(--surface-2,#eef1f5)"></div>
+    <p class="tip" style="margin:8px 0 0">Verde: compartilhando agora · Cinza: CRM fechado ou sem sinal · Quadrado turquesa: atendimentos de hoje.</p></section>
+    <section class="card"><h2 style="margin-bottom:10px">Funcionários</h2><div class="list">${rows || emptyBox("Ninguém compartilhou a localização ainda. Ela aparece quando o funcionário entra no CRM pelo celular e permite a localização.")}</div>
+    <p class="tip" style="margin-top:10px">A localização só é enviada com o CRM aberto no celular do funcionário. Quando ele fecha o CRM, sai da conta ou bloqueia a localização, aparece aqui em vermelho e um aviso no Início.</p></section>`;
+}
+function loadLeaflet() {
+  if (window.L) return Promise.resolve();
+  if (loadLeaflet.p) return loadLeaflet.p;
+  loadLeaflet.p = new Promise((res, rej) => { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"; document.head.appendChild(l); const sc = document.createElement("script"); sc.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"; sc.onload = res; sc.onerror = () => { loadLeaflet.p = null; rej(); }; document.head.appendChild(sc); });
+  return loadLeaflet.p;
+}
+async function eqMapInit() {
+  const el = $("#eq-map"); if (!el) return;
+  try { await loadLeaflet(); } catch { el.innerHTML = `<p class="tip" style="padding:16px">Não foi possível carregar o mapa. Verifique a internet.</p>`; return; }
+  if (!document.body.contains(el) || el._leaflet_id) return;
+  const map = L.map(el);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(map);
+  const pts = [];
+  S.data.agenda.filter(a => a.dia === today() && a.status !== "Cancelado").forEach(a => { const g = agGeo(a); if (!g) return; pts.push([g.lat, g.lng]); L.marker([g.lat, g.lng], { icon: L.divIcon({ className: "", html: '<div style="width:14px;height:14px;background:#15DED8;border:2px solid #05080b;border-radius:3px"></div>', iconSize: [14, 14] }) }).addTo(map).bindTooltip(esc((a.hora || "") + " " + (a.tipo || "") + " · " + cliName(a.cliente))); });
+  eqLocs().filter(l => l.lat != null).forEach(l => { const st = eqStatus(l); pts.push([l.lat, l.lng]); L.circleMarker([l.lat, l.lng], { radius: 9, color: "#fff", weight: 2, fillColor: st.on ? "#16a34a" : "#9ca3af", fillOpacity: 1 }).addTo(map).bindTooltip(esc(l.nome) + (st.on ? "" : " · " + esc(st.txt)), { permanent: true, direction: "top", offset: [0, -8] }); });
+  if (S.eqView) map.setView(S.eqView.c, S.eqView.z); else if (pts.length) map.fitBounds(pts, { padding: [40, 40], maxZoom: 15 }); else map.setView([-23.55, -46.63], 10);
+  map.on("moveend", () => { S.eqView = { c: map.getCenter(), z: map.getZoom() }; });
+}
+function eqHomeAlert() {
+  if (!isAdmin() || S.mode !== "cloud") return "";
+  const off = eqLocs().filter(l => diaDe(l.em) === today() && eqStatus(l).alerta);
+  if (!off.length) return "";
+  return `<button type="button" class="alert late" data-act="nav" data-r="equipe">${ic("pin")}${off.length === 1 ? esc(off[0].nome) + ": " + esc(eqStatus(off[0]).txt.toLowerCase()) : off.length + " funcionários pararam de compartilhar a localização"}</button>`;
+}
+function geoWatchAlerts() {
+  if (!isAdmin() || S.mode !== "cloud" || !S.ready) return;
+  eqLocs().forEach(l => {
+    const st = eqStatus(l), k = l.uid, antes = GEO.prev[k];
+    GEO.prev[k] = st.on ? "on" : st.alerta ? "off" : "?";
+    if (antes === "on" && GEO.prev[k] === "off" && diaDe(l.em) === today()) toast(`${l.nome}: ${st.txt.toLowerCase()}.`, true);
+  });
+}
+setInterval(() => { if (S.route === "equipe" || S.route === "inicio") scheduleRender(); }, 60000);
+function chegadasBlock(a) {
+  const l = a.chegadas || []; if (!l.length) return "";
+  return `<h3 class="sec">Chegada no local</h3><div class="list">${l.map(c => `<div class="row" style="cursor:default"><span class="row-main"><strong>${esc(c.nome || "")}</strong><span class="sub">${esc(String(c.em).slice(0, 10) === a.dia ? "às " + String(c.em).slice(11, 16) : br(String(c.em).slice(0, 10)) + " " + String(c.em).slice(11, 16))}</span></span>
+    <span class="chips">${c.dist != null ? `<span class="chip ${c.dist <= 500 ? "ok" : "late"}">${c.dist <= 500 ? "No local" : "A " + fmtDist(c.dist) + " do endereço"}</span>` : `<span class="chip">Endereço não localizado</span>`}</span>
+    <a class="btn" href="https://www.google.com/maps?q=${c.lat},${c.lng}" target="_blank" rel="noopener">${ic("pin")}Mapa</a></div>`).join("")}</div>`;
+}
+async function agChegada(id) {
+  if (!("geolocation" in navigator)) return toast("Este aparelho não informa a localização.", true);
+  toast("Pegando sua localização…");
+  const pos = await new Promise((res, rej) => navigator.geolocation.getCurrentPosition(res, rej, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 })).catch(e => e);
+  if (!pos?.coords) return toast(pos?.code === 1 ? "Permita a localização para registrar a chegada." : "Não foi possível pegar a localização. Tente de novo.", true);
+  const p = { lat: pos.coords.latitude, lng: pos.coords.longitude, acc: Math.round(pos.coords.accuracy) };
+  const a0 = ag(id); if (!a0) return;
+  const addr = a0.endereco || cli(a0.cliente)?.endereco || "";
+  const g = agGeo(a0) || (addr ? await geocode(addr) : null);
+  const dist = g ? distM(p, g) : null;
+  const a = ag(id); if (!a) return;
+  const reg = { uid: S.uid || "", nome: memberOf(S.uid)?.nome || "Você", em: nowStamp(), ...p, dist };
+  const ok = await guard(() => saveRec("agenda", { ...a, ...(g ? { geo: g } : {}), chegadas: [...(a.chegadas || []), reg] }, `Registrou chegada no local${dist != null ? " (a " + fmtDist(dist) + " do endereço)" : ""}`));
+  if (!ok) return;
+  GEO.last = { ...p, em: new Date().toISOString() }; if (geoTrack()) { GEO.estado = "ativo"; geoSave({ agenda: id }); }
+  toast(dist == null ? "Chegada registrada." : dist <= 500 ? "Chegada registrada no local." : `Chegada registrada, mas você está a ${fmtDist(dist)} do endereço.`, dist != null && dist > 500);
+}
 function viewMais() {
   const cloud = S.mode === "cloud";
   const modeTxt = cloud
@@ -3059,6 +3223,7 @@ function viewMais() {
   const outras = Object.keys(ROUTES).filter(k => k !== "mais" && routeOk(k));
   const irPara = `<section class="card tab-only"><h2>Ir para</h2><div class="goto">${outras.map(k => `<button type="button" class="btn" data-act="nav" data-r="${k}">${ic(ROUTES[k].icon)}${ROUTES[k].label}</button>`).join("")}</div></section>`;
   return `${irPara}<section class="card"><h2>Seu acesso</h2><p class="tip" style="margin-top:6px"><strong>${ROLE_NAME[role()]}</strong>${S.viewAs ? " (visualização)" : ""}. ${esc(modeTxt)}</p>${cloud && window.VL_LOGOUT ? `<div class="toolbar" style="margin-top:6px;align-items:center"><span class="tip" style="margin:0">Conectado como <strong>${esc(window.claude?.email || "")}</strong></span><button type="button" class="btn" data-act="logout">Sair</button></div>` : ""}${meName}${S.localWarn ? `<p class="tip" style="color:var(--late)">${esc(S.localWarn)}</p>` : ""}</section>
+    ${isAdmin() ? auditCard() : ""}
     <div class="grid2"><div class="stack">${sugCard()}${members}${permCard}${viewAs}</div><div class="stack">${canEditPerms() ? `<section class="card"><h2>Pedido para o cliente</h2><p class="tip" style="margin:6px 0 12px">Nome, CNPJ, contato, validade e condições que aparecem no pedido em PDF.</p><button type="button" class="btn block" data-act="empresa">Editar dados da empresa</button></section>` : ""}${dataCard}
     <section class="card"><h2>Usar como aplicativo no celular</h2><p class="tip" style="margin-top:6px">Abra o link deste CRM no navegador do celular. No Chrome (Android), toque nos três pontinhos e em "Adicionar à tela inicial". No Safari (iPhone), toque em Compartilhar e "Adicionar à Tela de Início". Fica um ícone igual ao de um aplicativo.</p></section></div></div>`;
 }
@@ -3133,6 +3298,8 @@ function shPedido(id) {
         ${canWrite() && can("agendar") && st !== "Concluído" && !canc ? `<button type="button" class="btn block" data-act="new-agenda" data-cliente="${esc(p.cliente)}" data-pedido="${esc(id)}" data-tipo="${sk}">${ic("plus")}Agendar ${sk.toLowerCase()}</button>` : ""}
         ${itensOf(p).length ? `<h3 class="sec">Produtos</h3><div class="note" style="padding:0"><table class="it-table"><thead><tr><th>Produto</th><th>Tipo</th><th class="r">Qtd</th>${can("valores") ? '<th class="r">Unit.</th><th class="r">Subtotal</th>' : ""}</tr></thead><tbody>${itensOf(p).map(x => `<tr><td>${esc(x.produto)}</td><td>${x.modo === "locacao" ? `Locação<br><span class="sub">até ${br(x.retorno)}</span>` : "Venda"}</td><td class="r">${qtdTxt(x.qtd)}</td>${can("valores") ? `<td class="r">${money(x.unitCent)}</td><td class="r">${money(Math.round(x.qtd * x.unitCent))}</td>` : ""}</tr>`).join("")}</tbody></table></div>` : ""}
         ${pagamentoBlock(p)}
+        ${equipeBlock(p)}
+        ${extrasBlock(p)}
         ${sublocBlock(p)}
         ${estoqueBlock(p)}
         ${atrasosBlock(p)}
@@ -3170,6 +3337,8 @@ function shAgenda(id) {
         ${a.temFoto ? `<h3 class="sec">Foto do serviço</h3><div id="foto-slot"><div class="skel" style="height:200px"></div></div>` : ""}
         ${agNeedsJust(a) ? `<div class="banner" style="border-color:var(--late);background:color-mix(in srgb,var(--late) 8%,var(--surface))"><p><strong>Este atendimento era para ${br(a.dia)}${a.hora ? " às " + esc(a.hora) : ""} e não foi concluído.</strong> Informe se foi falha nossa ou se o cliente desmarcou.</p>${canJustAg() ? `<div><button type="button" class="btn danger-fill" data-act="just-ag" data-id="${esc(id)}">Justificar atraso</button></div>` : ""}</div>` : ""}
         ${atrasosBlock(a)}
+        ${chegadasBlock(a)}
+        ${canWrite() && can("concluir") && st === "Agendado" && a.dia === today() ? `<button type="button" class="btn block" data-act="ag-chegada" data-id="${esc(id)}">${ic("pin")}Cheguei no local</button>` : ""}
         ${canWrite() && can("concluir") && st === "Agendado" ? `<button type="button" class="btn primary block" data-act="conclude" data-id="${esc(id)}">${ic("camera")}Concluir com foto</button>` : ""}
         ${canWrite() && can("concluir") && st !== "Cancelado" ? `<button type="button" class="btn block" data-act="nova-visita" data-id="${esc(id)}">${ic("plus")}Marcar nova visita</button>` : ""}
         ${(() => { const rs = S.data.agenda.filter(x => x.retornoDe === id); return rs.length ? `<h3 class="sec">Visitas de retorno marcadas</h3><div class="list">${sortAg(rs).map(x => agItem(x, true)).join("")}</div>` : ""; })()}
@@ -3267,6 +3436,350 @@ function cnpjBind(f, campo, map) {
   inp.addEventListener("input", () => run(false));
   inp.addEventListener("blur", () => run(true));
 }
+/* ---------- escala e eventos ---------- */
+const FASES = [["montagem", "Montagem", "dataMontagem"], ["evento", "Evento", "dataEvento"], ["retirada", "Retirada", "dataRetirada"]];
+const equipeOf = p => p?.equipe && typeof p.equipe === "object" ? p.equipe : {};
+const faseIds = (p, f) => Array.isArray(equipeOf(p)[f]) ? equipeOf(p)[f] : [];
+const faseNomes = (p, f) => [...faseIds(p, f).map(nameOf), ...String(equipeOf(p)[f + "Extra"] || "").split(",").map(x => x.trim()).filter(Boolean)];
+const nomeEvento = p => p.evento || cliName(p.cliente);
+function equipeBlock(p) {
+  const w = canWrite() && can("editarEscala") && !isCanc(p);
+  const tem = FASES.some(([f, , d]) => isoOk(p[d]) || faseNomes(p, f).length) || p.evento;
+  if (!tem && !w) return "";
+  return `<h3 class="sec">Evento e equipe</h3>
+    ${p.evento || p.localEvento ? `<p class="note" style="margin:0 0 8px"><strong>${esc(p.evento || "")}</strong>${p.localEvento ? (p.evento ? " · " : "") + esc(p.localEvento) : ""}</p>` : ""}
+    <div class="list">${FASES.map(([f, lb, d]) => `<div class="row" style="cursor:default"><span class="row-main"><strong>${lb}${isoOk(p[d]) ? " · " + esc(br(p[d])) : ""}</strong><span class="sub">${faseNomes(p, f).length ? esc(faseNomes(p, f).join(", ")) : "Ninguém escalado"}</span></span></div>`).join("")}</div>
+    ${w ? `<button type="button" class="btn block" data-act="eq-edit" data-id="${esc(p.id)}">${ic("users")}Escalar técnicos e datas do evento</button>` : ""}`;
+}
+function shEquipePed(pid) {
+  const p = ped(pid), ms = S.mode === "cloud" ? memberOptions() : [];
+  if (!isoOk(p.dataRetirada) && retornoDoPedido(p)) p.__ret = retornoDoPedido(p);
+  return {
+    form: true,
+    title: () => `Equipe · Pedido Nº ${p.numero}`,
+    body: () => `<form id="sheet-form" class="form" novalidate>
+      ${fld("Nome do evento / feira", "evento", p.evento || "", 'maxlength="100" placeholder="Ex.: Intersolar 2026"', "wide")}
+      ${fld("Local do evento", "localEvento", p.localEvento || "", 'maxlength="140" placeholder="Ex.: Expo Center Norte, pavilhão azul"', "wide")}
+      ${FASES.map(([f, lb, d]) => `<fieldset class="wide" style="border-style:solid"><legend style="font-weight:700;color:var(--ink)">${lb}</legend>
+        ${fld("Data", d, p[d] || (f === "retirada" ? p.__ret || "" : ""), 'type="date"')}
+        ${ms.length ? `<div class="radios">${ms.map(([uid, n]) => `<label><input type="checkbox" name="eq-${f}" value="${esc(uid)}"${faseIds(p, f).includes(uid) ? " checked" : ""}> ${esc(n)}</label>`).join("")}</div>` : ""}
+        ${fld(ms.length ? "Outros (fora do sistema, separe por vírgula)" : "Quem vai (separe por vírgula)", f + "Extra", equipeOf(p)[f + "Extra"] || "", 'maxlength="160"', "wide")}</fieldset>`).join("")}
+      <p class="tip wide" style="margin:0">Quem for escalado vê o evento na tela Escala e recebe aviso no Início na véspera e no dia.</p></form>`,
+    foot: () => saveFoot("Salvar equipe"),
+    mount: w => { const f = w.querySelector("#sheet-form"); f.addEventListener("submit", async e => {
+      e.preventDefault(); const fd = new FormData(f), v = formVals(f), eq = {};
+      FASES.forEach(([k]) => { eq[k] = fd.getAll("eq-" + k); eq[k + "Extra"] = v[k + "Extra"] || ""; });
+      const ok = await guard(() => saveRec("pedidos", { ...ped(pid), evento: v.evento || "", localEvento: v.localEvento || "", dataMontagem: isoOk(v.dataMontagem) ? v.dataMontagem : "", dataEvento: isoOk(v.dataEvento) ? v.dataEvento : "", dataRetirada: isoOk(v.dataRetirada) ? v.dataRetirada : "", equipe: eq }, "Atualizou a equipe e as datas do evento"));
+      if (ok) { closeSheet(); toast("Equipe salva."); }
+    }); }
+  };
+}
+function escalaItens(minha) {
+  const out = [];
+  livePeds().forEach(p => FASES.forEach(([f, lb, d]) => {
+    if (!isoOk(p[d])) return;
+    const ids = faseIds(p, f), nomes = faseNomes(p, f);
+    if (minha && !ids.includes(S.uid)) return;
+    out.push({ dia: p[d], hora: "", tipo: lb, titulo: nomeEvento(p), sub: p.localEvento || cli(p.cliente)?.endereco || "", nomes, ped: p.id, eu: ids.includes(S.uid) });
+  }));
+  S.data.agenda.filter(a => a.status !== "Cancelado" && canKind(a.tipo)).forEach(a => {
+    const ids = a.responsaveis || [];
+    if (minha && !ids.includes(S.uid)) return;
+    if (a.pedido && ped(a.pedido) && FASES.some(([, lb, d]) => ped(a.pedido)[d] === a.dia && lb === a.tipo)) return;
+    out.push({ dia: a.dia, hora: a.hora || "", tipo: a.tipo || "Atendimento", titulo: cliName(a.cliente), sub: a.endereco || cli(a.cliente)?.endereco || "", nomes: a.responsavel ? String(a.responsavel).split(",").map(x => x.trim()).filter(Boolean) : ids.map(nameOf), ag: a.id, eu: ids.includes(S.uid) });
+  });
+  return out.sort((a, b) => (a.dia + a.hora).localeCompare(b.dia + b.hora));
+}
+const ESC_TONE = { Montagem: "s3", Evento: "s1", Retirada: "s2", Visita: "info", Instalação: "s4", Manutenção: "warn" };
+function escRow(x) {
+  const act = x.ped ? `data-act="esc-ped" data-id="${esc(x.ped)}"` : `data-act="open-agenda" data-id="${esc(x.ag)}"`;
+  return `<button type="button" class="row" ${act}><span class="row-main"><strong>${esc(x.titulo)}</strong><span class="sub">${esc(longDate(x.dia))}${x.hora ? " · " + esc(x.hora) : ""}${x.sub ? " · " + esc(x.sub) : ""}</span>
+    <span class="chips"><span class="chip ${ESC_TONE[x.tipo] || ""}">${esc(x.tipo)}</span>${x.nomes.length ? `<span class="chip">${ic("users").replace("<svg ", '<svg style="width:12px;height:12px;vertical-align:-2px" ')} ${esc(x.nomes.join(", "))}</span>` : '<span class="chip late">Sem técnico escalado</span>'}${x.eu ? '<span class="chip ok">Você vai</span>' : ""}</span></span>${ic("chevR")}</button>`;
+}
+function viewEscala() {
+  const podeTudo = can("todaEscala");
+  const minha = !podeTudo || (S.escMinha ?? false);
+  const ym = S.escMes || today().slice(0, 7), itens = escalaItens(minha && S.mode === "cloud");
+  const doMes = itens.filter(x => ymOf(x.dia) === ym);
+  const first = new Date(ym + "-01T12:00:00Z"), pad = (first.getUTCDay() + 6) % 7, nd = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
+  const cells = [...Array(pad).fill(null), ...Array.from({ length: nd }, (_, i) => ym + "-" + String(i + 1).padStart(2, "0"))];
+  const grid = `<div class="esc-grid">${["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"].map(d => `<div class="esc-h">${d}</div>`).join("")}${cells.map(d => d ? `<div class="esc-c${d === today() ? " hoje" : ""}"><span class="esc-n">${Number(d.slice(8))}</span>${doMes.filter(x => x.dia === d).slice(0, 4).map(x => `<button type="button" class="esc-e ${ESC_TONE[x.tipo] || ""}" ${x.ped ? `data-act="esc-ped" data-id="${esc(x.ped)}"` : `data-act="open-agenda" data-id="${esc(x.ag)}"`} title="${esc(x.tipo + " · " + x.titulo + (x.nomes.length ? " · " + x.nomes.join(", ") : ""))}"><b>${esc(x.tipo.slice(0, 4))}.</b> ${esc(x.titulo)}${x.nomes.length ? `<i>${esc(x.nomes.map(n => n.split(" ")[0]).join(", "))}</i>` : ""}</button>`).join("")}${doMes.filter(x => x.dia === d).length > 4 ? `<span class="sub">+${doMes.filter(x => x.dia === d).length - 4}</span>` : ""}</div>` : `<div class="esc-c vazio"></div>`).join("")}</div>`;
+  const prox = itens.filter(x => x.dia >= today()).slice(0, 30);
+  return `<div class="toolbar" style="margin-bottom:12px"><button type="button" class="icon-btn" data-act="esc-mes" data-v="-1" aria-label="Mês anterior">${ic("chevL")}</button><strong class="cap" style="min-width:150px;text-align:center">${esc(ymLabel(ym))}</strong><button type="button" class="icon-btn" data-act="esc-mes" data-v="1" aria-label="Próximo mês">${ic("chevR")}</button><button type="button" class="btn" data-act="esc-hoje">Hoje</button><span style="flex:1"></span>
+      ${podeTudo && S.mode === "cloud" ? `<div class="seg" role="group" aria-label="Filtro"><button type="button" data-act="esc-minha" data-v="0" aria-pressed="${!minha}">Toda a equipe</button><button type="button" data-act="esc-minha" data-v="1" aria-pressed="${minha}">Só a minha</button></div>` : ""}</div>
+    <section class="card esc-cal">${grid}</section>
+    <section class="card"><h2 style="margin-bottom:10px">${minha && S.mode === "cloud" ? "Minha escala" : "Próximos eventos e atendimentos"}</h2><div class="list">${prox.map(escRow).join("") || emptyBox(minha ? "Você não está escalado em nenhum evento." : "Nenhum evento marcado.")}</div></section>`;
+}
+function shEscalaPed(pid) {
+  return {
+    title: () => { const p = ped(pid); return p ? nomeEvento(p) : "Evento"; },
+    body: () => { const p = ped(pid); if (!p) return gone(); const c = cli(p.cliente);
+      return `<div class="hero"><div class="chips"><span class="chip">Pedido Nº ${esc(p.numero)}</span>${stageChip(p)}</div><div class="big" style="font-size:20px">${esc(nomeEvento(p))}</div><span class="sub">${esc(cliName(p.cliente))}</span></div>
+        ${contactBar(c, p.localEvento || c?.endereco || "")}
+        <dl class="facts"><div style="grid-column:1/-1"><dt>Local</dt><dd>${esc(p.localEvento || c?.endereco || "—")}</dd></div></dl>
+        ${equipeBlock(p)}
+        ${itensOf(p).length ? `<h3 class="sec">Equipamentos</h3><p class="note">${esc(itensResumo(p))}</p>` : ""}
+        ${extrasOf(p).length ? `<h3 class="sec">Extras</h3><p class="note">${esc(extrasOf(p).map(x => qtdTxt(x.qtd) + " × " + x.produto).join(", "))}</p>` : ""}
+        ${can("pedidos") ? `<button type="button" class="btn block primary" data-act="open-pedido" data-id="${esc(pid)}">Abrir o pedido completo</button>` : ""}`; }
+  };
+}
+function escalaHomeAlert() {
+  if (S.mode !== "cloud" || !S.uid || !can("escala")) return "";
+  const am = addDays(today(), 1), l = escalaItens(true).filter(x => x.dia === today() || x.dia === am);
+  if (!l.length) return "";
+  const x = l[0];
+  return `<button type="button" class="alert" data-act="nav" data-r="escala">${ic("cal")}Você está escalado ${x.dia === today() ? "hoje" : "amanhã"}: ${esc(x.tipo)} · ${esc(x.titulo)}${l.length > 1 ? ` (+${l.length - 1})` : ""}</button>`;
+}
+/* ---------- auditoria: lixeira e histórico ---------- */
+const COL_NOME = { pedidos: "Pedido", clientes: "Cliente", agenda: "Atendimento", lancamentos: "Lançamento financeiro", produtos: "Produto", cadastros: "Cadastro", contas: "Conta", tarefas: "Tarefa", leads: "Lead", movimentos: "Movimento de estoque" };
+const excluidos = () => S.data.cadastros.filter(c => c.tipo === "excluido").sort((a, b) => String(b.em).localeCompare(String(a.em)));
+const recTitulo = (col, d) => d ? [d.numero ? "Nº " + d.numero : "", d.descricao || d.nome || d.titulo || d.produto || "", d.cliente && col !== "clientes" ? cliName(d.cliente) : "", d.valorCent ? money(d.valorCent) : d.centavos ? money(d.centavos) : ""].filter(Boolean).join(" · ") : "";
+function auditCard() {
+  const n = excluidos().length;
+  return `<section class="card"><h2>Segurança dos dados</h2><p class="tip" style="margin:6px 0 10px">Pedidos não podem ser excluídos, só cancelados. Qualquer outra exclusão pede justificativa, fica registrada (quem, quando e por quê) e pode ser desfeita aqui.</p>
+    <div class="toolbar" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn" data-act="aud-lixeira">Lixeira (${n})</button><button type="button" class="btn" data-act="aud-hist">Histórico de alterações</button></div></section>`;
+}
+function shLixeira() {
+  return {
+    title: () => "Lixeira",
+    body: () => { const L = excluidos();
+      return L.length ? `<div class="list">${L.map(x => `<div class="row" style="cursor:default;align-items:flex-start"><span class="row-main"><strong>${esc(COL_NOME[x.col] || x.col)}${recTitulo(x.col, x.dados) ? ": " + esc(recTitulo(x.col, x.dados)) : ""}</strong>
+        <span class="sub">Excluído por ${esc(x.porNome || nameOf(x.por) || "—")} em ${esc(br(String(x.em).slice(0, 10)) + " " + String(x.em).slice(11, 16))}</span>${x.motivo ? `<span class="sub">Motivo: ${esc(x.motivo)}</span>` : ""}</span>
+        ${canWrite() ? `<button type="button" class="btn" data-act="aud-rest" data-id="${esc(x.id)}">Restaurar</button>` : ""}</div>`).join("")}</div>` : emptyBox("Nada foi excluído.");
+    }
+  };
+}
+async function restaurar(audId) {
+  const x = S.data.cadastros.find(c => c.id === audId); if (!x || !isAdmin()) return;
+  if (!(await ask(`Restaurar ${COL_NOME[x.col] || "registro"}${recTitulo(x.col, x.dados) ? " (" + recTitulo(x.col, x.dados) + ")" : ""}?`, "Restaurar"))) return;
+  const ok = await guard(async () => {
+    if (!S.data[x.col]) throw new Error("Tipo de registro desconhecido.");
+    if (S.data[x.col].some(r => r.id === x.recId)) throw new Error("Este registro já existe no sistema.");
+    const d = { ...x.dados, id: x.recId, log: [...(x.dados.log || []), { em: nowStamp(), por: S.uid || "", txt: `Restaurado da lixeira (excluído por ${x.porNome || nameOf(x.por) || "—"} em ${br(String(x.em).slice(0, 10))}${x.motivo ? ": " + x.motivo : ""})` }].slice(-25) };
+    await putRec(x.col, d);
+    await delRec("cadastros", audId);
+    return true;
+  });
+  if (ok) toast("Restaurado.");
+}
+function histEventos() {
+  const ev = [];
+  for (const col of ["pedidos", "clientes", "agenda", "lancamentos", "produtos", "tarefas", "leads", "cadastros"]) for (const r of S.data[col] || []) {
+    if (col === "cadastros" && ["localizacao", "excluido"].includes(r.tipo)) continue;
+    for (const l of r.log || []) ev.push({ em: l.em, por: l.por, txt: l.txt, col, r });
+  }
+  for (const m of S.data.movimentos || []) ev.push({ em: m.em, por: m.por, porNome: m.porNome, txt: `${{ entrada: "Entrada", venda: "Saída (venda)", locacao: "Saída (locação)", retorno: "Retorno", ajuste: "Ajuste" }[m.tipo] || m.tipo} de ${qtdTxt(m.qtd)} × ${prodById(m.produto)?.nome || "produto"}`, col: "movimentos", r: m });
+  for (const x of excluidos()) ev.push({ em: x.em, por: x.por, porNome: x.porNome, txt: `EXCLUIU ${COL_NOME[x.col] || x.col}${recTitulo(x.col, x.dados) ? " (" + recTitulo(x.col, x.dados) + ")" : ""}${x.motivo ? " — motivo: " + x.motivo : ""}`, col: "excluido", r: x, exc: true });
+  return ev.filter(e => e.em).sort((a, b) => String(b.em).localeCompare(String(a.em)));
+}
+function shHistGeral() {
+  return {
+    title: () => "Histórico de alterações",
+    body: () => { const all = histEventos(), quem = S.histQuem || "";
+      const pessoas = [...new Map(all.map(e => [e.por || e.porNome || "?", e.porNome || nameOf(e.por) || "—"])).entries()];
+      const q = String(S.histQ || "").toLowerCase(), so = !!S.histExc;
+      const L = all.filter(e => (!quem || (e.por || e.porNome || "?") === quem) && (!so || e.exc) && (!q || (e.txt + " " + recTitulo(e.col === "excluido" ? e.r.col : e.col, e.col === "excluido" ? e.r.dados : e.r)).toLowerCase().includes(q))).slice(0, 300);
+      return `<label for="hist-quem" style="display:grid;gap:6px;margin-bottom:10px">Pessoa<select id="hist-quem" onchange="S.histQuem=this.value;refreshSheet()"><option value="">Todos</option>${pessoas.map(([k, n]) => `<option value="${esc(k)}"${k === quem ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label>
+        <label for="hist-q" style="display:grid;gap:6px;margin-bottom:10px">Buscar<input id="hist-q" value="${esc(S.histQ || "")}" placeholder="Ex.: aluguel, Nº 1042, nome do cliente" onchange="S.histQ=this.value;refreshSheet()"></label>
+        <label style="display:flex;align-items:center;gap:10px;margin-bottom:12px"><input type="checkbox" ${so ? "checked" : ""} onchange="S.histExc=this.checked;refreshSheet()" style="width:20px;min-height:20px"> Só exclusões</label>
+        <div class="list">${L.map(e => `<div class="row" style="cursor:default"><span class="row-main"><strong${e.exc ? ' style="color:var(--late)"' : ""}>${esc(e.txt || "")}</strong><span class="sub">${esc(e.porNome || nameOf(e.por) || "—")} · ${esc(br(String(e.em).slice(0, 10)) + " " + String(e.em).slice(11, 16))}${e.col !== "excluido" && recTitulo(e.col, e.r) ? " · " + esc(COL_NOME[e.col] + ": " + recTitulo(e.col, e.r)) : ""}</span></span></div>`).join("") || emptyBox("Nada registrado ainda.")}</div>
+        <p class="tip" style="margin-top:8px">Mostra as últimas 300 alterações.</p>`;
+    }
+  };
+}
+const frotaVisto = {};
+function frotaWatch() {
+  if (!can("editarFrota") || !S.ready) return;
+  carros().forEach(c => { const st = oleoInfo(c).st, antes = frotaVisto[c.id]; frotaVisto[c.id] = st;
+    if (antes && antes !== st && (st === "vencida" || st === "perto")) toast(st === "vencida" ? `${c.nome}: precisa trocar o óleo!` : `${c.nome}: faltam ${kmTxt(oleoInfo(c).falta)} para a troca de óleo.`, st === "vencida"); });
+}
+/* ---------- frota ---------- */
+const OLEO_PADRAO = 10000, OLEO_AVISO = 500;
+const carros = () => S.data.cadastros.filter(c => c.tipo === "carro" && !c.inativo).sort((a, b) => String(a.nome).localeCompare(String(b.nome), "pt-BR"));
+const usosCarro = id => S.data.cadastros.filter(c => c.tipo === "uso-carro" && c.carro === id).sort((a, b) => String(b.saidaEm).localeCompare(String(a.saidaEm)));
+const usoAberto = id => usosCarro(id).find(u => !u.chegadaEm);
+const kmDe = n => Number.isFinite(Number(n)) && n !== "" && n != null ? Number(n) : null;
+const kmTxt = n => n == null ? "—" : Math.round(n).toLocaleString("pt-BR") + " km";
+function kmAtual(c) { const l = [kmDe(c.kmAtual), ...usosCarro(c.id).flatMap(u => [kmDe(u.kmSaida), kmDe(u.kmChegada)])].filter(x => x != null); return l.length ? Math.max(...l) : null; }
+function oleoInfo(c) {
+  const km = kmAtual(c), ult = kmDe(c.kmOleo), int = kmDe(c.intervaloOleo) || OLEO_PADRAO;
+  if (km == null || ult == null) return { prox: null, falta: null, st: "sem" };
+  const prox = ult + int, falta = prox - km;
+  return { prox, falta, st: falta <= 0 ? "vencida" : falta <= OLEO_AVISO ? "perto" : "ok" };
+}
+function oleoChip(c) {
+  const o = oleoInfo(c);
+  if (o.st === "sem") return `<span class="chip">Informe o km da última troca de óleo</span>`;
+  if (o.st === "vencida") return `<span class="chip late">Trocar o óleo! Passou ${kmTxt(-o.falta)}</span>`;
+  if (o.st === "perto") return `<span class="chip warn">Troca de óleo em ${kmTxt(o.falta)}</span>`;
+  return `<span class="chip ok">Óleo ok · próxima troca em ${kmTxt(o.prox)}</span>`;
+}
+function frotaHomeAlert() {
+  if (!can("editarFrota")) return "";
+  const l = carros().filter(c => ["vencida", "perto"].includes(oleoInfo(c).st));
+  if (!l.length) return "";
+  const venc = l.filter(c => oleoInfo(c).st === "vencida");
+  return `<button type="button" class="alert ${venc.length ? "late" : ""}" data-act="nav" data-r="frota">${ic("car")}${l.length === 1 ? `${esc(l[0].nome)}: ${venc.length ? "precisa trocar o óleo" : "troca de óleo em " + kmTxt(oleoInfo(l[0]).falta)}` : `${l.length} carros precisam de troca de óleo`}</button>`;
+}
+function viewFrota() {
+  const L = carros(), w = canWrite();
+  const card = c => {
+    const u = usoAberto(c.id), km = kmAtual(c), mine = u && u.motorista === S.uid;
+    const hist = S.frotaHist === c.id ? usosCarro(c.id).slice(0, 15) : [];
+    return `<section class="card"><div class="sec-h"><div><h2>${esc(c.nome)}</h2><span class="sub">${esc(c.detalhe || "")}${c.detalhe ? " · " : ""}${kmTxt(km)}</span></div>
+      ${can("editarFrota") && w ? `<button type="button" class="link" data-act="fr-carro" data-id="${esc(c.id)}">Editar</button>` : ""}</div>
+      <div class="chips" style="margin:8px 0">${u ? `<span class="chip warn">Em uso por ${esc(u.motoristaNome || "—")} desde ${esc(String(u.saidaEm).slice(8, 10) + "/" + String(u.saidaEm).slice(5, 7) + " " + String(u.saidaEm).slice(11, 16))}${u.destino ? " · " + esc(u.destino) : ""}</span>` : `<span class="chip ok">Livre</span>`}${oleoChip(c)}</div>
+      <div class="toolbar" style="gap:8px;flex-wrap:wrap">
+        ${w && can("frota") ? (u ? `<button type="button" class="btn ${mine ? "primary" : ""}" data-act="fr-devolver" data-id="${esc(c.id)}">${ic("check")}Devolver (km de chegada)</button>` : `<button type="button" class="btn primary" data-act="fr-pegar" data-id="${esc(c.id)}">${ic("car")}Pegar o carro (km de saída)</button>`) : ""}
+        ${w && can("editarFrota") ? `<button type="button" class="btn" data-act="fr-oleo" data-id="${esc(c.id)}">Registrar troca de óleo</button>` : ""}
+        <button type="button" class="btn" data-act="fr-hist" data-id="${esc(c.id)}">${S.frotaHist === c.id ? "Fechar histórico" : "Histórico de uso"}</button></div>
+      ${S.frotaHist === c.id ? `<div class="list" style="margin-top:10px">${hist.map(x => { const rod = kmDe(x.kmChegada) != null && kmDe(x.kmSaida) != null ? kmDe(x.kmChegada) - kmDe(x.kmSaida) : null; return `<div class="row" style="cursor:default"><span class="row-main"><strong>${esc(x.motoristaNome || "—")}</strong><span class="sub">Saída ${esc(br(String(x.saidaEm).slice(0, 10)) + " " + String(x.saidaEm).slice(11, 16))} · ${kmTxt(kmDe(x.kmSaida))}${x.chegadaEm ? ` → chegada ${esc(br(String(x.chegadaEm).slice(0, 10)) + " " + String(x.chegadaEm).slice(11, 16))} · ${kmTxt(kmDe(x.kmChegada))}` : " · ainda com o carro"}${x.destino ? " · " + esc(x.destino) : ""}</span>${x.obs ? `<span class="sub">${esc(x.obs)}</span>` : ""}</span>${rod != null ? `<span class="row-end">${kmTxt(rod)}</span>` : ""}</div>`; }).join("") || emptyBox("Nenhum uso registrado ainda.")}
+        ${(c.oleos || []).length ? `<p class="tip" style="margin-top:8px">Trocas de óleo: ${c.oleos.slice(-5).reverse().map(o => esc(br(o.dia) + " com " + kmTxt(kmDe(o.km)))).join(" · ")}</p>` : ""}</div>` : ""}
+    </section>`;
+  };
+  return `${L.length ? L.map(card).join("") : `<section class="card">${emptyBox("Nenhum carro cadastrado ainda.")}</section>`}
+    ${can("editarFrota") && w ? `<button type="button" class="btn block" data-act="fr-carro">${ic("plus")}Cadastrar carro</button>` : ""}
+    <p class="tip" style="margin-top:10px">Ao pegar o carro, informe o km do painel. Ao devolver, informe o km de chegada. O sistema avisa quando faltar ${kmTxt(OLEO_AVISO)} para a troca de óleo e quando passar do ponto.</p>`;
+}
+function shFrotaCarro(id) {
+  const c = id ? cadById(id) : { tipo: "carro", intervaloOleo: OLEO_PADRAO };
+  return {
+    form: true,
+    title: () => id ? "Editar carro" : "Cadastrar carro",
+    body: () => `<form id="sheet-form" class="form" novalidate>
+      ${fld("Carro *", "nome", c.nome, 'maxlength="60" placeholder="Ex.: Saveiro"', "wide")}
+      ${fld("Placa", "detalhe", c.detalhe, 'maxlength="20" placeholder="Ex.: ABC-1D23"')}
+      ${fld("Km atual do painel *", "kmAtual", kmAtual(c) ?? "", 'inputmode="numeric"')}
+      ${fld("Km da última troca de óleo *", "kmOleo", c.kmOleo ?? "", 'inputmode="numeric"')}
+      ${fld("Trocar o óleo a cada (km)", "intervaloOleo", c.intervaloOleo ?? OLEO_PADRAO, 'inputmode="numeric"')}
+      ${id ? `<label class="wide" style="display:flex;align-items:center;gap:10px;color:var(--ink)"><input type="checkbox" name="inativo" value="sim"${c.inativo ? " checked" : ""} style="width:20px;min-height:20px"> Carro vendido ou fora de uso</label>` : ""}</form>`,
+    foot: () => saveFoot(id ? "Salvar" : "Cadastrar"),
+    mount: w => { const f = w.querySelector("#sheet-form"); f.addEventListener("submit", async e => {
+      e.preventDefault(); const v = formVals(f), km = Number(soDig(v.kmAtual)), ko = Number(soDig(v.kmOleo)), it = Number(soDig(v.intervaloOleo)) || OLEO_PADRAO;
+      if (!v.nome) { toast("Informe o nome do carro.", true); return; }
+      if (!soDig(v.kmAtual)) { toast("Informe o km atual do painel.", true); return; }
+      if (!soDig(v.kmOleo)) { toast("Informe o km da última troca de óleo.", true); return; }
+      const ok = await guard(() => saveRec("cadastros", { ...c, tipo: "carro", nome: v.nome, detalhe: v.detalhe || "", kmAtual: km, kmOleo: ko, intervaloOleo: it, inativo: v.inativo === "sim" }, id ? "Editou o carro" : "Cadastrou o carro " + v.nome));
+      if (ok) { closeSheet(); toast(id ? "Carro atualizado." : "Carro cadastrado."); }
+    }); }
+  };
+}
+function shFrotaUso(id, devolver = false) {
+  const c = cadById(id), u = usoAberto(id), km = kmAtual(c);
+  return {
+    form: true,
+    title: () => devolver ? `Devolver ${c.nome}` : `Pegar ${c.nome}`,
+    body: () => `<form id="sheet-form" class="form" novalidate>
+      ${devolver ? `<p class="tip wide" style="margin:0">Saiu com ${esc(u?.motoristaNome || "—")} com ${kmTxt(kmDe(u?.kmSaida))}.</p>${fld("Km de chegada (painel) *", "km", "", 'inputmode="numeric" autofocus')}`
+        : `<p class="tip wide" style="margin:0">Último km registrado: ${kmTxt(km)}.</p>${fld("Km de saída (painel) *", "km", km ?? "", 'inputmode="numeric"')}${fld("Para onde / pedido", "destino", "", 'maxlength="120" placeholder="Ex.: Evento Intersolar, Pedido Nº 1042"', "wide")}`}
+      ${area("Observação", "obs", "", 2)}</form>`,
+    foot: () => saveFoot(devolver ? "Devolver carro" : "Pegar carro"),
+    mount: w => { const f = w.querySelector("#sheet-form"); f.addEventListener("submit", async e => {
+      e.preventDefault(); const v = formVals(f), n = Number(soDig(v.km));
+      if (!soDig(v.km)) { toast("Informe o km do painel.", true); return; }
+      const nome = memberOf(S.uid)?.nome || "Você";
+      if (devolver) {
+        const cur = usoAberto(id); if (!cur) { closeSheet(); return; }
+        if (n < kmDe(cur.kmSaida)) { toast(`O km de chegada não pode ser menor que o de saída (${kmTxt(kmDe(cur.kmSaida))}).`, true); return; }
+        if (n - kmDe(cur.kmSaida) > 3000 && !(await ask(`Foram ${kmTxt(n - kmDe(cur.kmSaida))} rodados. Confirma o km de chegada?`, "Confirmar"))) return;
+        const antes = oleoInfo(cadById(id)).st;
+        const ok = await guard(async () => { await saveRec("cadastros", { ...cur, kmChegada: n, chegadaEm: nowStamp(), obs: [cur.obs, v.obs].filter(Boolean).join(" · "), devolvidoPor: S.uid || "", devolvidoPorNome: nome }, `Devolveu o carro com ${kmTxt(n)}`); await saveRec("cadastros", { ...cadById(id), kmAtual: Math.max(n, kmDe(cadById(id).kmAtual) || 0) }, `Km atualizado para ${kmTxt(n)}`); return true; });
+        if (!ok) return; closeSheet();
+        const o = oleoInfo(cadById(id));
+        toast(o.st === "vencida" ? `${c.nome}: precisa trocar o óleo! Passou ${kmTxt(-o.falta)}.` : o.st === "perto" && antes !== "perto" ? `${c.nome}: faltam ${kmTxt(o.falta)} para a troca de óleo.` : `Carro devolvido. Rodou ${kmTxt(n - kmDe(cur.kmSaida))}.`, o.st === "vencida");
+      } else {
+        if (usoAberto(id)) { toast("Este carro já está em uso.", true); closeSheet(); return; }
+        if (km != null && n < km && !(await ask(`O último km registrado foi ${kmTxt(km)}. Confirma ${kmTxt(n)}?`, "Confirmar"))) return;
+        const ok = await guard(() => saveRec("cadastros", { tipo: "uso-carro", carro: id, carroNome: c.nome, motorista: S.uid || "", motoristaNome: nome, saidaEm: nowStamp(), kmSaida: n, destino: v.destino || "", obs: v.obs || "" }, `Pegou o carro ${c.nome} com ${kmTxt(n)}`));
+        if (ok) { closeSheet(); const o = oleoInfo(c); toast(o.st === "vencida" ? `Atenção: ${c.nome} está com a troca de óleo atrasada.` : "Saída registrada. Boa viagem!", o.st === "vencida"); }
+      }
+    }); }
+  };
+}
+function shFrotaOleo(id) {
+  const c = cadById(id);
+  return {
+    form: true,
+    title: () => `Troca de óleo · ${c.nome}`,
+    body: () => `<form id="sheet-form" class="form" novalidate>
+      ${fld("Km na troca *", "km", kmAtual(c) ?? "", 'inputmode="numeric"')}${fld("Data", "dia", today(), 'type="date"')}
+      ${fld("Valor (R$)", "valor", "", 'inputmode="decimal" placeholder="Opcional: lança em A pagar"')}
+      <p class="tip wide" style="margin:0">A próxima troca fica para ${kmTxt((kmAtual(c) || 0) + (kmDe(c.intervaloOleo) || OLEO_PADRAO))} (ajusta pelo km informado).</p></form>`,
+    foot: () => saveFoot("Registrar troca"),
+    mount: w => { const f = w.querySelector("#sheet-form"); f.addEventListener("submit", async e => {
+      e.preventDefault(); const v = formVals(f), n = Number(soDig(v.km)), val = v.valor ? parseMoney(v.valor) : NaN;
+      if (!soDig(v.km)) { toast("Informe o km da troca.", true); return; }
+      const ok = await guard(async () => {
+        const c2 = cadById(id);
+        await saveRec("cadastros", { ...c2, kmOleo: n, kmAtual: Math.max(n, kmAtual(c2) || 0), oleos: [...(c2.oleos || []), { km: n, dia: isoOk(v.dia) ? v.dia : today() }] }, `Trocou o óleo com ${kmTxt(n)}`);
+        if (Number.isFinite(val) && val > 0) await saveRec("lancamentos", { tipo: "despesa", descricao: `Troca de óleo · ${c2.nome}`, categoria: "Combustível e frota", centro: "", vinculo: id, contato: "", forma: "", conta: contaPadrao(), obs: "", valorCent: val, venc: isoOk(v.dia) ? v.dia : today(), pago: false, pagoEm: "", valorPagoCent: null, grupo: "", parcela: "" }, `Troca de óleo do carro ${c2.nome}`);
+        return true;
+      });
+      if (ok) { closeSheet(); toast("Troca de óleo registrada."); }
+    }); }
+  };
+}
+/* ---------- extras sem cobrança ---------- */
+const extrasOf = p => Array.isArray(p?.extras) ? p.extras : [];
+const canExtra = () => canWrite() && (can("lancar") || can("movEstoque"));
+function extrasBlock(p) {
+  const L = extrasOf(p), w = canExtra() && !isCanc(p);
+  if (!L.length && !w) return "";
+  return `<h3 class="sec">Extras sem cobrança</h3>
+    ${L.length ? `<div class="list">${L.map((x, i) => { const m = x.movId ? S.data.movimentos.find(mm => mm.id === x.movId) : null, pend = m ? pendLoc(m) : 0;
+      return `<div class="row" style="cursor:default;align-items:flex-start"><span class="row-main"><strong>${esc(qtdTxt(x.qtd))} × ${esc(x.produto)}</strong>
+        <span class="sub">${esc([x.porNome, x.em ? br(String(x.em).slice(0, 10)) : "", x.obs].filter(Boolean).join(" · "))}</span>
+        <span class="chips"><span class="chip">Sem cobrança</span>${m ? (pend > 0 ? `<span class="chip ${isoOk(m.retornoPrevisto) && m.retornoPrevisto < today() ? "late" : "warn"}">Saiu do estoque · volta ${isoOk(m.retornoPrevisto) ? br(m.retornoPrevisto).slice(0, 5) : "—"}</span>` : '<span class="chip ok">Voltou ao estoque</span>') : x.produtoId ? "" : '<span class="chip">Fora do estoque</span>'}</span></span>
+        ${w ? `<button type="button" class="icon-btn" data-act="ext-del" data-id="${esc(p.id)}" data-i="${i}" aria-label="Remover extra">${ic("x")}</button>` : ""}</div>`; }).join("")}</div>` : ""}
+    ${w ? `<button type="button" class="btn block" data-act="ext-new" data-id="${esc(p.id)}">${ic("plus")}Adicionar extra (cabo, acessório…) sem cobrança</button>` : ""}`;
+}
+function retornoDoPedido(p) { const d = itensOf(p).map(x => x.retorno).filter(isoOk).sort().pop(); return d || (isoOk(p.dataEvento) ? p.dataEvento : ""); }
+function shExtra(pid) {
+  const p = ped(pid);
+  const prods = [...S.data.produtos].sort((a, b) => String(a.nome).localeCompare(String(b.nome), "pt-BR"));
+  return {
+    form: true,
+    title: () => "Adicionar extra sem cobrança",
+    body: () => `<form id="sheet-form" class="form" novalidate>
+      <p class="tip wide" style="margin:0">Pedido Nº ${esc(p.numero)} · ${esc(cliName(p.cliente))}. O extra não muda o valor do pedido nem o financeiro. Se for cobrar algo a mais, abra um pedido novo.</p>
+      ${sel("Item do estoque", "produto", [["", "— Não está no estoque (escrever abaixo)"], ...prods.map(x => [x.id, `${x.nome} · tem ${qtdTxt(saldo(x.id))} ${x.unidade || "un"}`])], "", "", "wide")}
+      ${fld("Ou escreva o item", "livre", "", 'maxlength="120" placeholder="Ex.: cabo HDMI 10 m"', "wide")}
+      ${fld("Quantidade *", "qtd", 1, 'inputmode="decimal"')}
+      ${fld("Volta ao estoque em", "retorno", retornoDoPedido(p), 'type="date"')}
+      ${area("Observação", "obs", "", 2)}
+      <p class="tip wide" style="margin:0">Item escolhido do estoque sai do estoque agora e fica na lista de locações para voltar na data acima.</p></form>`,
+    foot: () => saveFoot("Adicionar extra"),
+    mount: w => {
+      const f = w.querySelector("#sheet-form");
+      f.addEventListener("submit", async e => {
+        e.preventDefault();
+        const v = formVals(f), pr = v.produto ? prodById(v.produto) : null, q = parseQtd(v.qtd || "1");
+        if (!pr && !v.livre) { toast("Escolha um item do estoque ou escreva o item.", true); return; }
+        if (!Number.isFinite(q)) { toast("Informe a quantidade.", true); f.elements.qtd.focus(); return; }
+        if (pr && q > saldo(pr.id)) { toast(`Só tem ${qtdTxt(saldo(pr.id))} de ${pr.nome} no estoque.`, true); return; }
+        const ok = await guard(async () => {
+          const p2 = ped(pid), nome = pr ? pr.nome : v.livre;
+          const x = { id: newId(), produto: nome, produtoId: pr ? pr.id : "", qtd: q, obs: v.obs || "", em: nowStamp(), por: S.uid || "", porNome: memberOf(S.uid)?.nome || "" };
+          if (pr) { const m = await novoMov({ tipo: "locacao", produto: pr.id, qtd: q, pedido: pid, cliente: p2.cliente, retornoPrevisto: isoOk(v.retorno) ? v.retorno : "", devolvido: 0, extra: true, obs: "Extra sem cobrança" }); x.movId = m.id; }
+          await saveRec("pedidos", { ...ped(pid), extras: [...extrasOf(ped(pid)), x] }, `Adicionou extra sem cobrança: ${qtdTxt(q)} × ${nome}`);
+          return true;
+        });
+        if (ok) { closeSheet(); toast("Extra adicionado ao pedido."); }
+      });
+    }
+  };
+}
+async function extraDel(pid, idx) {
+  const p = ped(pid), x = extrasOf(p)[idx]; if (!x || !canExtra()) return;
+  const m = x.movId ? S.data.movimentos.find(mm => mm.id === x.movId) : null, pend = m ? pendLoc(m) : 0;
+  if (!(await ask(pend > 0 ? `Remover ${x.produto} do pedido? Ele volta para o estoque.` : `Remover ${x.produto} do pedido?`, "Remover", true))) return;
+  const ok = await guard(async () => {
+    if (m && pend > 0) { await novoMov({ tipo: "retorno", produto: m.produto, qtd: pend, pedido: pid, cliente: m.cliente, ref: m.id, obs: "Extra removido do pedido" }); await putRec("movimentos", { ...m, devolvido: (Number(m.devolvido) || 0) + pend, devolvidoEm: today() }); }
+    await saveRec("pedidos", { ...ped(pid), extras: extrasOf(ped(pid)).filter((_, i) => i !== idx) }, `Removeu extra: ${x.produto}`);
+    return true;
+  });
+  if (ok) toast("Extra removido.");
+}
 /* ---------- sublocação ---------- */
 const parceiros = () => S.data.cadastros.filter(c => c.tipo === "parceiro").sort((a, b) => String(a.nome).localeCompare(String(b.nome), "pt-BR"));
 const sublocsOf = p => Array.isArray(p?.sublocacoes) ? p.sublocacoes : [];
@@ -3346,8 +3859,8 @@ function shSubloc(pid, idx) {
 async function sublocDel(pid, idx) {
   const p = ped(pid), s = sublocsOf(p)[idx]; if (!s || !can("lancar") || !canWrite()) return;
   const lx = S.data.lancamentos.find(x => x.id === s.lancId);
-  if (!(await ask(lx && !lx.pago ? "Remover esta sublocação? A conta a pagar dela também sai do financeiro." : "Remover esta sublocação do pedido?" + (lx?.pago ? " O pagamento já feito continua no financeiro." : ""), "Remover", true))) return;
-  const ok = await guard(async () => { if (lx && !lx.pago) await delRec("lancamentos", lx.id); await saveRec("pedidos", { ...p, sublocacoes: sublocsOf(p).filter((_, i) => i !== idx) }, `Removeu sublocação (${s.parceiroNome || ""})`); return true; });
+  const mot = await askMotivo(lx && !lx.pago ? "Remover esta sublocação? A conta a pagar dela também sai do financeiro." : "Remover esta sublocação do pedido?" + (lx?.pago ? " O pagamento já feito continua no financeiro." : ""), "Remover"); if (!mot) return;
+  const ok = await guard(async () => { if (lx && !lx.pago) await delRec("lancamentos", lx.id, mot); await saveRec("pedidos", { ...p, sublocacoes: sublocsOf(p).filter((_, i) => i !== idx) }, `Removeu sublocação (${s.parceiroNome || ""})`); return true; });
   if (ok) { closeAll(); openSheet(shPedido(pid)); toast("Sublocação removida."); }
 }
 async function sublocDev(pid, idx) {
@@ -3882,8 +4395,7 @@ async function doDelete(type, id) {
   if (type === "clientes" && !isAdmin()) { toast("Só o administrador pode excluir clientes.", true); return; }
   if (type === "clientes" && [...S.data.agenda, ...S.data.pedidos].some(x => x.cliente === id)) { toast("Este cliente tem pedidos ou atendimentos ligados e não pode ser excluído, para não perder o histórico.", true); return; }
   const label = { clientes: "este cliente", pedidos: "este pedido", agenda: "este agendamento" }[type];
-  if (!(await ask(`Excluir ${label}? Não dá para desfazer.`, "Excluir", true))) return;
-  if (await guard(() => delRec(type, id), "Excluído.")) closeAll();
+  if (await excluir(type, id, `Excluir ${label}?`, "Excluído. Fica guardado na Lixeira do administrador.")) closeAll();
 }
 async function setAgStatus(id, status, txt) {
   const a = ag(id); if (!a) return;
@@ -3948,7 +4460,7 @@ async function exportJson() {
 }
 
 /* ---------- documento do pedido ---------- */
-const EMPRESA_PADRAO = { nome: "VisualLoc", slogan: "Painéis de LED · Som · TV", cnpj: "", telefone: "", email: "", site: "", endereco: "", validade: "15", condicoes: "Pagamento: 50% na aprovação e 50% na instalação.\nInstalação agendada após a confirmação do pedido." };
+const EMPRESA_PADRAO = { nome: "VL", slogan: "Painéis de LED · Som · TV", cnpj: "", telefone: "", email: "", site: "", endereco: "", validade: "15", condicoes: "Pagamento: 50% na aprovação e 50% na instalação.\nInstalação agendada após a confirmação do pedido." };
 const emp = () => ({ ...EMPRESA_PADRAO, ...Object.fromEntries(Object.entries(S.empresa || {}).filter(([, v]) => v !== "" && v != null)) });
 function docHTML(p, pdf = false) {
   const c = cli(p.cliente) || {}, E = emp();
@@ -4114,6 +4626,19 @@ function ask(msg, ok = "Confirmar", danger = false) {
     $("#dlg-yes").focus();
   });
 }
+function askMotivo(msg, ok = "Excluir") {
+  return new Promise(res => {
+    const c = $("#confirm"), prev = document.activeElement;
+    c.hidden = false;
+    c.innerHTML = `<div class="scrim"></div><div class="dlg" role="alertdialog" aria-modal="true" aria-labelledby="dlg-t"><p id="dlg-t">${esc(msg)}</p><label for="dlg-mot" style="display:grid;gap:6px;font-size:14px;margin:8px 0">Justificativa (obrigatória)<textarea id="dlg-mot" rows="3" maxlength="300" placeholder="Por que está excluindo?"></textarea></label><p class="tip" style="margin:0 0 10px">Fica registrado quem excluiu, quando e por quê. O administrador pode restaurar pela Lixeira.</p><div class="dlg-a"><button type="button" class="btn" id="dlg-no">Cancelar</button><button type="button" class="btn danger" id="dlg-yes">${esc(ok)}</button></div></div>`;
+    const done = v => { c.hidden = true; c.innerHTML = ""; c.onkeydown = null; prev?.focus?.({ preventScroll: true }); res(v); };
+    $("#dlg-no").onclick = () => done(null);
+    $("#dlg-yes").onclick = () => { const v = $("#dlg-mot").value.trim(); if (v.length < 5) { toast("Escreva a justificativa (pelo menos 5 letras).", true); $("#dlg-mot").focus(); return; } done(v); };
+    c.onkeydown = e => { if (e.key === "Escape") { e.stopPropagation(); done(null); } };
+    $("#dlg-mot").focus();
+  });
+}
+async function excluir(type, id, msg, okMsg) { const m = await askMotivo(msg); if (!m) return false; return guard(() => delRec(type, id, m), okMsg); }
 let toastT;
 function toast(msg, err = false) {
   const t = $("#toast"); t.textContent = msg; t.classList.toggle("err", !!err); t.classList.add("on");
@@ -4142,6 +4667,21 @@ document.addEventListener("click", async e => {
     case "set-stage": setStage(id, el.dataset.stage); break;
     case "set-sig": setSig(id, el.dataset.v); break;
     case "est-baixa": estBaixa(id, true); break;
+    case "eq-edit": if (ped(id) && canWrite() && can("editarEscala")) openSheet(shEquipePed(id)); break;
+    case "esc-ped": if (ped(id)) openSheet(shEscalaPed(id)); break;
+    case "esc-mes": S.escMes = ymAdd(S.escMes || today().slice(0, 7), Number(el.dataset.v)); render(); break;
+    case "esc-hoje": S.escMes = today().slice(0, 7); render(); break;
+    case "esc-minha": S.escMinha = el.dataset.v === "1"; render(); break;
+    case "aud-lixeira": openSheet(shLixeira()); break;
+    case "aud-hist": openSheet(shHistGeral()); break;
+    case "aud-rest": restaurar(id); break;
+    case "fr-pegar": if (canWrite() && can("frota")) openSheet(shFrotaUso(id)); break;
+    case "fr-devolver": if (canWrite() && can("frota")) openSheet(shFrotaUso(id, true)); break;
+    case "fr-oleo": if (canWrite() && can("editarFrota")) openSheet(shFrotaOleo(id)); break;
+    case "fr-carro": if (canWrite() && can("editarFrota")) openSheet(shFrotaCarro(id || null)); break;
+    case "fr-hist": S.frotaHist = S.frotaHist === id ? "" : id; render(); break;
+    case "ext-new": if (ped(id) && canExtra()) openSheet(shExtra(id)); break;
+    case "ext-del": extraDel(id, Number(el.dataset.i)); break;
     case "sub-new": if (ped(id) && can("lancar") && canWrite()) openSheet(shSubloc(id, null)); break;
     case "sub-edit": if (ped(id) && can("lancar") && canWrite()) openSheet(shSubloc(id, Number(el.dataset.i))); break;
     case "sub-del": sublocDel(id, Number(el.dataset.i)); break;
@@ -4174,7 +4714,7 @@ document.addEventListener("click", async e => {
     case "open-tarefa": if (S.data.tarefas.some(t => t.id === id)) openSheet(shTarefa(id)); break;
     case "edit-tarefa": { const x = S.data.tarefas.find(t => t.id === id); if (x && canEditTarefa(x)) openSheet(shFormTarefa(id)); break; }
     case "toggle-tarefa": toggleTarefa(id); break;
-    case "del-tarefa": { const x = S.data.tarefas.find(t => t.id === id); if (x && canEditTarefa(x) && (await ask("Excluir esta tarefa?", "Excluir", true)) && (await guard(() => delRec("tarefas", id), "Tarefa excluída."))) closeAll(); break; }
+    case "del-tarefa": { const x = S.data.tarefas.find(t => t.id === id); if (x && canEditTarefa(x) && (await excluir("tarefas", id, "Excluir esta tarefa?", "Tarefa excluída."))) closeAll(); break; }
     case "just-list": openSheet(shJustList()); break;
     case "fin-tab": S.finTab = el.dataset.v; S.finFiltro = "todos"; S.finSel = new Set(); S.search = ""; render(); break;
     case "fin-go": S.finTab = el.dataset.v; S.finFiltro = el.dataset.f; S.finPer = "todos"; S.finSel = new Set(); render(); break;
@@ -4200,7 +4740,7 @@ document.addEventListener("click", async e => {
     case "cad-edit": if (can("editarFinanceiro") && canWrite() && cadById(id)) openSheet(shFormCad(null, id)); break;
     case "cad-open": if (can("financeiro") && cadById(id)) openSheet(shCadastro(id)); break;
     case "cad-desp": if (can("editarFinanceiro") && canWrite()) openSheet(shLanc("despesa", null, { vinculo: id })); break;
-    case "cad-del": if (isAdmin() && (await ask("Excluir este cadastro?", "Excluir", true)) && (await guard(() => delRec("cadastros", id), "Cadastro excluído."))) closeAll(); break;
+    case "cad-del": if (isAdmin() && (await excluir("cadastros", id, "Excluir este cadastro?", "Cadastro excluído."))) closeAll(); break;
     case "fin-open": if (lancById(id)) openSheet(shLancView(id)); break;
     case "fin-edit": if (can("editarFinanceiro")) openSheet(shLanc(null, id)); break;
     case "fin-baixa": if (can("editarFinanceiro")) openSheet(shBaixa(id)); break;
@@ -4208,15 +4748,15 @@ document.addEventListener("click", async e => {
     case "fin-del": {
       const x = S.data.lancamentos.find(k => k.id === id); if (!x) break;
       const grp = x.grupo ? S.data.lancamentos.filter(k => k.grupo === x.grupo && !k.pago && k.venc >= x.venc && k.id !== id) : [];
-      if (!(await ask(grp.length ? `Excluir este lançamento e também os ${grp.length} seguintes em aberto do mesmo grupo?` : "Excluir este lançamento?", "Excluir", true))) break;
-      if (await guard(async () => { await delRec("lancamentos", id); for (const k of grp) await delRec("lancamentos", k.id); }, "Excluído.")) closeAll();
+      const mot = await askMotivo(grp.length ? `Excluir este lançamento e também os ${grp.length} seguintes em aberto do mesmo grupo?` : "Excluir este lançamento?"); if (!mot) break;
+      if (await guard(async () => { await delRec("lancamentos", id, mot); for (const k of grp) await delRec("lancamentos", k.id, mot); }, "Excluído. Fica guardado na Lixeira do administrador.")) closeAll();
       break;
     }
     case "fin-transf": if (can("editarFinanceiro") && canWrite()) openSheet(shTransf()); break;
     case "fin-acc": S.finTab = "extrato"; S.finConta = id; render(); break;
     case "fin-conta-new": if (can("editarFinanceiro")) openSheet(shConta(null)); break;
     case "fin-conta-edit": if (can("editarFinanceiro")) openSheet(shConta(id)); break;
-    case "fin-conta-del": if (isAdmin() && (await ask("Excluir esta conta?", "Excluir", true)) && (await guard(() => delRec("contas", id), "Conta excluída."))) closeAll(); break;
+    case "fin-conta-del": if (isAdmin() && (await excluir("contas", id, "Excluir esta conta?", "Conta excluída."))) closeAll(); break;
     case "draft-restore": restoreDraft(); break;
     case "draft-discard": clearDraft(); renderAlertbar(); toast("Rascunho descartado."); break;
     case "hist-cli": if (cli(id)) openSheet(shHistCliente(id)); break;
@@ -4244,7 +4784,7 @@ document.addEventListener("click", async e => {
     case "open-prod": if (prodById(id)) openSheet(shProduto(id)); break;
     case "new-prod": if (can("editarProdutos")) openSheet(shFormProduto(null)); break;
     case "edit-prod": if (can("editarProdutos")) openSheet(shFormProduto(id)); break;
-    case "del-prod": if (isAdmin() && (await ask("Excluir este produto?", "Excluir", true)) && (await guard(() => delRec("produtos", id), "Produto excluído."))) closeAll(); break;
+    case "del-prod": if (isAdmin() && (await excluir("produtos", id, "Excluir este produto?", "Produto excluído."))) closeAll(); break;
     case "entrada": case "saida": case "ajuste": if (can("movEstoque") && canWrite()) openSheet(shMov(a, id)); break;
     case "retorno": if (can("movEstoque") && canWrite()) openSheet(shRetorno(id)); break;
     case "open-loc": S.estTab = "locacoes"; go("estoque"); break;
@@ -4270,7 +4810,8 @@ document.addEventListener("click", async e => {
     case "copy-inv": { const inp = $("#inv-link"); try { await navigator.clipboard.writeText(inp.value); toast("Link copiado."); } catch { inp.select(); toast("Pressione Ctrl+C para copiar."); } break; }
     case "del-inv": if (S.owner && (await ask("Cancelar este convite? O link deixa de funcionar.", "Cancelar convite", true))) { if (await guard(() => S.db.collection("convites").doc(id).delete(), "Convite cancelado.")) closeAll(); } break;
     case "perm-reset": if (canEditPerms() && (await ask("Voltar as permissões de Gerente, Vendedor, Financeiro e Técnico para o padrão?", "Voltar ao padrão"))) savePerms(Object.fromEntries(EDIT_ROLES.map(x => [x, {}])), "Permissões no padrão."); break;
-    case "logout": if (await ask("Sair da sua conta neste aparelho?", "Sair")) window.VL_LOGOUT?.(); break;
+    case "logout": if (await ask("Sair da sua conta neste aparelho?", "Sair")) { if (geoTrack()) { GEO.estado = "saiu"; await geoSave(); } window.VL_LOGOUT?.(); } break;
+    case "ag-chegada": agChegada(id); break;
     case "copy-exp": { const t = $("#exp-txt"); try { await navigator.clipboard.writeText(t.value); toast("Copiado."); } catch { t.select(); toast("Pressione Ctrl+C para copiar."); } break; }
   }
 });
@@ -4431,7 +4972,7 @@ const virouOrcamento = l => l.tipo !== "Orçamento" && outrosDoContato(l).some(x
 function waLead(l) {
   const base = waLink(l.telefone); if (!base) return "";
   const eu = memberOf(S.uid)?.nome || "";
-  const txt = `Olá${l.nome ? ", " + String(l.nome).split(" ")[0] : ""}! ${eu ? "Aqui é " + eu.split(" ")[0] + ", da " : "Aqui é da "}${emp().nome || "VisualLoc"}. Recebemos seu contato${l.tipo === "Orçamento" ? " pedindo orçamento" : ""} e já vou te ajudar.`;
+  const txt = `Olá${l.nome ? ", " + String(l.nome).split(" ")[0] : ""}! ${eu ? "Aqui é " + eu.split(" ")[0] + ", da " : "Aqui é da "}${emp().nome || "VL"}. Recebemos seu contato${l.tipo === "Orçamento" ? " pedindo orçamento" : ""} e já vou te ajudar.`;
   return base + "?text=" + encodeURIComponent(txt);
 }
 const ldChipEtapa = l => `<span class="chip ${L_TONE[lStage(l)]}">${lStage(l)}</span>`;
@@ -4933,7 +5474,7 @@ document.addEventListener("click", async e => {
     case "ld-new": if (can("editarLeads") && canWrite()) openSheet(shLeadForm(null)); break;
     case "ld-edit": if (can("editarLeads") && canWrite()) openSheet(shLeadForm(id)); break;
     case "ld-stage": setLeadStage(id, el.dataset.v, "ficha"); break;
-    case "ld-del": if (isAdmin() && (await ask("Excluir este lead? Ele some dos números do painel.", "Excluir", true)) && (await guard(() => delRec("leads", id), "Lead excluído."))) closeAll(); break;
+    case "ld-del": if (isAdmin() && (await excluir("leads", id, "Excluir este lead? Ele some dos números do painel.", "Lead excluído."))) closeAll(); break;
     case "ld-nota": {
       const t = $("#ld-nota"), txt = t?.value.trim(), l = leadById(id);
       if (!txt) { toast("Escreva a anotação.", true); t?.focus(); break; }
