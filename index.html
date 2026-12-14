@@ -197,6 +197,7 @@ svg { width: 20px; height: 20px; flex: none; }
 .lane-h small { color: var(--muted); font-weight: 600; grid-column: 1 / -1; font-variant-numeric: tabular-nums; }
 .lane-b { padding: 9px; display: grid; gap: 8px; align-content: start; flex: 1; }
 .lane-empty { color: var(--muted); font-size: 13px; text-align: center; margin: 14px 0; }
+@media (min-width: 900px) { .board { height: var(--board-h, calc(100dvh - 250px)); min-height: 420px; align-items: stretch; } .board .lane { min-height: 0; overflow: hidden; } .board .lane-h { flex: none; } .board .lane-b { overflow-y: auto; min-height: 0; overscroll-behavior: contain; } }
 .pcard { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 11px; padding: 11px 12px; display: grid; gap: 6px; cursor: pointer; box-shadow: var(--shadow); }
 .pcard[draggable="true"] { cursor: grab; }
 .pcard.dragging { opacity: .45; }
@@ -1440,6 +1441,12 @@ function renderChrome() {
   renderBell();
   if (map) { fab.dataset.target = map[0]; fab.setAttribute("aria-label", map[1]); fab.innerHTML = `${ic("plus")}<span>${map[1]}</span>`; }
 }
+function fitBoard() {
+  const bd = document.querySelector("#view .board"), m = $("#main"); if (!bd || !m) return;
+  const top = bd.getBoundingClientRect().top + (m.scrollTop || 0) + (window.scrollY || 0);
+  bd.style.setProperty("--board-h", Math.max(420, Math.round(innerHeight - top - 14)) + "px");
+}
+addEventListener("resize", () => fitBoard());
 function render() {
   checkLembretes();
   const f = document.activeElement, keep = f?.id === "q" ? [f.selectionStart, f.selectionEnd] : null;
@@ -1457,6 +1464,7 @@ function render() {
     const m2 = $("#main"); if (m2 && scr.main) m2.scrollTop = scr.main; if (scr.win) window.scrollTo(0, scr.win);
   }
   S.lastRoute = S.route;
+  fitBoard();
   refreshSheet();
 }
 const skeleton = () => `<div class="stack"><div class="skel"></div><div class="skel"></div><div class="skel" style="height:200px"></div></div>`;
@@ -5213,7 +5221,7 @@ function ldBusca(l) {
 }
 
 function ldFunil() {
-  const per = S.ldFechPer || "30", ini = per === "todos" ? "" : addDays(today(), -(Number(per) - 1));
+  const per = S.ldFechPer || "90", ini = per === "todos" ? "" : addDays(today(), -(Number(per) - 1));
   const list = (S.data.leads || []).filter(ldBusca).filter(l => L_OPEN.includes(lStage(l)) || !ini || String(l.etapaEm || l.criadoEm).slice(0, 10) >= ini);
   const parados = (S.data.leads || []).filter(l => L_OPEN.includes(lStage(l)) && horasDesde(l.etapaEm || l.criadoEm) >= L_PARADO_D * 24).length;
   const semResp = (S.data.leads || []).filter(leadSemResposta).length;
@@ -5225,21 +5233,29 @@ function ldFunil() {
   const board = `<div class="board" aria-label="Funil de leads por etapa">${L_STAGES.map(s => {
     const ls = list.filter(l => lStage(l) === s).sort(ordem);
     const tot = ls.reduce((a, l) => a + centOf(l.valorCent), 0);
-    return `<section class="lane ${L_TONE[s]}" data-llane="${esc(s)}"><header class="lane-h"><span>${s}</span><span class="cnt">${ls.length}</span>${s === "Fechado" && can("valores") ? `<small>${money(tot)}</small>` : ""}</header>
+    const perTxt = per === "todos" ? "todos" : `últimos ${per} dias`;
+    return `<section class="lane ${L_TONE[s]}" data-llane="${esc(s)}"><header class="lane-h"><span>${s}</span><span class="cnt">${ls.length}</span><small>${L_OPEN.includes(s) ? (tot && can("valores") ? money(tot) : "sem valor informado") : (s === "Fechado" && can("valores") && tot ? money(tot) + " · " : "") + perTxt}</small></header>
       <div class="lane-b">${ls.slice(0, 80).map(ldCard).join("") || `<p class="lane-empty">Nenhum lead</p>`}${ls.length > 80 ? `<p class="lane-empty">+${ls.length - 80} na lista</p>` : ""}</div></section>`;
   }).join("")}</div>`;
   const perSel = `<label class="filterline" for="ld-fech-per">Fechados e perdidos:<select id="ld-fech-per" class="ld-sel">${[["7", "últimos 7 dias"], ["30", "últimos 30 dias"], ["90", "últimos 90 dias"], ["todos", "todos"]].map(([v, t]) => `<option value="${v}"${per === v ? " selected" : ""}>${t}</option>`).join("")}</select></label>`;
-  return `${alerts.length ? `<div class="alerts">${alerts.join("")}</div>` : ""}<div class="toolbar">${perSel}<span class="tip">${can("editarLeads") && canWrite() ? "Arraste o cartão para mudar a etapa, ou abra o lead." : ""}</span></div>${board}`;
+  const abertos = (S.data.leads || []).filter(ldBusca).filter(l => L_OPEN.includes(lStage(l))).length;
+  const head = `<div class="toolbar" style="justify-content:space-between"><p style="margin:0"><b style="font-size:20px">${abertos}</b> ${abertos === 1 ? "lead em aberto" : "leads em aberto"}.${can("editarLeads") && canWrite() ? " Arraste o cartão para mudar a etapa; clique no nome para abrir a ficha." : ""}</p>${perSel}</div>
+    <div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))"><button type="button" class="kpi" data-act="ld-go-sem" style="text-align:left"><span>Sem resposta há mais de ${L_SLA_H} h</span><strong style="color:${semResp ? "var(--late)" : "inherit"}">${semResp}</strong><small>leads novos esperando</small></button><div class="kpi"><span>Parados há ${L_PARADO_D} dias ou mais</span><strong style="color:${parados ? "var(--warn)" : "inherit"}">${parados}</strong><small>em aberto sem movimento</small></div></div>`;
+  return `${head}${board}`;
 }
 function ldCard(l) {
   const drag = can("editarLeads") && canWrite() ? ' draggable="true"' : "";
   const tone = leadSemResposta(l) ? " is-late" : leadParado(l) ? " is-warn" : "";
+  const orig = [l.canal, l.comoChegou && String(l.comoChegou).toLowerCase()].filter(Boolean).join(" · ");
+  const st = lStage(l), sel = can("editarLeads") && canWrite() ? `<select class="ld-sel ld-card-sel" data-act="ld-card-sel" data-id="${esc(l.id)}" aria-label="Etapa de ${esc(lNome(l))}" style="width:100%;margin-top:6px">${L_STAGES.map(x => `<option value="${x}"${x === st ? " selected" : ""}>Etapa: ${x}</option>`).join("")}</select>` : "";
   return `<article class="lcard${tone}" tabindex="0" role="button" data-act="ld-open" data-id="${esc(l.id)}"${drag}>
-    <div class="pc-row"><strong class="pc-name">${esc(lNome(l))}</strong><span class="pc-num">${esc(fmtStamp(l.criadoEm).slice(0, 5))}</span></div>
+    <div class="pc-row"><strong class="pc-name">${esc(lNome(l))}</strong><span class="pc-num">há ${esc(tempoTxt(horasDesde(l.criadoEm)))}</span></div>
     ${l.empresa ? `<div class="sub">${esc(l.empresa)}</div>` : ""}
     ${lStage(l) === "Fechado" && can("valores") && centOf(l.valorCent) ? `<div class="pc-val">${money(l.valorCent)}</div>` : ""}
     ${l.mensagem ? `<div class="sub" style="color:var(--ink)">${esc(String(l.mensagem).slice(0, 70))}${String(l.mensagem).length > 70 ? "…" : ""}</div>` : ""}
-    <div class="chips"><span class="chip">${esc(l.tipo || "Outros")}</span>${ldChipTempo(l)}${l.responsavel ? `<span class="chip">${esc(nameOf(l.responsavel))}</span>` : ""}</div>
+    ${orig ? `<div class="sub" style="color:var(--accent)">${esc(orig)}</div>` : ""}
+    <div class="chips">${(l.tipo || "Outros") !== l.canal ? `<span class="chip">${esc(l.tipo || "Outros")}</span>` : ""}${ldChipTempo(l)}${l.responsavel ? `<span class="chip">${esc(nameOf(l.responsavel))}</span>` : ""}</div>
+    ${sel}
   </article>`;
 }
 
@@ -5726,6 +5742,7 @@ document.addEventListener("change", e => {
   else if (t.id === "ld-f-tipo") { S.ldTipo = t.value; S.ldLimit = 50; render(); }
   else if (t.id === "ld-f-orig") { S.ldOrigem = t.value; S.ldLimit = 50; render(); }
   else if (t.id === "ld-fech-per") { S.ldFechPer = t.value; render(); }
+  else if (t.classList?.contains("ld-card-sel")) { setLeadStage(t.dataset.id, t.value, "quadro").then(() => render()); }
   else if (t.id === "ld-resp") {
     const l = leadById(t.dataset.id); if (!l || !canWrite()) return;
     guard(() => saveRec("leads", { ...l, responsavel: t.value }, t.value ? `Responsável: ${nameOf(t.value)}` : "Tirou o responsável"), "Responsável salvo.");
