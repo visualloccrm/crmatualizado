@@ -370,7 +370,7 @@ progress { width: 100%; height: 10px; accent-color: var(--accent); }
 .it-extra input { width: auto !important; min-height: 38px !important; }
 .goto { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 @media (min-width: 900px) { .tab-only { display: none; } }
-.cp-row input { width: 100%; min-width: 0; border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 10px 11px; color: var(--ink); min-height: 44px; }
+.cp-row input, .cp-row select { width: 100%; min-width: 0; border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 10px 11px; color: var(--ink); min-height: 44px; }
 .it-row input { width: 100%; min-width: 0; border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 10px 11px; color: var(--ink); min-height: 44px; }
 .it-sub { font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; font-size: 14px; }
 .it-table { width: 100%; border-collapse: collapse; font-size: 14px; }
@@ -4225,7 +4225,7 @@ function itemTotals(list, opts = {}) {
   if (opts.checkStock) {
     const need = {};
     for (const x of out) need[x.produtoId] = (need[x.produtoId] || 0) + x.qtd;
-    for (const [pid, q] of Object.entries(need)) { const d = saldo(pid); if (q > d) return { ok: false, msg: `Não há estoque suficiente de "${prodNome(pid)}": tem ${qtdTxt(d)}, o pedido pede ${qtdTxt(q)}. Dê entrada no estoque ou diminua a quantidade.` }; }
+    for (const [pid, q] of Object.entries(need)) { const d = saldo(pid) + ((opts.extra || {})[pid] || 0); if (q > d) return { ok: false, msg: `Não há estoque suficiente de "${prodNome(pid)}": tem ${qtdTxt(d)}, o pedido pede ${qtdTxt(q)}. Dê entrada no estoque ou diminua a quantidade.` }; }
   }
   return { ok: true, itens: out, total: out.reduce((s, x) => s + Math.round(x.qtd * x.unitCent), 0) };
 }
@@ -4361,14 +4361,22 @@ function shFormPedido(id, preset = {}) {
         if (!ja.length && !spec.compras.length) { box.innerHTML = ""; return; }
         box.innerHTML = `<div class="cp-box" style="display:grid;gap:8px;margin-top:10px;padding:10px;border:1px dashed var(--line);border-radius:12px"><strong style="font-size:14px">Compras para este pedido</strong>
           ${ja.map(l => `<div class="sub" style="display:flex;justify-content:space-between;gap:8px"><span>${esc(l.descricao)}${l.contato ? " · " + esc(l.contato) : ""} · ${l.pago ? "pago" : "a pagar " + br(l.venc)}</span><b>${money(valorEf(l))}</b></div>`).join("")}
-          ${spec.compras.map((c, i) => `<div class="cp-row" data-i="${i}" style="display:grid;grid-template-columns:minmax(0,1.3fr) minmax(90px,1fr) 150px 40px;gap:6px;align-items:center">
-            <input data-ck="desc" placeholder="O que comprou (ex.: 8 módulos P3)" value="${esc(c.desc)}" aria-label="O que comprou" style="grid-column:1/4">
+          ${spec.compras.map((c, i) => { const pr = prodById(c.pid), q = parseQtd(c.qtd), u = parseMoney(c.unit || ""), tt = Number.isFinite(q) && Number.isFinite(u) ? Math.round(q * u) : 0; return `<div class="cp-row" data-i="${i}" style="display:grid;grid-template-columns:minmax(0,1fr) 70px minmax(90px,.8fr) 40px;gap:6px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:10px">
+            <select data-ck="pid" aria-label="Produto comprado" style="grid-column:1/4"><option value="">Outro (escrever o que comprou)</option>${[...S.data.produtos].sort((a2, b2) => String(a2.nome).localeCompare(String(b2.nome), "pt-BR")).map(pr2 => `<option value="${esc(pr2.id)}"${pr2.id === c.pid ? " selected" : ""}>${esc(pr2.nome)} · tem ${qtdTxt(saldo(pr2.id))} ${esc(pr2.unidade || "un")}</option>`).join("")}</select>
+            <button type="button" class="icon-btn" data-act="compra-del" data-i="${i}" aria-label="Remover compra" style="grid-column:4;grid-row:1">${ic("x")}</button>
+            ${pr ? "" : `<input data-ck="desc" placeholder="O que comprou (ex.: cabos, parafusos)" value="${esc(c.desc)}" aria-label="O que comprou" style="grid-column:1/4">`}
             <input data-ck="forn" placeholder="Fornecedor" value="${esc(c.forn)}" aria-label="Fornecedor">
-            <input data-ck="valor" inputmode="decimal" placeholder="Valor R$" value="${esc(c.valor)}" aria-label="Valor da compra">
-            <input data-ck="venc" type="date" value="${esc(c.venc)}" aria-label="Vencimento">
-            <button type="button" class="icon-btn" data-act="compra-del" data-i="${i}" aria-label="Remover compra" style="grid-column:4;grid-row:1">${ic("x")}</button></div>`).join("")}
-          ${spec.compras.length ? `<p class="tip" style="margin:0">Ao salvar o pedido, cada compra vai para <b>A pagar</b> no financeiro, ligada a este pedido.</p>` : ""}</div>`;
-        box.querySelectorAll(".cp-row input").forEach(inp => inp.addEventListener("input", e => { const r0 = e.target.closest(".cp-row"); spec.compras[Number(r0.dataset.i)][e.target.dataset.ck] = e.target.value; }));
+            <input data-ck="qtd" inputmode="decimal" placeholder="Qtd" value="${esc(c.qtd)}" aria-label="Quantidade comprada">
+            <input data-ck="unit" inputmode="decimal" placeholder="Valor unit. R$" value="${esc(c.unit)}" aria-label="Valor unitário da compra">
+            <span></span>
+            <input data-ck="venc" type="date" value="${esc(c.venc)}" aria-label="Vencimento" style="grid-column:1">
+            <span class="sub cp-tot" style="grid-column:2/4;text-align:right;font-weight:700">${tt ? "Total " + money(tt) : ""}${pr ? " · entra no estoque" : ""}</span></div>`; }).join("")}
+          ${spec.compras.length ? `<p class="tip" style="margin:0">Ao salvar o pedido, cada compra vai para <b>A pagar</b> no financeiro, ligada a este pedido. Produto do estoque: a quantidade <b>entra no estoque</b> e sai pelo pedido.</p>` : ""}</div>`;
+        box.querySelectorAll(".cp-row input, .cp-row select").forEach(inp => inp.addEventListener(inp.tagName === "SELECT" ? "change" : "input", e => {
+          const r0 = e.target.closest(".cp-row"), c = spec.compras[Number(r0.dataset.i)]; c[e.target.dataset.ck] = e.target.value;
+          if (e.target.dataset.ck === "pid") { const pr = prodById(c.pid); if (pr && !c.qtd) { const it = spec.itens.find(x => x.pid === pr.id); if (it) c.qtd = it.qtd; } spec.drawCompras(); return; }
+          const q = parseQtd(c.qtd), u = parseMoney(c.unit || ""), t0 = r0.querySelector(".cp-tot"); if (t0) t0.textContent = (Number.isFinite(q) && Number.isFinite(u) ? "Total " + money(Math.round(q * u)) : "") + (c.pid ? " · entra no estoque" : "");
+        }));
       };
       spec.drawCompras();
       const estVis = () => {
@@ -4442,7 +4450,8 @@ function shFormPedido(id, preset = {}) {
         const v = formVals(f);
         if (sugerido && v.numero === sugerido) v.numero = nextNumero();
         if (!v.numero) { toast("Informe o número do pedido.", true); f.elements.numero.focus(); return; }
-        const it = itemTotals(spec.itens, { checkStock: !r.estoqueBaixado && !isCanc(r) });
+        const extraCompra = {}; for (const c of spec.compras || []) { const q = parseQtd(c.qtd || "1"); if (c.pid && prodById(c.pid) && Number.isFinite(q)) extraCompra[c.pid] = (extraCompra[c.pid] || 0) + q; }
+        const it = itemTotals(spec.itens, { checkStock: !r.estoqueBaixado && !isCanc(r), extra: extraCompra });
         if (!it.ok) { toast(it.msg, true); return; }
         const c = it.total;
         const fr = v.frete ? parseMoney(v.frete) : 0, es = v.estrutura ? parseMoney(v.estrutura) : 0;
@@ -4455,11 +4464,13 @@ function shFormPedido(id, preset = {}) {
         if (!v.cliente) { toast("Escolha o cliente.", true); return; }
         const comprasOk = [];
         for (const c of spec.compras || []) {
-          if (!c.desc && !c.valor) continue;
-          const cv = parseMoney(c.valor || "");
-          if (!c.desc) { toast("Escreva o que foi comprado.", true); return; }
-          if (!Number.isFinite(cv) || cv <= 0) { toast(`Valor da compra "${c.desc}" inválido. Use o formato 1.500,00.`, true); return; }
-          comprasOk.push({ ...c, valorCent: cv, venc: isoOk(c.venc) ? c.venc : today() });
+          const pr = prodById(c.pid);
+          if (!pr && !c.desc && !c.unit) continue;
+          const nome = pr ? pr.nome : c.desc, q = parseQtd(c.qtd || "1"), u = parseMoney(c.unit || "");
+          if (!nome) { toast("Escolha o produto comprado ou escreva o que foi comprado.", true); return; }
+          if (!Number.isFinite(q)) { toast(`Quantidade da compra "${nome}" inválida.`, true); return; }
+          if (!Number.isFinite(u) || u <= 0) { toast(`Valor da compra "${nome}" inválido. Use o formato 1.500,00.`, true); return; }
+          comprasOk.push({ ...c, nome, q, pr, valorCent: Math.round(q * u), venc: isoOk(c.venc) ? c.venc : today() });
         }
         const dup = S.data.pedidos.find(p => String(p.numero) === v.numero && p.id !== id);
         if (dup && !(await ask(`Já existe o pedido Nº ${v.numero} (${cliName(dup.cliente)}). Salvar mesmo assim?`, "Salvar mesmo assim"))) return;
@@ -4494,7 +4505,13 @@ function shFormPedido(id, preset = {}) {
         const loteTxt = (id && (r.lote || "") !== rec.lote ? ` (lote: ${rec.lote || "removido"})` : "") + vendTxt;
         const saved = await guard(() => saveRec("pedidos", rec, id ? "Editou o pedido" + loteTxt : `Lançou o pedido (${money(c + fr + es + ex)})${rec.lote ? " · lote " + rec.lote : ""}`));
         if (!saved) return;
-        for (const c of comprasOk) await guard(() => saveRec("lancamentos", { tipo: "despesa", descricao: `Compra: ${c.desc} · Pedido Nº ${saved.numero}`, categoria: "Compra de material / fornecedores", centro: "", vinculo: "", contato: c.forn || "", forma: "", conta: contaPadrao(), obs: "", valorCent: c.valorCent, venc: c.venc, pago: false, pagoEm: "", valorPagoCent: null, pedido: saved.id, compraPedido: true, grupo: "", parcela: "", recorrente: false }, `Compra para o pedido Nº ${saved.numero} (${money(c.valorCent)})`));
+        for (const c of comprasOk) {
+          await guard(() => saveRec("lancamentos", { tipo: "despesa", descricao: `Compra: ${qtdTxt(c.q)}× ${c.nome} · Pedido Nº ${saved.numero}`, categoria: "Compra de material / fornecedores", centro: "", vinculo: "", contato: c.forn || "", forma: "", conta: contaPadrao(), obs: "", valorCent: c.valorCent, venc: c.venc, pago: false, pagoEm: "", valorPagoCent: null, pedido: saved.id, compraPedido: true, produto: c.pr ? c.pr.id : "", qtd: c.q, grupo: "", parcela: "", recorrente: false }, `Compra para o pedido Nº ${saved.numero} (${money(c.valorCent)})`));
+          if (c.pr && can("movEstoque")) {
+            await guard(() => novoMov({ tipo: "entrada", produto: c.pr.id, qtd: c.q, origem: `Compra para o pedido Nº ${saved.numero}${c.forn ? " · " + c.forn : ""}`, compraPedido: saved.id }));
+            if (!itensOf(saved).some(x => x.produtoId === c.pr.id)) await guard(() => novoMov({ tipo: "saida", produto: c.pr.id, qtd: c.q, pedido: saved.id, cliente: saved.cliente, origem: `Usado no pedido Nº ${saved.numero}` }));
+          }
+        }
         spec.compras = [];
         closeSheet(); toast((id ? "Pedido atualizado." : `Pedido Nº ${v.numero} lançado${v.cliente === "__novo" ? " e cliente cadastrado" : ""}.`) + (comprasOk.length ? ` ${pl(comprasOk.length, "compra enviada", "compras enviadas")} para A pagar.` : ""));
       });
@@ -4978,7 +4995,7 @@ document.addEventListener("click", async e => {
     case "export": if (can("exportar")) exportJson(); break;
     case "del-examples": delExamples(); break;
     case "paste-fill": fillFromPaste(); break;
-    case "compra-add": { const top = stack.at(-1); if (top?.drawCompras) { top.compras.push({ desc: "", forn: "", valor: "", venc: today() }); top.drawCompras(); $("#compras-box .cp-row:last-child input")?.focus(); } break; }
+    case "compra-add": { const top = stack.at(-1); if (top?.drawCompras) { top.compras.push({ pid: "", desc: "", forn: "", qtd: "", unit: "", venc: today() }); top.drawCompras(); $("#compras-box .cp-row:last-child input")?.focus(); } break; }
     case "compra-del": { const top = stack.at(-1); if (top?.drawCompras) { top.compras.splice(Number(el.dataset.i), 1); top.drawCompras(); } break; }
     case "item-add": { const top = stack.at(-1); if (top?.itens) { top.itens.push({ produto: "", qtd: "1", unit: "" }); top.drawItens(); top.sync(); $("#itens-rows .it-row:last-child input")?.focus(); } break; }
     case "item-del": { const top = stack.at(-1); if (top?.itens && top.itens.length > 1) { top.itens.splice(Number(el.dataset.i), 1); top.drawItens(); top.sync(); } break; }
