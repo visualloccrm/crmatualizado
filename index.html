@@ -1920,18 +1920,21 @@ function sugCard() {
 }
 
 /* ---------- atrasos e justificativas ---------- */
-const MOTIVOS = { falha: "Esquecemos / falha nossa", cliente: "Cliente desmarcou ou pediu para adiar", outro: "Outro motivo" };
+const MOTIVOS = { falha: "Esquecemos / falha nossa", cliente: "Cliente desmarcou ou pediu para adiar", outro: "Outro motivo", feito: "Foi feito, faltou dar baixa" };
+const ACOES_FEITO = ["fechado", "feito"];
 const agLate = a => (a.status || "Agendado") === "Agendado" && isoOk(a.dia) && (a.dia + " " + (a.hora || "23:59")) < nowStamp();
 const agNeedsJust = a => agLate(a) && a.justDia !== a.dia;
 const pedNeedsJust = p => !isCanc(p) && dleft(p) < 0 && p.justPrazo !== p.prazo;
 const canJustAg = () => canWrite() && (can("agendar") || can("concluir"));
 const canJustPed = () => canWrite() && can("pedidos") && (can("lancar") || can("etapa"));
 function pendJust() { return { ag: canJustAg() && can("agenda") ? sortAg(visAg().filter(agNeedsJust)) : [], ped: canJustPed() ? livePeds().filter(pedNeedsJust).sort(byUrgency) : [] }; }
-const motivoFields = () => `<fieldset class="wide"><legend>Por que atrasou? *</legend><div class="radios" style="flex-direction:column">${Object.entries(MOTIVOS).map(([k, t]) => `<label style="justify-content:flex-start;padding-left:14px"><input type="radio" name="motivo" value="${k}">${t}</label>`).join("")}</div></fieldset>${area("Explique o que aconteceu *", "detalhe", "", 3)}`;
+const motivoFields = () => `<fieldset class="wide" id="mot-box"><legend>Por que atrasou? *</legend><div class="radios" style="flex-direction:column">${Object.entries(MOTIVOS).filter(([k]) => k !== "feito").map(([k, t]) => `<label style="justify-content:flex-start;padding-left:14px"><input type="radio" name="motivo" value="${k}">${t}</label>`).join("")}</div></fieldset>${area("Explique o que aconteceu *", "detalhe", "", 3)}`;
 function acaoTxt(x) {
   if (x.acao === "remarcar") return `remarcado para ${br(x.novaData)}${x.novaHora ? " " + x.novaHora : ""}`;
   if (x.acao === "cancelar") return "atendimento cancelado";
   if (x.acao === "concluido") return "concluído com atraso";
+  if (x.acao === "fechado") return "visita feita · pedido fechado";
+  if (x.acao === "feito") return "feito no dia";
   if (x.acao === "prazo") return x.novaData ? `novo prazo ${br(x.novaData)}` : "prazo mantido";
   return "mantido";
 }
@@ -1960,22 +1963,25 @@ function shJustificar(kind, id) {
     body: () => {
       const r = isAg ? ag(id) : ped(id); if (!r) return gone();
       const info = isAg ? `${esc(r.tipo)} em <strong>${esc(cliName(r.cliente))}</strong>, marcado para ${br(r.dia)}${r.hora ? " às " + esc(r.hora) : ""}.` : `Pedido Nº ${esc(r.numero)} de <strong>${esc(cliName(r.cliente))}</strong>, prazo ${br(r.prazo)}.`;
-      return `<form id="sheet-form" class="form" novalidate><p class="wide" style="margin:0">${info}</p>${motivoFields()}
-        ${isAg ? `<fieldset class="wide"><legend>E agora? *</legend><div class="radios">${[["remarcar", "Remarcar"], ["cancelar", "Cancelar atendimento"], ["manter", "Manter (vamos concluir)"]].map(([k, t], i) => `<label><input type="radio" name="acao" value="${k}"${i === 0 ? " checked" : ""}>${t}</label>`).join("")}</div></fieldset>
-          <div id="remarc" class="wide form" style="grid-template-columns:1fr 1fr">${fld("Nova data *", "novaData", "", 'type="date"')}${fld("Novo horário", "novaHora", r.hora, 'type="time"')}</div>`
+      return `<form id="sheet-form" class="form" novalidate><p class="wide" style="margin:0">${info}</p>${isAg ? "" : motivoFields()}
+        ${isAg ? `<fieldset class="wide"><legend>O que aconteceu? *</legend><div class="radios">${[["fechado", "Feito · pedido fechado"], ["feito", "Feito"], ["remarcar", "Remarcar"], ["cancelar", "Cancelar atendimento"], ["manter", "Manter (vamos concluir)"]].map(([k, t]) => `<label><input type="radio" name="acao" value="${k}">${t}</label>`).join("")}</div></fieldset>
+          <div id="remarc" class="wide form" style="grid-template-columns:1fr 1fr">${fld("Nova data *", "novaData", "", 'type="date"')}${fld("Novo horário", "novaHora", r.hora, 'type="time"')}</div>${motivoFields()}`
         : `${fld("Novo prazo (se mudou)", "novaData", "", 'type="date"', "wide")}`}</form>`;
     },
     foot: () => saveFoot("Salvar justificativa"),
     mount: w => {
       const f = w.querySelector("#sheet-form"); if (!f) return;
-      const sync = () => { const rm = f.querySelector("#remarc"); if (rm) rm.hidden = (f.elements.acao?.value || "remarcar") !== "remarcar"; };
+      const sync = () => { const ac = f.elements.acao?.value || ""; const rm = f.querySelector("#remarc"); if (rm) rm.hidden = ac !== "remarcar"; const feito = ACOES_FEITO.includes(ac), mb = f.querySelector("#mot-box"); if (mb) mb.hidden = feito; const dl = f.querySelector('label[for="f-detalhe"]'); if (dl && dl.firstChild) dl.firstChild.textContent = feito ? "Observação (opcional)" : "Explique o que aconteceu *"; };
       f.addEventListener("change", sync); sync();
       f.addEventListener("submit", async e => {
         e.preventDefault();
         const r = isAg ? ag(id) : ped(id); if (!r) return;
         const v = formVals(f);
+        const feito = isAg && ACOES_FEITO.includes(v.acao);
+        if (isAg && !v.acao) { toast("Escolha o que aconteceu: feito, remarcar, cancelar ou manter.", true); return; }
+        if (feito) v.motivo = "feito";
         if (!v.motivo) { toast("Escolha o motivo do atraso.", true); return; }
-        if ((v.detalhe || "").length < 3) { toast("Explique em poucas palavras o que aconteceu.", true); f.elements.detalhe.focus(); return; }
+        if (!feito && (v.detalhe || "").length < 3) { toast("Explique em poucas palavras o que aconteceu.", true); f.elements.detalhe.focus(); return; }
         const base = { motivo: v.motivo, detalhe: v.detalhe, por: S.uid || "", porNome: memberOf(S.uid)?.nome || "", em: nowStamp() };
         let rec, txt;
         if (isAg) {
@@ -1985,7 +1991,8 @@ function shJustificar(kind, id) {
           rec = { ...r, atrasos: [...(r.atrasos || []), entry], justDia: r.dia };
           if (acao === "remarcar") { rec.dia = v.novaData; rec.hora = v.novaHora || r.hora || ""; }
           if (acao === "cancelar") rec.status = "Cancelado";
-          txt = `Justificou atraso (${MOTIVOS[v.motivo]}) e ${acaoTxt(entry)}`;
+          if (feito) { rec.status = "Concluído"; rec.concluidoEm = nowStamp(); rec.obsConclusao = v.detalhe || ""; }
+          txt = feito ? (acao === "fechado" ? "Visita feita · pedido fechado (baixa depois do dia)" : "Marcou como feito (baixa depois do dia)") : `Justificou atraso (${MOTIVOS[v.motivo]}) e ${acaoTxt(entry)}`;
         } else {
           if (v.novaData && (!isoOk(v.novaData) || v.novaData < today())) { toast("O novo prazo precisa ser hoje ou depois.", true); return; }
           const entry = { ...base, prazoPrevisto: r.prazo, acao: "prazo", novaData: v.novaData || "" };
@@ -1994,7 +2001,12 @@ function shJustificar(kind, id) {
           txt = `Justificou atraso (${MOTIVOS[v.motivo]})${v.novaData ? ", novo prazo " + br(v.novaData) : ""}`;
         }
         if (!(await guard(() => saveRec(isAg ? "agenda" : "pedidos", rec, txt)))) return;
-        closeSheet(); toast("Justificativa salva.");
+        closeSheet(); toast(feito ? "Atendimento concluído." : "Justificativa salva.");
+        if (isAg && v.acao === "fechado") {
+          const pd = rec.pedido ? ped(rec.pedido) : null;
+          if (pd && !isCanc(pd) && ["Orçamento", "Visita pendente"].includes(stageOf(pd))) { if (await ask(`Mover o pedido Nº ${pd.numero} para "Estrutura a fazer"?`, "Mover")) setStage(pd.id, "Estrutura a fazer"); }
+          else if (!pd && can("lancar") && (await ask(`Lançar agora o pedido de ${cliName(rec.cliente)}?`, "Lançar pedido"))) openSheet(shFormPedido(null, { cliente: rec.cliente }));
+        }
       });
     }
   };
@@ -2887,6 +2899,7 @@ function viewRelatorios() {
     ["Cliente desmarcou", evts.filter(x => x.motivo === "cliente").length, "var(--series-1)"],
     ["Falha nossa", evts.filter(x => x.motivo === "falha").length, "var(--late)"],
     ["Outro motivo", evts.filter(x => x.motivo === "outro").length, "var(--muted)"],
+    ["Feito, baixa atrasada", evts.filter(x => x.motivo === "feito").length, "var(--series-2)"],
     ["Sem justificativa", semJ.length, "var(--warn)"]
   ];
   const tot = cats.reduce((s, c) => s + c[1], 0);
