@@ -2242,8 +2242,8 @@ function shProduto(id) {
     foot: () => can("editarProdutos") && canWrite() && prodById(id) ? `${isAdmin() && !S.data.movimentos.some(m => m.produto === id) ? `<button type="button" class="btn danger" data-act="del-prod" data-id="${esc(id)}">Excluir</button>` : ""}<button type="button" class="btn primary" data-act="edit-prod" data-id="${esc(id)}">${ic("edit")}Editar produto</button>` : ""
   };
 }
-function shFormProduto(id) {
-  const r = id ? prodById(id) : { uso: "venda", unidade: "un" };
+function shFormProduto(id, opts = {}) {
+  const r = id ? prodById(id) : { uso: opts.uso || "venda", unidade: "un", nome: opts.nome || "" };
   return {
     form: true,
     title: () => id ? "Editar produto" : "Novo produto",
@@ -2271,6 +2271,7 @@ function shFormProduto(id) {
       if (!saved) return;
       if (!id && ini > 0) await guard(() => novoMov({ tipo: "entrada", produto: saved.id, qtd: ini, origem: "Estoque inicial" }));
       closeSheet(); toast(id ? "Produto atualizado." : "Produto cadastrado.");
+      if (!id && opts.onSaved) opts.onSaved(saved);
     })
   };
 }
@@ -4346,7 +4347,7 @@ function shFormPedido(id, preset = {}) {
       };
       const drawItens = () => {
         f.querySelector("#itens-rows").innerHTML = spec.itens.map((x, i) => { const q = parseQtd(x.qtd), u = parseMoney(x.unit); return `<div class="it-row" data-i="${i}">
-          <select aria-label="Produto ${i + 1}" data-k="pid" class="it-prod"><option value="">${S.data.produtos.length ? "Escolha o produto do estoque" : "Nenhum produto no estoque"}</option>${[...S.data.produtos].sort((a2, b2) => String(a2.nome).localeCompare(String(b2.nome), "pt-BR")).map(pr => `<option value="${esc(pr.id)}"${pr.id === x.pid ? " selected" : ""}>${esc(pr.nome)} · ${qtdTxt(saldo(pr.id))} ${esc(pr.unidade || "un")} disp.${pr.uso === "venda" ? " (só venda)" : pr.uso === "locacao" ? " (só locação)" : ""}</option>`).join("")}</select>
+          <select aria-label="Produto ${i + 1}" data-k="pid" class="it-prod"><option value="">${S.data.produtos.length ? "Escolha o produto do estoque" : "Nenhum produto no estoque"}</option>${[...S.data.produtos].sort((a2, b2) => String(a2.nome).localeCompare(String(b2.nome), "pt-BR")).map(pr => `<option value="${esc(pr.id)}"${pr.id === x.pid ? " selected" : ""}>${esc(pr.nome)} · ${qtdTxt(saldo(pr.id))} ${esc(pr.unidade || "un")} disp.${pr.uso === "venda" ? " (só venda)" : pr.uso === "locacao" ? " (só locação)" : ""}</option>`).join("")}${can("editarProdutos") ? `<option value="__novo">+ Cadastrar produto novo…</option>` : ""}</select>
           <select aria-label="Tipo ${i + 1}" data-k="modo"><option value="venda"${x.modo !== "locacao" ? " selected" : ""}>Venda</option><option value="locacao"${x.modo === "locacao" ? " selected" : ""}>Locação</option></select>
           <input aria-label="Quantidade ${i + 1}" title="Quantidade" placeholder="Qtd" data-k="qtd" value="${esc(x.qtd)}" inputmode="decimal">
           <input aria-label="Valor unitário ${i + 1}" data-k="unit" value="${esc(x.unit)}" inputmode="decimal" placeholder="Valor unitário R$" title="Valor unitário (R$)">
@@ -4377,6 +4378,16 @@ function shFormPedido(id, preset = {}) {
       f.querySelector("#itens-rows").addEventListener("input", e => {
         const row = e.target.closest(".it-row"); if (!row) return;
         const it0 = spec.itens[Number(row.dataset.i)];
+        if (e.target.dataset.k === "pid" && e.target.value === "__novo") {
+          e.target.value = it0.pid || "";
+          openSheet(shFormProduto(null, { nome: it0.pid ? "" : (it0.produto || ""), uso: it0.modo === "locacao" ? "ambos" : "venda", onSaved: pr => {
+            it0.pid = pr.id; it0.produto = pr.nome;
+            if (pr.uso === "venda") it0.modo = "venda"; else if (pr.uso === "locacao") it0.modo = "locacao";
+            const preco = it0.modo === "locacao" ? pr.precoLocacao : pr.precoVenda; if (preco && !it0.unit) it0.unit = fmtInput(preco);
+            if (spec.drawItens) { spec.drawItens(); spec.sync(); }
+          } }));
+          return;
+        }
         it0[e.target.dataset.k] = e.target.value;
         if (e.target.dataset.k === "pid" || e.target.dataset.k === "modo") {
           const pr = prodById(it0.pid);
