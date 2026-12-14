@@ -2151,8 +2151,9 @@ const locAtrasadas = () => locAtivas().filter(m => isoOk(m.retornoPrevisto) && m
 function dispHint(x) {
   const pr = prodById(x.pid);
   if (!pr) return "";
-  const d = saldo(pr.id), q = parseQtd(x.qtd);
-  return `<span class="sub"${Number.isFinite(q) && q > d ? ' style="color:var(--late);font-weight:700"' : ""}>Em estoque: ${qtdTxt(d)} ${esc(pr.unidade || "un")}${Number.isFinite(q) && q > d ? " · não tem o suficiente" : ""}</span>`;
+  const cpq = (stack.at(-1)?.compras || []).filter(c => c.pid === pr.id).reduce((a, c) => a + (parseQtd(c.qtd) || 0), 0);
+  const d = saldo(pr.id) + cpq, q = parseQtd(x.qtd);
+  return `<span class="sub"${Number.isFinite(q) && q > d ? ' style="color:var(--late);font-weight:700"' : ""}>Em estoque: ${qtdTxt(d)} ${esc(pr.unidade || "un")}${cpq ? " (com a compra)" : ""}${Number.isFinite(q) && q > d ? " · não tem o suficiente" : ""}</span>`;
 }
 const precisaBaixa = p => !isCanc(p) && !p.estoqueBaixado && itensOf(p).some(x => x.produtoId && prodById(x.produtoId));
 async function novoMov(m, txt) {
@@ -4364,17 +4365,25 @@ function shFormPedido(id, preset = {}) {
           ${spec.compras.map((c, i) => { const pr = prodById(c.pid), q = parseQtd(c.qtd), u = parseMoney(c.unit || ""), tt = Number.isFinite(q) && Number.isFinite(u) ? Math.round(q * u) : 0; return `<div class="cp-row" data-i="${i}" style="display:grid;grid-template-columns:minmax(0,1fr) 70px minmax(90px,.8fr) 40px;gap:6px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:10px">
             <select data-ck="pid" aria-label="Produto comprado" style="grid-column:1/4"><option value="">Outro (escrever o que comprou)</option>${[...S.data.produtos].sort((a2, b2) => String(a2.nome).localeCompare(String(b2.nome), "pt-BR")).map(pr2 => `<option value="${esc(pr2.id)}"${pr2.id === c.pid ? " selected" : ""}>${esc(pr2.nome)} · tem ${qtdTxt(saldo(pr2.id))} ${esc(pr2.unidade || "un")}</option>`).join("")}</select>
             <button type="button" class="icon-btn" data-act="compra-del" data-i="${i}" aria-label="Remover compra" style="grid-column:4;grid-row:1">${ic("x")}</button>
-            ${pr ? "" : `<input data-ck="desc" placeholder="O que comprou (ex.: cabos, parafusos)" value="${esc(c.desc)}" aria-label="O que comprou" style="grid-column:1/4">`}
-            <input data-ck="forn" placeholder="Fornecedor" value="${esc(c.forn)}" aria-label="Fornecedor">
-            <input data-ck="qtd" inputmode="decimal" placeholder="Qtd" value="${esc(c.qtd)}" aria-label="Quantidade comprada">
-            <input data-ck="unit" inputmode="decimal" placeholder="Valor unit. R$" value="${esc(c.unit)}" aria-label="Valor unitário da compra">
-            <span></span>
+            ${pr ? "" : `<input data-ck="desc" placeholder="O que comprou (ex.: cabos, parafusos)" value="${esc(c.desc)}" aria-label="O que comprou" style="grid-column:1/5">`}
+            <input data-ck="forn" placeholder="Fornecedor" value="${esc(c.forn)}" aria-label="Fornecedor" style="grid-column:1">
+            <input data-ck="qtd" inputmode="decimal" placeholder="Qtd" value="${esc(c.qtd)}" aria-label="Quantidade comprada" style="grid-column:2">
+            <input data-ck="unit" inputmode="decimal" placeholder="Valor unit. R$" value="${esc(c.unit)}" aria-label="Valor unitário da compra" style="grid-column:3/5">
             <input data-ck="venc" type="date" value="${esc(c.venc)}" aria-label="Vencimento" style="grid-column:1">
-            <span class="sub cp-tot" style="grid-column:2/4;text-align:right;font-weight:700">${tt ? "Total " + money(tt) : ""}${pr ? " · entra no estoque" : ""}</span></div>`; }).join("")}
+            <span class="sub cp-tot" style="grid-column:2/5;text-align:right;font-weight:700">${tt ? "Total " + money(tt) : ""}${pr ? " · entra no estoque" : ""}</span></div>`; }).join("")}
           ${spec.compras.length ? `<p class="tip" style="margin:0">Ao salvar o pedido, cada compra vai para <b>A pagar</b> no financeiro, ligada a este pedido. Produto do estoque: a quantidade <b>entra no estoque</b> e sai pelo pedido.</p>` : ""}</div>`;
         box.querySelectorAll(".cp-row input, .cp-row select").forEach(inp => inp.addEventListener(inp.tagName === "SELECT" ? "change" : "input", e => {
           const r0 = e.target.closest(".cp-row"), c = spec.compras[Number(r0.dataset.i)]; c[e.target.dataset.ck] = e.target.value;
-          if (e.target.dataset.ck === "pid") { const pr = prodById(c.pid); if (pr && !c.qtd) { const it = spec.itens.find(x => x.pid === pr.id); if (it) c.qtd = it.qtd; } spec.drawCompras(); return; }
+          if (e.target.dataset.ck === "pid") {
+            const pr = prodById(c.pid);
+            if (pr) {
+              let it = spec.itens.find(x => x.pid === pr.id);
+              if (!it) { it = spec.itens.find(x => !x.pid && !(x.unit || "").trim()); if (it) { it.pid = pr.id; it.produto = pr.nome; if (pr.uso === "locacao") it.modo = "locacao"; else if (pr.uso === "venda") it.modo = "venda"; if (c.qtd) it.qtd = c.qtd; spec.drawItens(); spec.sync(); } }
+              if (it && !c.qtd) c.qtd = it.qtd;
+            }
+            spec.drawCompras(); return;
+          }
+          if (e.target.dataset.ck === "qtd" && c.pid && spec.drawItens) spec.drawItens();
           const q = parseQtd(c.qtd), u = parseMoney(c.unit || ""), t0 = r0.querySelector(".cp-tot"); if (t0) t0.textContent = (Number.isFinite(q) && Number.isFinite(u) ? "Total " + money(Math.round(q * u)) : "") + (c.pid ? " · entra no estoque" : "");
         }));
       };
