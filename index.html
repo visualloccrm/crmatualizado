@@ -1442,6 +1442,11 @@ function renderChrome() {
   renderBell();
   if (map) { fab.dataset.target = map[0]; fab.setAttribute("aria-label", map[1]); fab.innerHTML = `${ic("plus")}<span>${map[1]}</span>`; }
 }
+document.addEventListener("focusout", e => {
+  const t = e.target; if (!t?.matches?.("input[data-money]") || !t.value.trim()) return;
+  const c = parseMoney(t.value); if (!Number.isFinite(c)) return;
+  const f = money(c); if (f !== t.value) { t.value = f; t.dispatchEvent(new Event("input", { bubbles: true })); }
+});
 function fitBoard() {
   const bd = document.querySelector("#view .board"), m = $("#main"); if (!bd || !m) return;
   const top = bd.getBoundingClientRect().top + (m.scrollTop || 0) + (window.scrollY || 0);
@@ -4368,7 +4373,7 @@ function shFormPedido(id, preset = {}) {
             ${pr ? "" : `<input data-ck="desc" placeholder="O que comprou (ex.: cabos, parafusos)" value="${esc(c.desc)}" aria-label="O que comprou" style="grid-column:1/5">`}
             <input data-ck="forn" placeholder="Fornecedor" value="${esc(c.forn)}" aria-label="Fornecedor" style="grid-column:1">
             <input data-ck="qtd" inputmode="decimal" placeholder="Qtd" value="${esc(c.qtd)}" aria-label="Quantidade comprada" style="grid-column:2">
-            <input data-ck="unit" inputmode="decimal" placeholder="Valor unit. R$" value="${esc(c.unit)}" aria-label="Valor unitário da compra" style="grid-column:3/5">
+            <input data-ck="unit" data-money inputmode="decimal" placeholder="R$ 0,00 (unitário)" value="${esc(c.unit)}" aria-label="Valor unitário da compra" style="grid-column:3/5">
             <input data-ck="venc" type="date" value="${esc(c.venc)}" aria-label="Vencimento" style="grid-column:1">
             <span class="sub cp-tot" style="grid-column:2/5;text-align:right;font-weight:700">${tt ? "Total " + money(tt) : ""}${pr ? " · entra no estoque" : ""}</span></div>`; }).join("")}
           ${spec.compras.length ? `<p class="tip" style="margin:0">Ao salvar o pedido, cada compra vai para <b>A pagar</b> no financeiro, ligada a este pedido. Produto do estoque: a quantidade <b>entra no estoque</b> e sai pelo pedido.</p>` : ""}</div>`;
@@ -4397,7 +4402,7 @@ function shFormPedido(id, preset = {}) {
           <select aria-label="Produto ${i + 1}" data-k="pid" class="it-prod"><option value="">${S.data.produtos.length ? "Escolha o produto do estoque" : "Nenhum produto no estoque"}</option>${[...S.data.produtos].sort((a2, b2) => String(a2.nome).localeCompare(String(b2.nome), "pt-BR")).map(pr => `<option value="${esc(pr.id)}"${pr.id === x.pid ? " selected" : ""}>${esc(pr.nome)} · ${qtdTxt(saldo(pr.id))} ${esc(pr.unidade || "un")} disp.${pr.uso === "venda" ? " (só venda)" : pr.uso === "locacao" ? " (só locação)" : ""}</option>`).join("")}${can("editarProdutos") ? `<option value="__novo">+ Cadastrar produto novo…</option>` : ""}</select>
           <select aria-label="Tipo ${i + 1}" data-k="modo"><option value="venda"${x.modo !== "locacao" ? " selected" : ""}>Venda</option><option value="locacao"${x.modo === "locacao" ? " selected" : ""}>Locação</option></select>
           <input aria-label="Quantidade ${i + 1}" title="Quantidade" placeholder="Qtd" data-k="qtd" value="${esc(x.qtd)}" inputmode="decimal">
-          <input aria-label="Valor unitário ${i + 1}" data-k="unit" value="${esc(x.unit)}" inputmode="decimal" placeholder="Valor unitário R$" title="Valor unitário (R$)">
+          <input aria-label="Valor unitário ${i + 1}" data-k="unit" data-money value="${esc(x.unit)}" inputmode="decimal" placeholder="R$ 0,00 (unitário)" title="Valor unitário (R$)">
           <span class="it-sub">${Number.isFinite(q) && Number.isFinite(u) ? money(Math.round(q * u)) : "—"}</span>
           <button type="button" class="icon-btn" data-act="item-del" data-i="${i}" aria-label="Remover produto ${i + 1}"${spec.itens.length === 1 ? " disabled" : ""}>${ic("x")}</button>
           <div class="it-extra">${!x.pid && x.produto ? `<span class="sub" style="color:var(--late)">Antes estava "${esc(x.produto)}". Escolha o produto do estoque.</span>` : ""}${x.modo === "locacao" ? `<label>Devolução (volta ao estoque) *<input type="date" data-k="retorno" value="${esc(x.retorno || "")}"></label>` : ""}<span class="it-disp">${dispHint(x)}</span></div></div>`; }).join("");
