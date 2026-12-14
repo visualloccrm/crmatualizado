@@ -1614,7 +1614,7 @@ function pedFiltered(useStage) {
   });
 }
 /* ---------- pedidos em locação ---------- */
-const temLoc = p => itensOf(p).some(x => x.modo === "locacao");
+const temLoc = p => p.locFixa || itensOf(p).some(x => x.modo === "locacao");
 function locInfo(p) {
   const t = today(), its = itensOf(p).filter(x => x.modo === "locacao");
   const movs = S.data.movimentos.filter(m => m.pedido === p.id && m.tipo === "locacao");
@@ -1625,14 +1625,53 @@ function locInfo(p) {
   const st = stageOf(p);
   let grupo = "fim";
   if (["Visita pendente", "Estrutura a fazer", "Instalação pendente"].includes(st) && !(fora > 0)) grupo = "sair";
-  else if (fora > 0 || (ret && ret >= t) || futuras > 0 || st === "Manutenção") grupo = "ativa";
+  else if (fora > 0 || (ret && ret >= t) || futuras > 0 || st === "Manutenção" || (p.locFixa && !(isoOk(p.locAte) && p.locAte < t))) grupo = "ativa";
   const atrasada = (fora > 0 && rets.length && rets.every(d => d < t)) || (st === "Concluído" && its.some(x => isoOk(x.retorno) && x.retorno < t) && fora > 0);
   const chips = [];
+  if (p.locFixa) chips.push(`<span class="chip s5">Locação fixa</span>`);
   if (atrasada) chips.push(`<span class="chip urg">Devolução atrasada</span>`);
   else if (ret) chips.push(`<span class="chip ${ret === t ? "warn" : "info"}">Devolução ${br(ret)}</span>`);
   if (fora > 0) chips.push(`<span class="chip s2">${qtdTxt(fora)} fora do estoque</span>`);
   if (ps.length > 1) chips.push(`<span class="chip">${pagas}/${ps.length} parcelas pagas</span>`);
   return { grupo, chips: chips.join(""), atrasada, ret };
+}
+function shLocFixa(id) {
+  return {
+    form: true,
+    title: () => "Locação fixa e valor do LED",
+    body: () => { const r = ped(id); if (!r) return gone(); return `<form id="sheet-form" class="form" novalidate><p class="wide" style="margin:0">Pedido Nº ${esc(r.numero)} · <strong>${esc(cliName(r.cliente))}</strong></p>
+      <label class="wide" style="display:flex;align-items:center;gap:10px;color:var(--ink)"><input type="checkbox" name="locFixa" value="sim"${r.locFixa ? " checked" : ""} style="width:20px;min-height:20px"> É locação fixa (o LED fica instalado no cliente)</label>
+      ${fld("Quanto pagamos no LED (R$)", "custoLed", centOf(r.custoLedCent) ? fmtInput(centOf(r.custoLedCent)) : "", 'inputmode="decimal" placeholder="0,00"')}${fld("Fim do contrato", "locAte", r.locAte || "", 'type="date"')}</form>`; },
+    foot: () => saveFoot("Salvar"),
+    mount: w => {
+      const f = w.querySelector("#sheet-form"); if (!f) return;
+      f.addEventListener("submit", async e => {
+        e.preventDefault();
+        const r = ped(id); if (!r) return; const v = formVals(f);
+        const cl = v.custoLed ? parseMoney(v.custoLed) : 0;
+        if (!Number.isFinite(cl)) { toast("Valor do LED inválido. Use o formato 25.000,00.", true); f.elements.custoLed.focus(); return; }
+        const rec = { ...r, locFixa: v.locFixa === "sim", custoLedCent: cl, locAte: isoOk(v.locAte) ? v.locAte : "" };
+        if (await guard(() => saveRec("pedidos", rec, `Locação fixa: ${rec.locFixa ? "sim" : "não"} · LED ${money(cl)}${rec.locAte ? " · até " + br(rec.locAte) : ""}`), "Salvo.")) closeSheet();
+      });
+    }
+  };
+}
+function lucroFixaBlock(p) {
+  if (!can("valores")) return "";
+  const btn = canWrite() && can("lancar") && !isCanc(p) ? `<button type="button" class="btn block" data-act="loc-fixa" data-id="${esc(p.id)}">${ic("edit")}${p.locFixa || centOf(p.custoLedCent) ? "Editar locação fixa / valor do LED" : "É locação fixa? Informar valor do LED"}</button>` : "";
+  if (!(p.locFixa || centOf(p.custoLedCent))) return temLoc(p) ? btn : "";
+  const led = centOf(p.custoLedCent), tot = centOf(p.centavos), ps = parcelasOf(p);
+  const outros = S.data.lancamentos.filter(l => l.tipo === "despesa" && l.pedido === p.id).reduce((a, l) => a + valorEf(l), 0);
+  const cp = comPct(p), com = cp ? Math.round(tot * cp / 100) : 0, ext = p.extNome ? Math.round(tot * (Number(p.extPct) || 0) / 100) : 0;
+  const lucro = tot - led - outros - com - ext;
+  const receb = ps.filter(x => x.pago).reduce((a, x) => a + centOf(x.valorCent), 0);
+  const mensal = ps.length ? Math.round(ps.reduce((a, x) => a + centOf(x.valorCent), 0) / ps.length) : 0;
+  const meses = led && mensal ? Math.ceil(led / mensal) : 0;
+  const pctRec = led ? Math.min(100, Math.round(receb * 100 / led)) : 0;
+  const linha = (t, v, cor = "") => `<div><dt>${t}</dt><dd${cor ? ` style="color:${cor};font-weight:700"` : ""}>${v}</dd></div>`;
+  return `<h3 class="sec">Lucro da locação fixa</h3>
+    <dl class="facts">${linha("Valor do contrato", money(tot))}${linha("Pagamos no LED", led ? "− " + money(led) : "Não informado")}${outros ? linha("Outras despesas do pedido", "− " + money(outros)) : ""}${com ? linha(`Comissão vendedor (${cp}%)`, "− " + money(com)) : ""}${ext ? linha(`Comissão ${esc(p.extNome)} (${p.extPct}%)`, "− " + money(ext)) : ""}${linha("Lucro do contrato", (lucro < 0 ? "− " : "") + money(Math.abs(lucro)), lucro >= 0 ? "var(--ok)" : "var(--late)")}${tot ? linha("Margem", Math.round(lucro * 100 / tot) + "%") : ""}${mensal ? linha("Mensalidade", money(mensal)) : ""}${meses ? linha("O LED se paga em", pl(meses, "mês", "meses")) : ""}${led ? linha("Já recebido", `${money(receb)} · ${pctRec}% do LED`) : ""}${isoOk(p.locAte) ? linha("Fim do contrato", br(p.locAte)) : ""}</dl>
+    ${led ? `<div class="pipe" style="height:10px;margin-top:6px" role="img" aria-label="Recuperado ${pctRec}% do valor do LED"><span style="flex:${pctRec};background:var(--ok)"></span><span style="flex:${100 - pctRec};background:var(--line)"></span></div>` : ""}${btn}`;
 }
 function pedLocacoes() {
   const L = pedFiltered(false).filter(p => temLoc(p) && stageOf(p) !== "Orçamento").map(p => ({ p, i: locInfo(p) }));
@@ -3348,6 +3387,7 @@ function shPedido(id) {
         ${canWrite() && can("agendar") && st !== "Concluído" && !canc ? `<button type="button" class="btn block" data-act="new-agenda" data-cliente="${esc(p.cliente)}" data-pedido="${esc(id)}" data-tipo="${sk}">${ic("plus")}Agendar ${sk.toLowerCase()}</button>` : ""}
         ${itensOf(p).length ? `<h3 class="sec">Produtos</h3><div class="note" style="padding:0"><table class="it-table"><thead><tr><th>Produto</th><th>Tipo</th><th class="r">Qtd</th>${can("valores") ? '<th class="r">Unit.</th><th class="r">Subtotal</th>' : ""}</tr></thead><tbody>${itensOf(p).map(x => `<tr><td>${esc(x.produto)}</td><td>${x.modo === "locacao" ? `Locação<br><span class="sub">até ${br(x.retorno)}</span>` : "Venda"}</td><td class="r">${qtdTxt(x.qtd)}</td>${can("valores") ? `<td class="r">${money(x.unitCent)}</td><td class="r">${money(Math.round(x.qtd * x.unitCent))}</td>` : ""}</tr>`).join("")}</tbody></table></div>` : ""}
         ${pagamentoBlock(p)}
+        ${lucroFixaBlock(p)}
         ${comissaoBlock(p)}
         ${equipeBlock(p)}
         ${extrasBlock(p)}
@@ -4239,6 +4279,7 @@ function shFormPedido(id, preset = {}) {
         ? sel("Vendedor *", "vendedor", [["", "Escolha o vendedor"], ...memberOptions()], r.vendedor || (id ? (r.criadoPor || "") : (S.uid || "")), isAdmin() ? "required" : "required", "wide")
         : fld("Vendedor *", "vendedorNome", r.vendedorNome || r.lancadoPor || "", 'list="vend-list" autocomplete="off" required', "wide") + `<datalist id="vend-list">${[...new Set(S.data.pedidos.map(x => x.vendedorNome || x.lancadoPor).filter(Boolean))].map(n => `<option value="${esc(n)}"></option>`).join("")}</datalist>`}
       ${can("valores") ? fld("Comissão do vendedor (%)", "comissaoPct", r.comissaoPct ?? (id ? "" : "5"), `inputmode="decimal" list="com-list" placeholder="Ex.: 5 ou 3"${r.comissaoLanc && !isAdmin() ? " readonly" : ""}`) + '<datalist id="com-list"><option value="5"></option><option value="3"></option></datalist>' + fld("Vendedor externo (se houver)", "extNome", r.extNome || "", `maxlength="80" placeholder="Nome de quem indicou / comissionado"${r.extLanc && !isAdmin() ? " readonly" : ""}`) + fld("Comissão do externo (%)", "extPct", r.extNome ? extPct(r) : 10, `inputmode="decimal"${r.extLanc && !isAdmin() ? " readonly" : ""}`) : ""}
+      ${can("valores") ? `<fieldset class="wide newcli" style="border-style:solid"><legend style="grid-column:1/-1;font-weight:700;color:var(--ink)">Locação fixa (contrato)</legend><label class="wide" style="display:flex;align-items:center;gap:10px;color:var(--ink)"><input type="checkbox" name="locFixa" value="sim"${r.locFixa ? " checked" : ""} style="width:20px;min-height:20px"> É locação fixa (o LED fica instalado no cliente)</label>${fld("Quanto pagamos no LED (R$)", "custoLed", centOf(r.custoLedCent) ? fmtInput(centOf(r.custoLedCent)) : "", 'inputmode="decimal" placeholder="0,00"')}${fld("Fim do contrato", "locAte", r.locAte || "", 'type="date"')}<p class="tip wide" style="margin:0">Com o valor do LED o pedido mostra o lucro e em quantos meses o LED se paga.</p></fieldset>` : ""}
       ${sel("Etapa", "etapa", STAGES, stageOf(r), "", "wide")}
       ${sel("Assinatura no Click Size", "assinatura", SIG, sigOf(r))}
       ${fld("Referência no Click Size", "referencia", r.referencia)}
@@ -4365,6 +4406,11 @@ function shFormPedido(id, preset = {}) {
         else pagamento = null;
         const vendTxt = id && (S.mode === "cloud" ? (r.vendedor || r.criadoPor) !== v.vendedor : (r.vendedorNome || r.lancadoPor || "") !== v.vendedorNome) ? ` (vendedor: ${S.mode === "cloud" ? nameOf(v.vendedor) : v.vendedorNome})` : "";
         const rec = { ...r, pagamento, ...(S.mode === "cloud" ? { vendedor: v.vendedor } : { vendedorNome: v.vendedorNome }), ...(v.comissaoPct !== undefined && (!r.comissaoLanc || isAdmin()) ? { comissaoPct: v.comissaoPct === "" ? "" : Math.max(0, Math.min(50, Number(String(v.comissaoPct).replace(",", ".")) || 0)) } : {}), ...(v.extNome !== undefined && (!r.extLanc || isAdmin()) ? { extNome: (v.extNome || "").trim(), extPct: v.extNome ? (v.extPct === "" ? 10 : Math.max(0, Math.min(50, Number(String(v.extPct).replace(",", ".")) || 0))) : "" } : {}), numero: v.numero, cliente: clienteId, dia: v.dia, prazo: v.prazo || "", dataMontagem: v.dataMontagem || "", dataEvento: v.dataEvento || "", centavos: c + fr + es + ex, produtoCent: c, itens: it.itens, freteCent: fr, estruturaCent: es, estruturaDesc: v.estruturaDesc || "", estruturaTam: v.estruturaTam || "", estruturaPrazo: v.estruturaPrazo || "", extraCent: ex, extraDesc: v.extraDesc || "", etapa: v.etapa, assinatura: v.assinatura, referencia: v.referencia || "", lote: v.lote || "", confirmacao: v.assinatura === "Confirmado" ? (v.confirmacao || today()) : "", descricao: v.descricao || "" };
+        if (v.custoLed !== undefined) {
+          const cl = v.custoLed ? parseMoney(v.custoLed) : 0;
+          if (!Number.isFinite(cl)) { toast("Valor do LED inválido. Use o formato 25.000,00.", true); f.elements.custoLed.focus(); return; }
+          Object.assign(rec, { locFixa: v.locFixa === "sim", custoLedCent: cl, locAte: isoOk(v.locAte) ? v.locAte : "" });
+        }
         if (rec.etapa === "Concluído" && stageOf(r) !== "Concluído") rec.concluidoEm = today();
         const loteTxt = (id && (r.lote || "") !== rec.lote ? ` (lote: ${rec.lote || "removido"})` : "") + vendTxt;
         const saved = await guard(() => saveRec("pedidos", rec, id ? "Editou o pedido" + loteTxt : `Lançou o pedido (${money(c + fr + es + ex)})${rec.lote ? " · lote " + rec.lote : ""}`));
@@ -4799,6 +4845,7 @@ document.addEventListener("click", async e => {
     case "open-agenda": if (ag(id)) openSheet(shAgenda(id)); break;
     case "open-cliente": if (!can("clientes")) break; if (cli(id)) openSheet(shCliente(id)); else toast("Cliente não encontrado.", true); break;
     case "new-pedido": case "new-agenda": case "new-cliente": handleNew(a, el.dataset); break;
+    case "loc-fixa": if (can("lancar") && ped(id)) openSheet(shLocFixa(id)); break;
     case "edit-pedido": if (can("lancar") && !isCanc(ped(id))) openSheet(shFormPedido(id)); break;
     case "cancel-ped": if (can("cancelar") && ped(id) && !isCanc(ped(id))) openSheet(shCancelarPedido(id)); break;
     case "reactivate-ped": if (isAdmin() && (await ask("Reativar este pedido? Ele volta para o quadro na etapa em que estava.", "Reativar"))) reactivatePed(id); break;
