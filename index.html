@@ -4321,7 +4321,11 @@ function shFormPedido(id, preset = {}) {
         ${fld("Tipo de estrutura", "estruturaDesc", r.estruturaDesc, 'autocomplete="off" placeholder="Ex.: suporte de parede, totem, treliça"', "wide")}
         ${fld("Extra (escreva o que é)", "extraDesc", r.extraDesc, 'autocomplete="off" placeholder="Ex.: instalação elétrica, player de conteúdo"')}
         ${fld("Valor do extra (R$)", "extra", r.extraCent ? fmtInput(centOf(r.extraCent)) : "", 'inputmode="decimal" placeholder="0,00 (opcional)"')}
-        <p class="wide" id="tot-line" style="margin:0;font-weight:700;color:var(--ink)"></p></fieldset>
+        <div class="wide" id="tot-box" style="display:grid;gap:8px;padding:12px;border-radius:12px;background:var(--accent-soft);border:1px solid color-mix(in srgb, var(--accent) 35%, var(--line))">
+          <p id="tot-line" style="margin:0;font-weight:800;font-size:18px;color:var(--ink)"></p>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><label style="display:flex;align-items:center;gap:8px;font-weight:600;color:var(--muted);font-size:13px">Arredondar para<input name="valorFinal" data-money inputmode="decimal" placeholder="R$ 0,00 (opcional)" value="${centOf(r.ajusteCent) ? esc(money(r.centavos)) : ""}" style="width:170px;min-height:40px;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:8px 10px;color:var(--ink)"></label>
+            <button type="button" class="btn" data-act="arred" data-v="baixo">Arredondar ↓</button><button type="button" class="btn" data-act="arred" data-v="cima">Arredondar ↑</button><button type="button" class="link" data-act="arred" data-v="">Sem arredondar</button></div>
+          <p id="tot-aj" class="sub" style="margin:0"></p></div></fieldset>
       ${fld("Data da montagem (início)", "dataMontagem", r.dataMontagem, 'type="date"')}
       ${fld("Data do evento (início)", "dataEvento", r.dataEvento, 'type="date"')}
       ${fld("Prazo", "prazo", r.prazo, 'type="date"')}
@@ -4342,7 +4346,7 @@ function shFormPedido(id, preset = {}) {
         <div class="wide" id="parc-rows"></div><p class="wide tip" id="parc-msg" style="margin:0"></p></fieldset>
       <div id="conf-wrap" class="wide">${fld("Data da confirmação", "confirmacao", r.confirmacao, 'type="date"', "wide")}</div>
       ${area("Descrição do pedido", "descricao", r.descricao, 4)}</form>`,
-    foot: () => saveFoot(id ? "Salvar" : "Lançar pedido"),
+    foot: () => saveFoot(id ? "Salvar" : "Lançar pedido", `<span id="foot-tot" style="margin-right:auto;font-weight:800;font-size:16px;color:var(--ink);align-self:center"></span>`),
     mount: w => {
       const f = w.querySelector("#sheet-form");
       spec.sync = () => {
@@ -4352,12 +4356,20 @@ function shFormPedido(id, preset = {}) {
         f.querySelector("#conf-wrap").hidden = !conf;
         if (conf && !f.elements.confirmacao.value) f.elements.confirmacao.value = spec.vals.confirmacao = today();
         const it = itemTotals(spec.itens);
-        const parts = [it.ok ? it.total : NaN, ...["frete", "estrutura", "extra"].map(k => { const x = f.elements[k].value.trim(); return x ? parseMoney(x) : 0; })];
-        f.querySelector("#tot-line").textContent = parts.every(Number.isFinite) ? `Total do pedido: ${money(parts.reduce((a, b) => a + b, 0))}` : "Confira os valores (use o formato 1.500,00).";
-        spec.total = parts.every(Number.isFinite) ? parts.reduce((a, b) => a + b, 0) : NaN;
+        const prodParcial = spec.itens.reduce((a, x) => { const q = parseQtd(x.qtd), u = parseMoney(x.unit || ""); return a + (Number.isFinite(q) && Number.isFinite(u) ? Math.round(q * u) : 0); }, 0);
+        const parts = [it.ok ? it.total : prodParcial, ...["frete", "estrutura", "extra"].map(k => { const x = f.elements[k].value.trim(); return x ? parseMoney(x) : 0; })];
+        const soma = parts.every(Number.isFinite) ? parts.reduce((a, b) => a + b, 0) : NaN;
+        const vfTxt = (f.elements.valorFinal?.value || "").trim(), vf = vfTxt ? parseMoney(vfTxt) : NaN;
+        const fin = Number.isFinite(vf) && vf > 0 ? vf : soma;
+        spec.soma = soma;
+        f.querySelector("#tot-line").textContent = Number.isFinite(soma) ? `Total do pedido: ${money(fin)}` : "Confira os valores (use o formato 1.500,00).";
+        const aj = f.querySelector("#tot-aj"); if (aj) aj.textContent = Number.isFinite(soma) && fin !== soma ? `Soma dos itens ${money(soma)} · ${fin < soma ? "desconto" : "acréscimo"} de ${money(Math.abs(fin - soma))} pelo arredondamento` : (vfTxt && !Number.isFinite(vf) ? "Valor de arredondamento inválido." : "");
+        spec.total = Number.isFinite(soma) ? fin : NaN;
+        const ft = document.querySelector("#foot-tot"); if (ft) ft.textContent = Number.isFinite(soma) && fin ? "Total: " + money(fin) : "";
         spec.drawParc?.();
       };
       f.addEventListener("change", e => { if (["cliente", "assinatura"].includes(e.target.name)) spec.sync(); });
+      f.addEventListener("input", e => { if (["valorFinal", "frete", "estrutura", "extra"].includes(e.target.name)) spec.sync(); });
       cnpjBind(f, "novoCnpj", { nome: "novoNome", telefone: "novoTelefone", email: "novoEmail", endereco: "novoEndereco" });
       spec.itens ||= itensIni.map(x => ({ ...x }));
       spec.compras ||= [];
@@ -4474,6 +4486,9 @@ function shFormPedido(id, preset = {}) {
         const ex = v.extra ? parseMoney(v.extra) : 0;
         if (!Number.isFinite(ex)) { toast("Valor do extra inválido. Use o formato 500,00.", true); f.elements.extra.focus(); return; }
         if (ex && !v.extraDesc) { toast("Escreva o que é o extra.", true); f.elements.extraDesc.focus(); return; }
+        const vfin = v.valorFinal ? parseMoney(v.valorFinal) : NaN;
+        if (v.valorFinal && (!Number.isFinite(vfin) || vfin <= 0)) { toast("Valor de arredondamento inválido. Use o formato 10.000,00.", true); f.elements.valorFinal.focus(); return; }
+        const finalCent = Number.isFinite(vfin) && vfin > 0 ? vfin : c + fr + es + ex;
         if (!isoOk(v.dia)) { toast("Informe a data do pedido.", true); return; }
         if (!v.cliente) { toast("Escolha o cliente.", true); return; }
         const comprasOk = [];
@@ -4503,13 +4518,13 @@ function shFormPedido(id, preset = {}) {
         if (spec.parc && spec.parc.length) {
           const ps = spec.parc.map(x => ({ venc: x.venc, valorCent: parseMoney(x.valor), pago: !!x.pago, pagoEm: x.pagoEm || "" }));
           if (ps.some(x => !isoOk(x.venc) || !Number.isFinite(x.valorCent))) { toast("Confira a data e o valor de cada parcela.", true); return; }
-          const tot = c + fr + es + ex, soma = ps.reduce((a, b) => a + b.valorCent, 0);
+          const tot = finalCent, soma = ps.reduce((a, b) => a + b.valorCent, 0);
           if (soma !== tot && !(await ask(`A soma das parcelas (${money(soma)}) é diferente do total do pedido (${money(tot)}). Salvar assim mesmo?`, "Salvar assim mesmo"))) return;
           pagamento = { forma: v.pagForma || "", intervalo: Number(v.pagInt) || 30, parcelas: ps };
         } else if (v.pagForma) pagamento = { forma: v.pagForma, intervalo: Number(v.pagInt) || 30, parcelas: [] };
         else pagamento = null;
         const vendTxt = id && (S.mode === "cloud" ? (r.vendedor || r.criadoPor) !== v.vendedor : (r.vendedorNome || r.lancadoPor || "") !== v.vendedorNome) ? ` (vendedor: ${S.mode === "cloud" ? nameOf(v.vendedor) : v.vendedorNome})` : "";
-        const rec = { ...r, pagamento, ...(S.mode === "cloud" ? { vendedor: v.vendedor } : { vendedorNome: v.vendedorNome }), ...(v.comissaoPct !== undefined && (!r.comissaoLanc || isAdmin()) ? { comissaoPct: v.comissaoPct === "" ? "" : Math.max(0, Math.min(50, Number(String(v.comissaoPct).replace(",", ".")) || 0)) } : {}), ...(v.extNome !== undefined && (!r.extLanc || isAdmin()) ? { extNome: (v.extNome || "").trim(), extPct: v.extNome ? (v.extPct === "" ? 10 : Math.max(0, Math.min(50, Number(String(v.extPct).replace(",", ".")) || 0))) : "" } : {}), numero: v.numero, cliente: clienteId, dia: v.dia, prazo: v.prazo || "", dataMontagem: v.dataMontagem || "", dataEvento: v.dataEvento || "", centavos: c + fr + es + ex, produtoCent: c, itens: it.itens, freteCent: fr, estruturaCent: es, estruturaDesc: v.estruturaDesc || "", estruturaTam: v.estruturaTam || "", estruturaPrazo: v.estruturaPrazo || "", extraCent: ex, extraDesc: v.extraDesc || "", etapa: v.etapa, assinatura: v.assinatura, referencia: v.referencia || "", lote: v.lote || "", confirmacao: v.assinatura === "Confirmado" ? (v.confirmacao || today()) : "", descricao: v.descricao || "" };
+        const rec = { ...r, pagamento, ...(S.mode === "cloud" ? { vendedor: v.vendedor } : { vendedorNome: v.vendedorNome }), ...(v.comissaoPct !== undefined && (!r.comissaoLanc || isAdmin()) ? { comissaoPct: v.comissaoPct === "" ? "" : Math.max(0, Math.min(50, Number(String(v.comissaoPct).replace(",", ".")) || 0)) } : {}), ...(v.extNome !== undefined && (!r.extLanc || isAdmin()) ? { extNome: (v.extNome || "").trim(), extPct: v.extNome ? (v.extPct === "" ? 10 : Math.max(0, Math.min(50, Number(String(v.extPct).replace(",", ".")) || 0))) : "" } : {}), numero: v.numero, cliente: clienteId, dia: v.dia, prazo: v.prazo || "", dataMontagem: v.dataMontagem || "", dataEvento: v.dataEvento || "", centavos: finalCent, ajusteCent: finalCent - (c + fr + es + ex), produtoCent: c, itens: it.itens, freteCent: fr, estruturaCent: es, estruturaDesc: v.estruturaDesc || "", estruturaTam: v.estruturaTam || "", estruturaPrazo: v.estruturaPrazo || "", extraCent: ex, extraDesc: v.extraDesc || "", etapa: v.etapa, assinatura: v.assinatura, referencia: v.referencia || "", lote: v.lote || "", confirmacao: v.assinatura === "Confirmado" ? (v.confirmacao || today()) : "", descricao: v.descricao || "" };
         if (v.custoLed !== undefined) {
           const cl = v.custoLed ? parseMoney(v.custoLed) : 0;
           if (!Number.isFinite(cl)) { toast("Valor do LED inválido. Use o formato 25.000,00.", true); f.elements.custoLed.focus(); return; }
@@ -4517,7 +4532,7 @@ function shFormPedido(id, preset = {}) {
         }
         if (rec.etapa === "Concluído" && stageOf(r) !== "Concluído") rec.concluidoEm = today();
         const loteTxt = (id && (r.lote || "") !== rec.lote ? ` (lote: ${rec.lote || "removido"})` : "") + vendTxt;
-        const saved = await guard(() => saveRec("pedidos", rec, id ? "Editou o pedido" + loteTxt : `Lançou o pedido (${money(c + fr + es + ex)})${rec.lote ? " · lote " + rec.lote : ""}`));
+        const saved = await guard(() => saveRec("pedidos", rec, id ? "Editou o pedido" + loteTxt : `Lançou o pedido (${money(finalCent)})${rec.lote ? " · lote " + rec.lote : ""}`));
         if (!saved) return;
         for (const c of comprasOk) {
           await guard(() => saveRec("lancamentos", { tipo: "despesa", descricao: `Compra: ${qtdTxt(c.q)}× ${c.nome} · Pedido Nº ${saved.numero}`, categoria: "Compra de material / fornecedores", centro: "", vinculo: "", contato: c.forn || "", forma: "", conta: contaPadrao(), obs: "", valorCent: c.valorCent, venc: c.venc, pago: false, pagoEm: "", valorPagoCent: null, pedido: saved.id, compraPedido: true, produto: c.pr ? c.pr.id : "", qtd: c.q, grupo: "", parcela: "", recorrente: false }, `Compra para o pedido Nº ${saved.numero} (${money(c.valorCent)})`));
@@ -4785,6 +4800,7 @@ function docHTML(p, pdf = false) {
       <table class="d-items"><thead><tr><th>Item</th><th>Descrição</th><th class="r">Qtd</th><th class="r">Valor</th></tr></thead>
         <tbody>${items.map(([t, d, v, q], i) => `<tr><td><span class="n">${String(i + 1).padStart(2, "0")}</span>${esc(t)}</td><td class="d-desc">${esc(d) || "—"}</td><td class="r" style="padding-right:18px">${qtdTxt(q)}</td><td class="r">${money(v)}</td></tr>`).join("")}</tbody></table>
       <div class="d-sum"><div>${items.length > 1 ? items.map(([t, , v, q]) => `<p><span>${esc(t)}</span><span>${money(v)}</span></p>`).join("") : ""}
+        ${centOf(p.ajusteCent) ? `<p><span>${centOf(p.ajusteCent) < 0 ? "Desconto" : "Acréscimo"} (arredondamento)</span><span>${centOf(p.ajusteCent) < 0 ? "− " : ""}${money(Math.abs(centOf(p.ajusteCent)))}</span></p>` : ""}
         <div class="d-total"><span>TOTAL</span><strong>${money(p.centavos)}</strong></div></div></div>
       ${parcelasOf(p).length || p.pagamento?.forma ? `<section class="d-cond"><span class="d-k">Pagamento</span><p><strong>${esc(pagResumo(p))}</strong>${parcelasOf(p).length > 1 ? "\n" + parcelasOf(p).map((x, i) => `${i + 1}ª parcela: ${money(x.valorCent)} em ${br(x.venc)}`).join("\n") : ""}</p></section>` : ""}
       ${E.condicoes ? `<section class="d-cond"><span class="d-k">Condições</span><p>${esc(E.condicoes)}</p></section>` : ""}
@@ -4799,6 +4815,7 @@ function resumoPedido(p) {
   if (centOf(p.estruturaCent)) linhas.push(`Estrutura${p.estruturaDesc ? " (" + p.estruturaDesc + ")" : ""}: ${money(p.estruturaCent)}`);
   if (centOf(p.freteCent)) linhas.push(`Frete: ${money(p.freteCent)}`);
   if (centOf(p.extraCent)) linhas.push(`${p.extraDesc || "Extra"}: ${money(p.extraCent)}`);
+  if (centOf(p.ajusteCent)) linhas.push(`${centOf(p.ajusteCent) < 0 ? "Desconto" : "Acréscimo"}: ${money(Math.abs(centOf(p.ajusteCent)))}`);
   linhas.push(`*Total: ${money(p.centavos)}*`);
   if (pagResumo(p)) linhas.push(`Pagamento: ${pagResumo(p)}`);
   if (isoOk(p.prazo)) linhas.push(`Entrega / instalação: ${br(p.prazo)}`);
@@ -5009,6 +5026,19 @@ document.addEventListener("click", async e => {
     case "export": if (can("exportar")) exportJson(); break;
     case "del-examples": delExamples(); break;
     case "paste-fill": fillFromPaste(); break;
+    case "arred": {
+      const top = stack.at(-1), f = $("#sheet-form"); if (!top?.sync || !f?.elements.valorFinal) break;
+      const inp = f.elements.valorFinal;
+      if (!el.dataset.v) inp.value = "";
+      else { const sm = top.soma; if (!Number.isFinite(sm) || sm <= 0) { toast("Preencha os valores do pedido primeiro.", true); break; }
+        const reais = sm / 100, passo = reais >= 10000 ? 100 : reais >= 1000 ? 50 : 10;
+        let alvo = (el.dataset.v === "baixo" ? Math.floor(reais / passo) : Math.ceil(reais / passo)) * passo;
+        if (alvo * 100 === sm) alvo = el.dataset.v === "baixo" ? alvo - passo : alvo + passo;
+        if (alvo <= 0) alvo = passo;
+        inp.value = money(alvo * 100); }
+      top.vals = { ...(top.vals || {}), valorFinal: inp.value };
+      top.sync(); break;
+    }
     case "compra-add": { const top = stack.at(-1); if (top?.drawCompras) { top.compras.push({ pid: "", desc: "", forn: "", qtd: "", unit: "", venc: today() }); top.drawCompras(); $("#compras-box .cp-row:last-child input")?.focus(); } break; }
     case "compra-del": { const top = stack.at(-1); if (top?.drawCompras) { top.compras.splice(Number(el.dataset.i), 1); top.drawCompras(); } break; }
     case "item-add": { const top = stack.at(-1); if (top?.itens) { top.itens.push({ produto: "", qtd: "1", unit: "" }); top.drawItens(); top.sync(); $("#itens-rows .it-row:last-child input")?.focus(); } break; }
