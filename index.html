@@ -1444,7 +1444,10 @@ function renderChrome() {
 function fitBoard() {
   const bd = document.querySelector("#view .board"), m = $("#main"); if (!bd || !m) return;
   const top = bd.getBoundingClientRect().top + (m.scrollTop || 0) + (window.scrollY || 0);
-  bd.style.setProperty("--board-h", Math.max(420, Math.round(innerHeight - top - 14)) + "px");
+  let h = Math.max(420, Math.round(innerHeight - top - 14));
+  bd.style.setProperty("--board-h", h + "px");
+  const extra = m.scrollHeight - m.clientHeight;
+  if (extra > 0 && h > 420) bd.style.setProperty("--board-h", Math.max(420, h - extra) + "px");
 }
 addEventListener("resize", () => fitBoard());
 function render() {
