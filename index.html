@@ -1613,7 +1613,41 @@ function pedFiltered(useStage) {
     return true;
   });
 }
+/* ---------- pedidos em locação ---------- */
+const temLoc = p => itensOf(p).some(x => x.modo === "locacao");
+function locInfo(p) {
+  const t = today(), its = itensOf(p).filter(x => x.modo === "locacao");
+  const movs = S.data.movimentos.filter(m => m.pedido === p.id && m.tipo === "locacao");
+  const fora = movs.reduce((a, m) => a + pendLoc(m), 0);
+  const rets = [p.locAte, ...its.map(x => x.retorno), ...movs.filter(m => pendLoc(m) > 0).map(m => m.retornoPrevisto)].filter(isoOk).sort();
+  const ret = rets.find(d => d >= t) || rets.at(-1) || "";
+  const ps = parcelasOf(p), futuras = ps.filter(x => !x.pago && x.venc >= t).length, pagas = ps.filter(x => x.pago).length;
+  const st = stageOf(p);
+  let grupo = "fim";
+  if (["Visita pendente", "Estrutura a fazer", "Instalação pendente"].includes(st) && !(fora > 0)) grupo = "sair";
+  else if (fora > 0 || (ret && ret >= t) || futuras > 0 || st === "Manutenção") grupo = "ativa";
+  const atrasada = (fora > 0 && rets.length && rets.every(d => d < t)) || (st === "Concluído" && its.some(x => isoOk(x.retorno) && x.retorno < t) && fora > 0);
+  const chips = [];
+  if (atrasada) chips.push(`<span class="chip urg">Devolução atrasada</span>`);
+  else if (ret) chips.push(`<span class="chip ${ret === t ? "warn" : "info"}">Devolução ${br(ret)}</span>`);
+  if (fora > 0) chips.push(`<span class="chip s2">${qtdTxt(fora)} fora do estoque</span>`);
+  if (ps.length > 1) chips.push(`<span class="chip">${pagas}/${ps.length} parcelas pagas</span>`);
+  return { grupo, chips: chips.join(""), atrasada, ret };
+}
+function pedLocacoes() {
+  const L = pedFiltered(false).filter(p => temLoc(p) && stageOf(p) !== "Orçamento").map(p => ({ p, i: locInfo(p) }));
+  const row = o => pedRow(o.p).replace('<span class="chips">', `<span class="chips">${o.i.chips}`);
+  const by = g => L.filter(o => o.i.grupo === g);
+  const at = by("ativa").sort((a, b) => (b.i.atrasada - a.i.atrasada) || String(a.i.ret || "9").localeCompare(String(b.i.ret || "9")));
+  const sa = by("sair").sort((a, b) => byUrgency(a.p, b.p)), fi = by("fim").sort((a, b) => String(b.p.dataMontagem || b.p.dia).localeCompare(String(a.p.dataMontagem || a.p.dia)));
+  const tot = l => can("valores") ? ` · ${money(l.reduce((a, o) => a + (Number(o.p.centavos) || 0), 0))}` : "";
+  return `<p class="tip">Pedidos fechados que têm produto em <b>locação</b>. "Em locação agora" = equipamento fora, devolução ainda por vir ou parcelas da locação em aberto.</p>
+    <section class="card"><div class="sec-h"><h2>Em locação agora · ${at.length}</h2><span class="sub">${tot(at).slice(3)}</span></div><div class="list">${at.map(row).join("") || emptyBox("Nenhum pedido em locação no momento.")}</div></section>
+    <section class="card"><div class="sec-h"><h2>Vão sair (fechados, ainda não instalados) · ${sa.length}</h2><span class="sub">${tot(sa).slice(3)}</span></div><div class="list">${sa.map(row).join("") || emptyBox("Nenhum.")}</div></section>
+    <details class="card"><summary style="cursor:pointer;font-weight:700">Locações encerradas · ${fi.length}</summary><div class="list" style="margin-top:10px">${fi.slice(0, 200).map(row).join("") || emptyBox("Nenhuma.")}</div></details>`;
+}
 function pedResults() {
+  if (S.pedidosView === "locacao") return pedLocacoes();
   if (S.pedidosView === "quadro") {
     const list = pedFiltered(false);
     return `<div class="board" aria-label="Quadro de pedidos por etapa">${STAGES.map(s => {
@@ -1630,7 +1664,7 @@ function pedResults() {
 }
 function viewPedidos() {
   return `<div class="toolbar">
-      <div class="seg" role="group" aria-label="Exibição"><button type="button" data-act="pmode" data-v="quadro" aria-pressed="${S.pedidosView === "quadro"}">Quadro</button><button type="button" data-act="pmode" data-v="lista" aria-pressed="${S.pedidosView === "lista"}">Lista</button></div>
+      <div class="seg" role="group" aria-label="Exibição"><button type="button" data-act="pmode" data-v="quadro" aria-pressed="${S.pedidosView === "quadro"}">Quadro</button><button type="button" data-act="pmode" data-v="lista" aria-pressed="${S.pedidosView === "lista"}">Lista</button><button type="button" data-act="pmode" data-v="locacao" aria-pressed="${S.pedidosView === "locacao"}">Em locação</button></div>
       <label class="search" for="q">${ic("search")}<input id="q" type="search" placeholder="Buscar cliente, nº do pedido, lote ou descrição" value="${esc(S.search)}" autocomplete="off"></label>
       ${(() => { const vs = [...new Map(S.data.pedidos.filter(vendKey).map(p => [vendKey(p), vendName(p)])).entries()].sort((a, b) => a[1].localeCompare(b[1], "pt-BR")); return vs.length ? `<label class="search" for="vend-f" style="flex:0 1 240px;min-width:180px">Vendedor<select id="vend-f" style="border:0;background:none;padding:10px 0;width:100%;color:var(--ink)"><option value="">Todos</option>${vs.map(([k, n]) => `<option value="${esc(k)}"${S.vendFilter === k ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label>` : ""; })()}
     </div>
