@@ -1443,6 +1443,7 @@ function renderChrome() {
 function render() {
   checkLembretes();
   const f = document.activeElement, keep = f?.id === "q" ? [f.selectionStart, f.selectionEnd] : null;
+  const mainEl = $("#main"), scr = { route: S.route, main: mainEl?.scrollTop || 0, win: window.scrollY || 0, inner: [...document.querySelectorAll("#view .board, #view .lane-b, #view .list, #view [style*=overflow]")].map(e => [e.scrollTop, e.scrollLeft]), open: [...document.querySelectorAll("#view details")].map(d => d.open) };
   renderChrome();
   document.documentElement.classList.remove("fin-claro");
   const v = { inicio: viewHome, leads: viewLeads, pedidos: viewPedidos, agenda: viewAgenda, tarefas: viewTarefas, estoque: viewEstoque, financeiro: viewFinanceiro, relatorios: viewRelatorios, clientes: viewClientes, escala: viewEscala, frota: viewFrota, equipe: viewEquipe, mais: viewMais }[S.route] || viewHome;
@@ -1450,6 +1451,12 @@ function render() {
   if (S.ready && S.route === "equipe") eqMapInit();
   geoWatchAlerts(); frotaWatch();
   if (keep && $("#q")) { const q = $("#q"); q.focus(); try { q.setSelectionRange(...keep); } catch {} }
+  if (S.ready && scr.route === S.route && S.lastRoute === S.route) {
+    const ds = [...document.querySelectorAll("#view details")]; scr.open.forEach((o, i) => { if (ds[i] && o) ds[i].open = true; });
+    const ins = [...document.querySelectorAll("#view .board, #view .lane-b, #view .list, #view [style*=overflow]")]; scr.inner.forEach(([t, l], i) => { if (ins[i] && (t || l)) { ins[i].scrollTop = t; ins[i].scrollLeft = l; } });
+    const m2 = $("#main"); if (m2 && scr.main) m2.scrollTop = scr.main; if (scr.win) window.scrollTo(0, scr.win);
+  }
+  S.lastRoute = S.route;
   refreshSheet();
 }
 const skeleton = () => `<div class="stack"><div class="skel"></div><div class="skel"></div><div class="skel" style="height:200px"></div></div>`;
