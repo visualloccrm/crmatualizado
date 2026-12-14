@@ -1680,6 +1680,15 @@ function lucroFixaBlock(p) {
     <dl class="facts">${linha("Valor do contrato", money(tot))}${linha("Pagamos no LED", led ? "− " + money(led) : "Não informado")}${outros ? linha("Outras despesas do pedido", "− " + money(outros)) : ""}${com ? linha(`Comissão vendedor (${cp}%)`, "− " + money(com)) : ""}${ext ? linha(`Comissão ${esc(p.extNome)} (${p.extPct}%)`, "− " + money(ext)) : ""}${linha("Lucro do contrato", (lucro < 0 ? "− " : "") + money(Math.abs(lucro)), lucro >= 0 ? "var(--ok)" : "var(--late)")}${tot ? linha("Margem", Math.round(lucro * 100 / tot) + "%") : ""}${mensal ? linha("Mensalidade", money(mensal)) : ""}${meses ? linha("O LED se paga em", pl(meses, "mês", "meses")) : ""}${led ? linha("Já recebido", `${money(receb)} · ${pctRec}% do LED`) : ""}${isoOk(p.locAte) ? linha("Fim do contrato", br(p.locAte)) : ""}</dl>
     ${led ? `<div class="pipe" style="height:10px;margin-top:6px" role="img" aria-label="Recuperado ${pctRec}% do valor do LED"><span style="flex:${pctRec};background:var(--ok)"></span><span style="flex:${100 - pctRec};background:var(--line)"></span></div>` : ""}${btn}`;
 }
+const finalizado = p => !isCanc(p) && stageOf(p) === "Concluído" && !(temLoc(p) && locInfo(p).grupo === "ativa");
+const recemFinalizado = p => isoOk(String(p.concluidoEm || "").slice(0, 10)) && diffDays(today(), String(p.concluidoEm).slice(0, 10)) <= 7;
+function pedFinalizados() {
+  const dFin = p => [p.concluidoEm, p.dataMontagem, p.dataEvento, p.dia].map(x => String(x || "").slice(0, 10)).find(isoOk) || "";
+  const L = pedFiltered(false).filter(finalizado).sort((a, b) => dFin(b).localeCompare(dFin(a)));
+  const grupos = {}; L.forEach(p => { const m = ymOf(dFin(p)) || "sem data"; (grupos[m] = grupos[m] || []).push(p); });
+  return `<p class="tip">Pedidos prontos (concluídos) e locações já devolvidas. Eles saem do quadro e ficam guardados aqui. ${pl(L.length, "pedido", "pedidos")}.</p>
+    ${Object.entries(grupos).map(([m, ps]) => `<section class="card"><div class="sec-h"><h2 class="cap">${m === "sem data" ? "Sem data" : ymLabel(m)} · ${ps.length}</h2>${can("valores") ? `<span class="sub">${money(ps.reduce((a, p) => a + (Number(p.centavos) || 0), 0))}</span>` : ""}</div><div class="list">${ps.map(p => pedRow(p)).join("")}</div></section>`).join("") || emptyBox("Nenhum pedido finalizado.")}`;
+}
 function pedLocacoes() {
   const L = pedFiltered(false).filter(p => temLoc(p) && stageOf(p) !== "Orçamento").map(p => ({ p, i: locInfo(p) }));
   const row = o => pedRow(o.p).replace('<span class="chips">', `<span class="chips">${o.i.chips}`);
@@ -1694,23 +1703,26 @@ function pedLocacoes() {
 }
 function pedResults() {
   if (S.pedidosView === "locacao") return pedLocacoes();
+  if (S.pedidosView === "final") return pedFinalizados();
+  const nFin = pedFiltered(false).filter(finalizado).length;
+  const finBtn = nFin ? `<button type="button" class="link" data-act="pmode" data-v="final">Ver ${pl(nFin, "pedido finalizado", "pedidos finalizados")} →</button>` : "";
   if (S.pedidosView === "quadro") {
-    const list = pedFiltered(false);
+    const list = pedFiltered(false).filter(p => !finalizado(p) || recemFinalizado(p));
     return `<div class="board" aria-label="Quadro de pedidos por etapa">${STAGES.map(s => {
       const ps = list.filter(p => stageOf(p) === s).sort(byUrgency);
       const tot = ps.reduce((a, p) => a + (Number(p.centavos) || 0), 0);
       return `<section class="lane ${STAGE_TONE[s]}" data-lane="${esc(s)}"><header class="lane-h"><span>${s}</span><span class="cnt">${ps.length}</span>${can("valores") ? `<small>${money(tot)}</small>` : ""}</header>
-        <div class="lane-b">${ps.map(pedCard).join("") || `<p class="lane-empty">Nenhum pedido</p>`}</div></section>`;
+        <div class="lane-b">${ps.map(pedCard).join("") || `<p class="lane-empty">Nenhum pedido</p>`}${s === "Concluído" && finBtn ? `<p class="lane-empty" style="border:0">${finBtn}</p>` : ""}</div></section>`;
     }).join("")}</div>`;
   }
-  const base = pedFiltered(false);
-  const list = pedFiltered(true).sort(byUrgency);
-  const chips = `<div class="fchips" role="group" aria-label="Filtrar por etapa"><button type="button" data-act="stage-f" data-v="" aria-pressed="${!S.stageFilter}">Todas · ${base.length}</button>${STAGES.map(s => `<button type="button" data-act="stage-f" data-v="${s}" aria-pressed="${S.stageFilter === s}">${s} · ${base.filter(p => stageOf(p) === s).length}</button>`).join("")}<button type="button" data-act="stage-f" data-v="Cancelado" aria-pressed="${S.stageFilter === "Cancelado"}">Cancelados · ${S.data.pedidos.filter(isCanc).length}</button></div>`;
+  const base = pedFiltered(false).filter(p => !finalizado(p));
+  const list = pedFiltered(true).filter(p => S.stageFilter === "Cancelado" || !finalizado(p)).sort(byUrgency);
+  const chips = `<div class="fchips" role="group" aria-label="Filtrar por etapa"><button type="button" data-act="stage-f" data-v="" aria-pressed="${!S.stageFilter}">Todas · ${base.length}</button>${STAGES.map(s => `<button type="button" data-act="stage-f" data-v="${s}" aria-pressed="${S.stageFilter === s}">${s} · ${base.filter(p => stageOf(p) === s).length}</button>`).join("")}<button type="button" data-act="stage-f" data-v="Cancelado" aria-pressed="${S.stageFilter === "Cancelado"}">Cancelados · ${S.data.pedidos.filter(isCanc).length}</button><button type="button" data-act="pmode" data-v="final">Finalizados · ${nFin}</button></div>`;
   return `${chips}<div class="list">${list.map(p => pedRow(p)).join("") || emptyBox(S.data.pedidos.length ? "Nenhum pedido encontrado." : "Nenhum pedido ainda. Toque em + para lançar o primeiro.")}</div>`;
 }
 function viewPedidos() {
   return `<div class="toolbar">
-      <div class="seg" role="group" aria-label="Exibição"><button type="button" data-act="pmode" data-v="quadro" aria-pressed="${S.pedidosView === "quadro"}">Quadro</button><button type="button" data-act="pmode" data-v="lista" aria-pressed="${S.pedidosView === "lista"}">Lista</button><button type="button" data-act="pmode" data-v="locacao" aria-pressed="${S.pedidosView === "locacao"}">Em locação</button></div>
+      <div class="seg" role="group" aria-label="Exibição"><button type="button" data-act="pmode" data-v="quadro" aria-pressed="${S.pedidosView === "quadro"}">Quadro</button><button type="button" data-act="pmode" data-v="lista" aria-pressed="${S.pedidosView === "lista"}">Lista</button><button type="button" data-act="pmode" data-v="locacao" aria-pressed="${S.pedidosView === "locacao"}">Em locação</button><button type="button" data-act="pmode" data-v="final" aria-pressed="${S.pedidosView === "final"}">Finalizados</button></div>
       <label class="search" for="q">${ic("search")}<input id="q" type="search" placeholder="Buscar cliente, nº do pedido, lote ou descrição" value="${esc(S.search)}" autocomplete="off"></label>
       ${(() => { const vs = [...new Map(S.data.pedidos.filter(vendKey).map(p => [vendKey(p), vendName(p)])).entries()].sort((a, b) => a[1].localeCompare(b[1], "pt-BR")); return vs.length ? `<label class="search" for="vend-f" style="flex:0 1 240px;min-width:180px">Vendedor<select id="vend-f" style="border:0;background:none;padding:10px 0;width:100%;color:var(--ink)"><option value="">Todos</option>${vs.map(([k, n]) => `<option value="${esc(k)}"${S.vendFilter === k ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label>` : ""; })()}
     </div>
