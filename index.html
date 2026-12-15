@@ -2504,7 +2504,7 @@ function viewFinanceiro() {
     const ini = cs.filter(c => ids.includes(c.id)).reduce((a, c) => a + centOf(c.saldoInicial) + L.filter(x => x.pago && (!isoOk(c.dataInicial) || String(x.pagoEm) >= c.dataInicial) && String(x.pagoEm) < ym + "-01").reduce((b2, x) => b2 + efeitoConta(x, c.id, pad), 0), 0);
     const entM = pagos.reduce((a, x) => a + Math.max(0, efeitoGrupo(x, ids)), 0), saiM = pagos.reduce((a, x) => a + Math.min(0, efeitoGrupo(x, ids)), 0);
     let run = ini;
-    body = `${monthNav}<div class="fchips" role="group" aria-label="Conta"><button type="button" data-act="fin-conta" data-v="todas" aria-pressed="${cid === "todas"}">Todas as contas</button>${cs.map(c => `<button type="button" data-act="fin-conta" data-v="${esc(c.id)}" aria-pressed="${cid === c.id}">${esc(c.nome)}</button>`).join("")}</div>
+    body = `${monthNav}<div class="toolbar"><div class="fchips" role="group" aria-label="Conta"><button type="button" data-act="fin-conta" data-v="todas" aria-pressed="${cid === "todas"}">Todas as contas</button>${cs.map(c => `<button type="button" data-act="fin-conta" data-v="${esc(c.id)}" aria-pressed="${cid === c.id}">${esc(c.nome)}</button>`).join("")}</div><button type="button" class="btn" data-act="extrato-pdf">${ic("clip")}Exportar PDF</button></div>
       <section class="card"><div style="overflow-x:auto"><table class="perms rel ext"><thead><tr><th scope="col">Data</th><th scope="col">Descrição</th><th scope="col">Conta</th><th scope="col" style="text-align:right">Valor</th><th scope="col" style="text-align:right">Saldo</th></tr></thead><tbody>
         <tr><td>${br(ym + "-01")}</td><td colspan="3" class="sub">Saldo anterior</td><td style="text-align:right;font-weight:700">${money(ini)}</td></tr>
         ${pagos.map(x => { const v = efeitoGrupo(x, ids); run += v; const tr = x.tipo === "transferencia"; return `<tr><td>${br(x.pagoEm)}</td><td><button type="button" class="link" style="padding:0;text-align:left" data-act="fin-open" data-id="${esc(x.id)}">${tr ? "⇄ Transferência" : esc(x.descricao)}${x.parcela ? " (" + esc(x.parcela) + ")" : ""}</button><div class="sub">${tr ? esc(contaNome(x.de) + " → " + contaNome(x.para)) + (x.descricao ? " · " + esc(x.descricao) : "") : esc([x.contato, x.categoria].filter(Boolean).join(" · "))}</div></td><td>${tr ? esc(contaNome(x.de)) + " → " + esc(contaNome(x.para)) : esc(contaNome(x.conta))}</td><td style="text-align:right;color:${v > 0 ? "var(--ok)" : v < 0 ? "var(--late)" : "var(--muted)"};font-weight:600">${v > 0 ? "+ " : v < 0 ? "− " : ""}${money(Math.abs(v || valorEf(x)))}${v === 0 ? '<div class="sub">entre contas</div>' : ""}</td><td style="text-align:right">${money(run)}</td></tr>`; }).join("")}
@@ -2703,6 +2703,32 @@ function finConciliacao(ed) {
       <label class="search" for="ext-conta" style="flex:0 1 220px;min-width:160px">Conta<select id="ext-conta" style="border:0;background:none;padding:10px 0;width:100%;color:var(--ink)"><option value="todas">Todas</option>${cs.map(c => `<option value="${esc(c.id)}"${fc === c.id ? " selected" : ""}>${esc(c.nome)}</option>`).join("")}</select></label></div>
     ${ed && fl === "pendente" && (nSug || nPreenchidos) ? `<div class="fbulk">${nSug ? `<button type="button" class="btn primary" data-act="ext-conc-todos">${ic("check")}Conciliar ${pl(nSug, "encontrada", "encontradas")} no CRM</button>` : ""}${nPreenchidos ? `<button type="button" class="btn primary" data-act="ext-criar-todos">${ic("check")}Conciliar ${pl(nPreenchidos, "preenchida", "preenchidas")}</button>` : ""}<span class="sub">O que você preenche fica salvo, mesmo sem conciliar.</span></div>` : ""}
     <section class="card" style="padding:0;overflow:hidden"><div style="overflow-x:auto"><table class="ftab"><thead><tr><th>Data</th><th>Descrição no banco</th><th class="r">Valor</th><th>No CRM</th></tr></thead><tbody>${L.map(row).join("") || `<tr><td colspan="4" style="text-align:center;padding:28px" class="muted">${fl === "pendente" ? "Nenhuma movimentação pendente de conciliação. Tudo em dia!" : "Nada aqui."}</td></tr>`}</tbody></table></div></section>`;
+}
+async function extratoPdf(btn) {
+  if (!window.html2pdf) { toast("O gerador de PDF ainda está carregando. Tente de novo em alguns segundos.", true); return; }
+  const ym = S.finMes || ymOf(today()), L = allLanc(), cs = contasFin(), cid = S.finConta || "todas", pad = contaPadrao();
+  const ids = cid === "todas" ? cs.map(c => c.id) : [cid];
+  const toca = x => x.tipo === "transferencia" ? (ids.includes(x.de) || ids.includes(x.para)) : ids.includes(x.conta || pad);
+  const pagos = L.filter(x => x.pago && toca(x) && ymOf(x.pagoEm) === ym).sort((a, b) => String(a.pagoEm).localeCompare(String(b.pagoEm)) || String(a.criadoEm || "").localeCompare(String(b.criadoEm || "")));
+  const ini = cs.filter(c => ids.includes(c.id)).reduce((a, c) => a + centOf(c.saldoInicial) + L.filter(x => x.pago && (!isoOk(c.dataInicial) || String(x.pagoEm) >= c.dataInicial) && String(x.pagoEm) < ym + "-01").reduce((b2, x) => b2 + efeitoConta(x, c.id, pad), 0), 0);
+  let run = ini, ent = 0, sai = 0; const E = emp(), td = "padding:5px 7px;border-bottom:1px solid #ddd;vertical-align:top";
+  const rows = pagos.map(x => { const v = efeitoGrupo(x, ids); run += v; if (v > 0) ent += v; else sai += v; const tr = x.tipo === "transferencia";
+    return `<tr style="page-break-inside:avoid"><td style="${td};white-space:nowrap">${br(x.pagoEm)}</td><td style="${td}">${tr ? "Transferência" : esc(x.descricao)}${x.parcela ? " (" + esc(x.parcela) + ")" : ""}<br><span style="color:#666">${tr ? esc(contaNome(x.de) + " → " + contaNome(x.para)) : esc([x.contato, x.categoria].filter(Boolean).join(" · "))}</span></td><td style="${td}">${tr ? "" : esc(contaNome(x.conta || pad))}</td><td style="${td};text-align:right;white-space:nowrap;font-weight:700;color:${v > 0 ? "#0a7a3b" : v < 0 ? "#b3243a" : "#666"}">${v > 0 ? "+ " : v < 0 ? "− " : ""}${money(Math.abs(v))}</td><td style="${td};text-align:right;white-space:nowrap">${money(run)}</td></tr>`; }).join("");
+  const html = `<div style="width:794px;padding:36px 40px;box-sizing:border-box;background:#fff;color:#111;font-family:Arial,Helvetica,sans-serif;font-size:10.5px">
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #111;padding-bottom:10px;margin-bottom:14px"><div><div style="font-size:20px;font-weight:700">Extrato · ${esc(ymLabel(ym))}</div><div style="color:#555;margin-top:4px">${esc(E.nome || "VL")} · Conta: ${esc(cid === "todas" ? "Todas as contas" : contaNome(cid))}</div></div><div style="text-align:right;color:#555">Gerado em ${br(today())}</div></div>
+    <table style="width:100%;border-collapse:collapse"><thead><tr style="background:#f2f2f2;text-align:left"><th style="${td}">Data</th><th style="${td}">Descrição</th><th style="${td}">Conta</th><th style="${td};text-align:right">Valor</th><th style="${td};text-align:right">Saldo</th></tr></thead>
+    <tbody><tr><td style="${td}">${br(ym + "-01")}</td><td style="${td};color:#555" colspan="3">Saldo anterior</td><td style="${td};text-align:right;font-weight:700">${money(ini)}</td></tr>${rows}</tbody></table>
+    <div style="margin-top:14px;display:flex;gap:24px;justify-content:flex-end;font-size:12px"><span>Entradas: <b style="color:#0a7a3b">${money(ent)}</b></span><span>Saídas: <b style="color:#b3243a">${money(Math.abs(sai))}</b></span><span>Saldo no fim do período: <b>${money(run)}</b></span></div></div>`;
+  await gerarPdf(html, `Extrato-${cid === "todas" ? "todas" : String(contaNome(cid)).replace(/[^\p{L}\d]+/gu, "_")}-${ym}.pdf`, btn);
+}
+async function gerarPdf(html, nome, btn) {
+  const holder = document.createElement("div"); holder.style.cssText = "position:fixed;left:-10000px;top:0;width:794px;background:#fff"; holder.innerHTML = html; document.body.appendChild(holder);
+  const lbl = btn?.innerHTML; if (btn) { btn.disabled = true; btn.textContent = "Gerando PDF…"; }
+  try {
+    await html2pdf().set({ margin: [0, 0, 20, 0], filename: nome, image: { type: "jpeg", quality: 0.92 }, html2canvas: { scale: 2, backgroundColor: "#ffffff", scrollX: 0, scrollY: 0 }, pagebreak: { mode: ["css", "legacy"], avoid: "tr" }, jsPDF: { unit: "px", format: [794, 1123], hotfixes: ["px_scaling"] } }).from(holder.firstElementChild).save();
+    toast("PDF baixado.");
+  } catch (e) { toast("Não foi possível gerar o PDF: " + e.message, true); }
+  finally { holder.remove(); if (btn) { btn.disabled = false; btn.innerHTML = lbl; } }
 }
 async function concPdf(btn) {
   if (!window.html2pdf) { toast("O gerador de PDF ainda está carregando. Tente de novo em alguns segundos.", true); return; }
@@ -5088,6 +5114,7 @@ document.addEventListener("click", async e => {
     case "dre-regime": S.dreRegime = el.dataset.v; render(); break;
     case "ext-filtro": S.extFiltro = el.dataset.v; render(); break;
     case "ext-pdf": concPdf(el); break;
+    case "extrato-pdf": extratoPdf(el); break;
     case "ext-conc": if (await extConciliarSug(id)) render(); break;
     case "ext-criar": if (await extCriar(id)) render(); break;
     case "ext-conc-todos": { const ids = [...extSugestoes().keys()].filter(k => S.extConta === undefined || S.extConta === "todas" || cadById(k)?.conta === S.extConta); if (!(await ask(`Conciliar ${pl(ids.length, "movimentação", "movimentações")} com os lançamentos encontrados no CRM?`, "Conciliar"))) break; let n2 = 0; for (const k of ids) { if (await extConciliarSug(k, true)) n2++; } render(); toast(`${pl(n2, "movimentação conciliada", "movimentações conciliadas")}.`); break; }
