@@ -2699,9 +2699,34 @@ function finConciliacao(ed) {
   const fbtn = (k, t, n) => `<button type="button" data-act="ext-filtro" data-v="${k}" aria-pressed="${fl === k}">${t}${n != null ? " · " + n : ""}</button>`;
   return `${head}
     <div class="toolbar"><div class="fchips" role="group" aria-label="Situação">${fbtn("pendente", "Pendentes", nP)}${fbtn("conciliado", "Conciliados", nC)}${fbtn("ignorado", "Ignorados", nI)}${fbtn("todos", "Todos", T.length)}</div>
+      <button type="button" class="btn" data-act="ext-pdf">${ic("clip")}Exportar PDF</button>
       <label class="search" for="ext-conta" style="flex:0 1 220px;min-width:160px">Conta<select id="ext-conta" style="border:0;background:none;padding:10px 0;width:100%;color:var(--ink)"><option value="todas">Todas</option>${cs.map(c => `<option value="${esc(c.id)}"${fc === c.id ? " selected" : ""}>${esc(c.nome)}</option>`).join("")}</select></label></div>
     ${ed && fl === "pendente" && (nSug || nPreenchidos) ? `<div class="fbulk">${nSug ? `<button type="button" class="btn primary" data-act="ext-conc-todos">${ic("check")}Conciliar ${pl(nSug, "encontrada", "encontradas")} no CRM</button>` : ""}${nPreenchidos ? `<button type="button" class="btn primary" data-act="ext-criar-todos">${ic("check")}Conciliar ${pl(nPreenchidos, "preenchida", "preenchidas")}</button>` : ""}<span class="sub">O que você preenche fica salvo, mesmo sem conciliar.</span></div>` : ""}
     <section class="card" style="padding:0;overflow:hidden"><div style="overflow-x:auto"><table class="ftab"><thead><tr><th>Data</th><th>Descrição no banco</th><th class="r">Valor</th><th>No CRM</th></tr></thead><tbody>${L.map(row).join("") || `<tr><td colspan="4" style="text-align:center;padding:28px" class="muted">${fl === "pendente" ? "Nenhuma movimentação pendente de conciliação. Tudo em dia!" : "Nada aqui."}</td></tr>`}</tbody></table></div></section>`;
+}
+async function concPdf(btn) {
+  if (!window.html2pdf) { toast("O gerador de PDF ainda está carregando. Tente de novo em alguns segundos.", true); return; }
+  const fl = S.extFiltro || "pendente", fc = S.extConta || "todas";
+  const T = extratoAll().filter(t => fc === "todas" || t.conta === fc).filter(t => fl === "todos" || extStatus(t) === fl).sort((a, b) => a.data.localeCompare(b.data));
+  if (!T.length) { toast("Não há movimentações nesse filtro para exportar.", true); return; }
+  const sug = extSugestoes(), E = emp();
+  const ent = T.filter(t => t.valor > 0).reduce((a, t) => a + t.valor, 0), sai = T.filter(t => t.valor < 0).reduce((a, t) => a + t.valor, 0);
+  const stTxt = { pendente: "Pendente", conciliado: "Conciliado", ignorado: "Ignorado" };
+  const noCrm = t => { const s2 = extStatus(t); if (s2 === "conciliado") { const lx = lancByFitid(t.fitid); return lx ? `${esc(lx.descricao)}${lx.categoria ? `<br><span style="color:#666">${esc(lx.categoria)}</span>` : ""}` : ""; } const x = sug.get(t.id); if (x) return `Encontrado: ${esc(x.descricao)}`; return t.categoria ? `${esc(t.descricao || "")}<br><span style="color:#666">${esc(t.categoria)}</span>` : ""; };
+  const filtroTxt = { pendente: "Pendentes", conciliado: "Conciliados", ignorado: "Ignorados", todos: "Todas as situações" }[fl];
+  const td = "padding:6px 8px;border-bottom:1px solid #ddd;vertical-align:top";
+  const html = `<div style="width:794px;padding:36px 40px;box-sizing:border-box;background:#fff;color:#111;font-family:Arial,Helvetica,sans-serif;font-size:11px">
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #111;padding-bottom:10px;margin-bottom:14px"><div><div style="font-size:20px;font-weight:700">Conciliação bancária</div><div style="color:#555;margin-top:4px">${esc(E.nome || "VL")} · Conta: ${esc(fc === "todas" ? "Todas" : contaNome(fc))} · ${filtroTxt}</div></div><div style="text-align:right;color:#555">Período: ${br(T[0].data)} a ${br(T.at(-1).data)}<br>Gerado em ${br(today())}</div></div>
+    <table style="width:100%;border-collapse:collapse"><thead><tr style="background:#f2f2f2;text-align:left"><th style="${td}">Data</th><th style="${td}">Descrição no banco</th><th style="${td};text-align:right">Valor</th><th style="${td}">Situação</th><th style="${td}">No CRM</th></tr></thead>
+    <tbody>${T.map(t => `<tr style="page-break-inside:avoid"><td style="${td};white-space:nowrap">${br(t.data)}</td><td style="${td}">${esc(t.memo)}${fc === "todas" ? `<br><span style="color:#666">${esc(contaNome(t.conta))}</span>` : ""}</td><td style="${td};text-align:right;white-space:nowrap;font-weight:700;color:${t.valor > 0 ? "#0a7a3b" : "#b3243a"}">${t.valor > 0 ? "+ " : "− "}${money(Math.abs(t.valor))}</td><td style="${td}">${stTxt[extStatus(t)] || ""}</td><td style="${td}">${noCrm(t)}</td></tr>`).join("")}</tbody></table>
+    <div style="margin-top:14px;display:flex;gap:24px;justify-content:flex-end;font-size:12px"><span>Movimentações: <b>${T.length}</b></span><span>Entradas: <b style="color:#0a7a3b">${money(ent)}</b></span><span>Saídas: <b style="color:#b3243a">${money(Math.abs(sai))}</b></span><span>Resultado: <b>${money(ent + sai)}</b></span></div></div>`;
+  const holder = document.createElement("div"); holder.style.cssText = "position:fixed;left:-10000px;top:0;width:794px;background:#fff"; holder.innerHTML = html; document.body.appendChild(holder);
+  if (btn) { btn.disabled = true; btn.textContent = "Gerando PDF…"; }
+  try {
+    await html2pdf().set({ margin: [0, 0, 20, 0], filename: `Conciliacao-${fc === "todas" ? "todas" : String(contaNome(fc)).replace(/[^\p{L}\d]+/gu, "_")}-${fl}-${today()}.pdf`, image: { type: "jpeg", quality: 0.92 }, html2canvas: { scale: 2, backgroundColor: "#ffffff", scrollX: 0, scrollY: 0 }, pagebreak: { mode: ["css", "legacy"], avoid: "tr" }, jsPDF: { unit: "px", format: [794, 1123], hotfixes: ["px_scaling"] } }).from(holder.firstElementChild).save();
+    toast("PDF da conciliação baixado.");
+  } catch (e) { toast("Não foi possível gerar o PDF: " + e.message, true); }
+  finally { holder.remove(); if (btn) { btn.disabled = false; btn.innerHTML = `${ic("clip")}Exportar PDF`; } }
 }
 function vincSel(val) {
   const grp = Object.entries(CAD).map(([k, d]) => { const l = cadAtivos(k).concat(val && cadById(val)?.tipo === k && cadById(val).inativo ? [cadById(val)] : []); return l.length ? `<optgroup label="${esc(d.t)}">${l.map(c => `<option value="${esc(c.id)}"${c.id === val ? " selected" : ""}>${esc(c.nome)}${c.detalhe ? " · " + esc(c.detalhe) : ""}</option>`).join("")}</optgroup>` : ""; }).join("");
@@ -5062,6 +5087,7 @@ document.addEventListener("click", async e => {
     case "fin-bulk-baixa": finBulkBaixa(); break;
     case "dre-regime": S.dreRegime = el.dataset.v; render(); break;
     case "ext-filtro": S.extFiltro = el.dataset.v; render(); break;
+    case "ext-pdf": concPdf(el); break;
     case "ext-conc": if (await extConciliarSug(id)) render(); break;
     case "ext-criar": if (await extCriar(id)) render(); break;
     case "ext-conc-todos": { const ids = [...extSugestoes().keys()].filter(k => S.extConta === undefined || S.extConta === "todas" || cadById(k)?.conta === S.extConta); if (!(await ask(`Conciliar ${pl(ids.length, "movimentação", "movimentações")} com os lançamentos encontrados no CRM?`, "Conciliar"))) break; let n2 = 0; for (const k of ids) { if (await extConciliarSug(k, true)) n2++; } render(); toast(`${pl(n2, "movimentação conciliada", "movimentações conciliadas")}.`); break; }
