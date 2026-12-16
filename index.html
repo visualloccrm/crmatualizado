@@ -3542,17 +3542,27 @@ function loadLeaflet() {
   loadLeaflet.p = new Promise((res, rej) => { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"; document.head.appendChild(l); const sc = document.createElement("script"); sc.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"; sc.onload = res; sc.onerror = () => { loadLeaflet.p = null; rej(); }; document.head.appendChild(sc); });
   return loadLeaflet.p;
 }
+/* o mapa é criado uma vez e reaproveitado entre as atualizações da tela (não pisca) */
+const EQM = { el: null, map: null, camada: null, ajustou: false };
 async function eqMapInit() {
-  const el = $("#eq-map"); if (!el) return;
-  try { await loadLeaflet(); } catch { el.innerHTML = `<p class="tip" style="padding:16px">Não foi possível carregar o mapa. Verifique a internet.</p>`; return; }
-  if (!document.body.contains(el) || el._leaflet_id) return;
-  const map = L.map(el);
-  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(map);
+  const slot = $("#eq-map"); if (!slot) return;
+  try { await loadLeaflet(); } catch { slot.innerHTML = `<p class="tip" style="padding:16px">Não foi possível carregar o mapa. Verifique a internet.</p>`; return; }
+  if (!document.body.contains(slot)) return;
+  if (!EQM.el) { EQM.el = document.createElement("div"); EQM.el.style.cssText = "width:100%;height:100%"; }
+  if (EQM.el.parentNode !== slot) slot.appendChild(EQM.el);
+  if (!EQM.map) {
+    EQM.map = L.map(EQM.el);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(EQM.map);
+    EQM.camada = L.layerGroup().addTo(EQM.map);
+    if (S.eqView) { EQM.map.setView(S.eqView.c, S.eqView.z); EQM.ajustou = true; } else EQM.map.setView([-23.55, -46.63], 10);
+    EQM.map.on("moveend", () => { S.eqView = { c: EQM.map.getCenter(), z: EQM.map.getZoom() }; });
+  }
+  EQM.map.invalidateSize();
+  EQM.camada.clearLayers();
   const pts = [];
-  S.data.agenda.filter(a => a.dia === today() && a.status !== "Cancelado").forEach(a => { const g = agGeo(a); if (!g) return; pts.push([g.lat, g.lng]); L.marker([g.lat, g.lng], { icon: L.divIcon({ className: "", html: '<div style="width:14px;height:14px;background:#15DED8;border:2px solid #05080b;border-radius:3px"></div>', iconSize: [14, 14] }) }).addTo(map).bindTooltip(esc((a.hora || "") + " " + (a.tipo || "") + " · " + cliName(a.cliente))); });
-  eqLocs().filter(l => l.lat != null).forEach(l => { const st = eqStatus(l); pts.push([l.lat, l.lng]); L.circleMarker([l.lat, l.lng], { radius: 9, color: "#fff", weight: 2, fillColor: st.on ? "#16a34a" : "#9ca3af", fillOpacity: 1 }).addTo(map).bindTooltip(esc(l.nome) + (st.on ? "" : " · " + esc(st.txt)), { permanent: true, direction: "top", offset: [0, -8] }); });
-  if (S.eqView) map.setView(S.eqView.c, S.eqView.z); else if (pts.length) map.fitBounds(pts, { padding: [40, 40], maxZoom: 15 }); else map.setView([-23.55, -46.63], 10);
-  map.on("moveend", () => { S.eqView = { c: map.getCenter(), z: map.getZoom() }; });
+  S.data.agenda.filter(a => a.dia === today() && a.status !== "Cancelado").forEach(a => { const g = agGeo(a); if (!g) return; pts.push([g.lat, g.lng]); L.marker([g.lat, g.lng], { icon: L.divIcon({ className: "", html: '<div style="width:14px;height:14px;background:#15DED8;border:2px solid #05080b;border-radius:3px"></div>', iconSize: [14, 14] }) }).addTo(EQM.camada).bindTooltip(esc((a.hora || "") + " " + (a.tipo || "") + " · " + cliName(a.cliente))); });
+  eqLocs().filter(l => l.lat != null).forEach(l => { const st = eqStatus(l); pts.push([l.lat, l.lng]); L.circleMarker([l.lat, l.lng], { radius: 9, color: "#fff", weight: 2, fillColor: st.on ? "#16a34a" : "#9ca3af", fillOpacity: 1 }).addTo(EQM.camada).bindTooltip(esc(l.nome) + (st.on ? "" : " · " + esc(st.txt)), { permanent: true, direction: "top", offset: [0, -8] }); });
+  if (!EQM.ajustou && pts.length) { EQM.map.fitBounds(pts, { padding: [40, 40], maxZoom: 15 }); EQM.ajustou = true; }
 }
 function eqHomeAlert() {
   if (!isAdmin() || S.mode !== "cloud") return "";
