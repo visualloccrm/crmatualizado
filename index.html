@@ -2451,7 +2451,7 @@ const contasFin = () => S.data.contas.length ? [...S.data.contas].sort((a, b) =>
 const contaPadrao = () => (contasFin().find(c => c.padrao) || contasFin().find(c => c.tipo !== "caixa") || contasFin()[0]).id;
 const contaNome = id => contasFin().find(c => c.id === id)?.nome || contasFin()[0].nome;
 function pedReceb() {
-  return livePeds().filter(p => stageOf(p) !== "Orçamento").flatMap(p => { const ps = parcelasOf(p); return ps.map((x, i) => ({ id: `ped:${p.id}:${i}`, virtual: true, tipo: "receita", descricao: `Pedido Nº ${p.numero}`, parcela: ps.length > 1 ? `${i + 1}/${ps.length}` : "", contato: cliName(p.cliente), categoria: "Vendas e locações (pedidos)", valorCent: x.valorCent, venc: x.venc, pago: !!x.pago, pagoEm: x.pagoEm || "", conta: x.conta || x.contaPrevista || "", pedido: p.id, idx: i, forma: p.pagamento?.forma || "", fitid: x.fitid || "" })); });
+  return livePeds().filter(p => stageOf(p) !== "Orçamento").flatMap(p => { const ps = parcelasOf(p); return ps.map((x, i) => ({ id: `ped:${p.id}:${i}`, virtual: true, tipo: "receita", descricao: `Pedido Nº ${p.numero}`, parcela: x.ref || (ps.length > 1 ? `${i + 1}/${ps.length}` : ""), contato: cliName(p.cliente), obs: x.obs || "", categoria: "Vendas e locações (pedidos)", valorCent: x.valorCent, venc: x.venc, pago: !!x.pago, pagoEm: x.pagoEm || "", conta: x.conta || x.contaPrevista || "", pedido: p.id, idx: i, forma: p.pagamento?.forma || "", fitid: x.fitid || "" })); });
 }
 const allLanc = () => [...S.data.lancamentos, ...pedReceb()];
 const lancById = id => allLanc().find(x => x.id === id);
