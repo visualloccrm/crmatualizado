@@ -232,14 +232,17 @@ function celDesenhar() {
    arquivos está aberta, o arquivo escolhido não se perde. */
 function celEscolherApk() {
   const inp = document.createElement("input");
-  inp.type = "file"; inp.accept = ".apk,application/vnd.android.package-archive";
+  inp.type = "file"; // sem filtro: no Windows o filtro por tipo esconde o .apk
   inp.onchange = () => celEnviarApk(inp.files?.[0]);
   CEL.apkInput = inp; inp.click();
 }
 
 async function celEnviarApk(f) {
   const sb = celSB(); if (!sb || !celDono() || !f) return;
-  if (!/\.apk$/i.test(f.name)) { toast("Escolha o arquivo .apk do app.", true); return; }
+  // Confere pelo conteúdo (todo APK começa como um zip: "PK"), não pelo tipo que o navegador informa.
+  let pk = false; try { const b = new Uint8Array(await f.slice(0, 2).arrayBuffer()); pk = b[0] === 0x50 && b[1] === 0x4b; } catch {}
+  if (!pk) { toast(`"${f.name}" não é o arquivo do app. Escolha o visualloc-celular.apk.`, true); return; }
+  if (f.size > 50 * 1048576) { toast("O arquivo passa de 50 MB.", true); return; }
   if (CEL.app && !CEL.app.falta && !(await ask("Trocar o app guardado por este arquivo? Os próximos downloads vão pegar a versão nova.", "Trocar", false))) return;
   CEL.appEnviando = true; render();
   const { error } = await sb.storage.from("loc-app").upload(CEL_APK, f, { upsert: true, contentType: "application/vnd.android.package-archive" });
