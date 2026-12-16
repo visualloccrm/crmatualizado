@@ -66,9 +66,11 @@ function celAppCard() {
   const enviar = `<button type="button" class="btn" data-act="cel-app-enviar"${CEL.appEnviando ? " disabled" : ""}>${CEL.appEnviando ? "Enviando…" : a.falta ? "Enviar o APK" : "Enviar nova versão"}</button>`;
   if (a.erro) return `<section class="card"><h2>App do celular</h2><p class="tip">Não foi possível ver o arquivo do app agora. Recarregue a página.</p></section>`;
   if (a.falta) return `<section class="card"><h2>App do celular</h2><p class="tip">Envie o arquivo do app (APK) uma vez. Ele fica guardado no CRM e só o master consegue baixar.</p><div class="toolbar">${enviar}</div></section>`;
+  const tipoErrado = a.metadata?.mimetype && a.metadata.mimetype !== "application/vnd.android.package-archive";
   const quando = a.updated_at || a.created_at, tam = a.metadata?.size, mb = tam ? (tam < 1048576 ? Math.max(1, Math.round(tam / 1024)) + " KB" : (tam / 1048576).toFixed(1).replace(".", ",") + " MB") : "";
   const link = CEL.appLink ? `<div class="banner" style="margin:10px 0"><p>Link para abrir no celular, válido até ${esc(celHora(CEL.appLink.ate))}:</p><p style="word-break:break-all;font-size:12px" class="muted">${esc(CEL.appLink.url)}</p><div class="toolbar" style="margin:0"><button type="button" class="btn" data-act="cel-app-copiar">Copiar link</button></div></div>` : "";
   return `<section class="card"><div class="sec-h"><h2>App do celular</h2><span class="sub">${[mb, quando ? "enviado " + celHora(quando) : ""].filter(Boolean).map(esc).join(" · ")}</span></div>
+    ${tipoErrado ? `<p class="tip" style="color:var(--late)">Este arquivo foi guardado sem o tipo de app, e o Android não oferece instalar. Toque em Enviar nova versão e escolha o mesmo APK de novo.</p>` : ""}
     <div class="toolbar"><button type="button" class="btn primary" data-act="cel-app-baixar">Baixar app</button>${enviar}</div>${link}
     <p class="tip">Abra o link no celular da empresa, instale e digite o código do celular. O link vale por 1 hora; depois é só gerar outro.</p></section>`;
 }
@@ -248,7 +250,9 @@ async function celEnviarApk(f) {
   if (CEL.app && !CEL.app.falta && !(await ask("Trocar o app guardado por este arquivo? Os próximos downloads vão pegar a versão nova.", "Trocar", false))) return;
   CEL.appEnviando = true; render();
   try {
-    const { error } = await sb.storage.from("loc-app").upload(CEL_APK, f, { upsert: true, contentType: "application/vnd.android.package-archive" });
+    // O navegador manda o .apk sem tipo; sem o tipo certo o Android abre "Abrir com" em vez de instalar.
+    const apk = new Blob([f], { type: "application/vnd.android.package-archive" });
+    const { error } = await sb.storage.from("loc-app").upload(CEL_APK, apk, { upsert: true, contentType: "application/vnd.android.package-archive" });
     CEL.appLink = null;
     if (error) toast("Não foi possível enviar o APK: " + (error.message || "erro desconhecido"), true);
     else { toast("App guardado. Já pode usar o Baixar app."); try { await celAppInfo(); } catch {} }
