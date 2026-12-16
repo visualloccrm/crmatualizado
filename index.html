@@ -97,6 +97,9 @@ svg { width: 20px; height: 20px; flex: none; }
 .snav button:hover { background: var(--surface-2); color: var(--ink); }
 .snav button[aria-current="page"] { background: var(--accent-soft); color: var(--accent); }
 .side-foot { margin-top: auto; font-size: 12.5px; color: var(--muted); padding: 0 6px; display: grid; gap: 4px; }
+/* menu lateral com barra de rolagem própria quando os itens não cabem na tela */
+.side { height: 100%; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #3a4a66 transparent; }
+.side::-webkit-scrollbar { width: 8px; } .side::-webkit-scrollbar-thumb { background: #3a4a66; border-radius: 8px; } .side::-webkit-scrollbar-thumb:hover { background: #15DED8; } .side::-webkit-scrollbar-track { background: transparent; }
 
 .main { overflow-y: auto; height: 100%; }
 .top { position: sticky; top: 0; z-index: 5; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 18px clamp(16px, 4vw, 40px); background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); }
