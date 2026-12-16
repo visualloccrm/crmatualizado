@@ -818,6 +818,7 @@ async function start() {
     return;
   }
   started = true;
+  window.VL_SB = sb; // usado pelas abas WhatsApp (whatsapp.js) e Celulares (celulares.js); as regras do banco decidem o que cada um vê
   window.claude = makeRuntime(session, acc);
   gate.remove();
   ready();
@@ -962,6 +963,7 @@ const ROLE_ORDER = ["vendedor", "financeiro", "gerente", "tecnico", "admin"];
 const ROUTES = {
   inicio: { label: "Início", icon: "home" },
   leads: { label: "Leads", icon: "funnel" },
+  whatsapp: { label: "WhatsApp", icon: "chat" },
   pedidos: { label: "Pedidos", icon: "board" },
   agenda: { label: "Agenda", icon: "cal" },
   tarefas: { label: "Tarefas", icon: "check" },
@@ -972,6 +974,7 @@ const ROUTES = {
   escala: { label: "Escala e eventos", icon: "cal" },
   frota: { label: "Frota", icon: "car" },
   equipe: { label: "Equipe no mapa", icon: "pin" },
+  celulares: { label: "Celulares", icon: "pin" },
   mais: { label: "Mais", icon: "more" }
 };
 const LKEY = "visualloc-app-v1";
@@ -1081,7 +1084,7 @@ const permOf = (r, k) => { const v = S.perms?.[r]?.[k]; return typeof v === "boo
 const can = k => role() === "admin" || permOf(role(), k);
 const canKind = t => can("tipo:" + t);
 const visAg = () => S.data.agenda.filter(a => canKind(a.tipo));
-const routeOk = r => r === "mais" || can(r);
+const routeOk = r => r === "mais" || (r === "whatsapp" ? S.mode === "cloud" && (S.owner || (typeof WA !== "undefined" && WA.visivel)) : r === "celulares" ? S.mode === "cloud" && !!S.owner : can(r));
 const canEditPerms = () => S.mode === "local" || (S.mode === "cloud" && S.owner);
 const isAdmin = () => role() === "admin";
 const canWrite = () => S.ready && !S.readOnly;
@@ -1416,6 +1419,8 @@ function renderChrome() {
   const T = {
     inicio: [greet(), longDate(today())],
     leads: ["Leads", "Site, WhatsApp e telefone"],
+    whatsapp: ["WhatsApp", "Conversas do número da empresa"],
+    celulares: ["Celulares", "Onde estão os celulares da empresa"],
     pedidos: ["Pedidos", "Do orçamento à conclusão"],
     agenda: ["Agenda", "Visitas, instalações e manutenções"],
     tarefas: ["Tarefas", "Lembretes e tarefas da equipe"],
@@ -1463,7 +1468,7 @@ function render() {
   const mainEl = $("#main"), scr = { route: S.route, main: mainEl?.scrollTop || 0, win: window.scrollY || 0, inner: [...document.querySelectorAll("#view .board, #view .lane-b, #view .list, #view [style*=overflow]")].map(e => [e.scrollTop, e.scrollLeft]), open: [...document.querySelectorAll("#view details")].map(d => d.open) };
   renderChrome();
   document.documentElement.classList.remove("fin-claro");
-  const v = { inicio: viewHome, leads: viewLeads, pedidos: viewPedidos, agenda: viewAgenda, tarefas: viewTarefas, estoque: viewEstoque, financeiro: viewFinanceiro, relatorios: viewRelatorios, clientes: viewClientes, escala: viewEscala, frota: viewFrota, equipe: viewEquipe, mais: viewMais }[S.route] || viewHome;
+  const v = { inicio: viewHome, leads: viewLeads, whatsapp: typeof viewWhatsapp === "function" ? viewWhatsapp : viewHome, celulares: typeof viewCelulares === "function" ? viewCelulares : viewHome, pedidos: viewPedidos, agenda: viewAgenda, tarefas: viewTarefas, estoque: viewEstoque, financeiro: viewFinanceiro, relatorios: viewRelatorios, clientes: viewClientes, escala: viewEscala, frota: viewFrota, equipe: viewEquipe, mais: viewMais }[S.route] || viewHome;
   $("#view").innerHTML = S.ready ? geoBanner() + v() : skeleton();
   if (S.ready && S.route === "equipe") eqMapInit();
   geoWatchAlerts(); frotaWatch();
@@ -6139,5 +6144,7 @@ document.addEventListener("dragend", () => { if (ldDrag) { ldDrag = null; ldClea
 
 (window.VL_READY || Promise.resolve()).then(boot);
 </script>
+<script src="whatsapp.js"></script>
+<script src="celulares.js"></script>
 </body>
 </html>
