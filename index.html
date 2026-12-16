@@ -545,7 +545,7 @@ button.kpi:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--lin
 .doc.pdf { width: 794px !important; max-width: none !important; min-height: 1123px; box-shadow: none; }
 .kpi-link{font:inherit;color:inherit;text-align:left;cursor:pointer;width:100%}.kpi-link:hover{border-color:var(--accent);box-shadow:0 2px 10px rgba(0,0,0,.06)}.kpi-ver{float:right;font-weight:600;color:var(--accent);font-size:12px}
 .mark svg { fill: #15DED8; }
-.escw{display:grid;grid-template-columns:repeat(7,minmax(190px,1fr));gap:6px;overflow-x:auto;padding-bottom:6px}.escw-h{position:sticky;top:0;text-align:center;font-weight:800;font-size:14px;padding:8px 4px;border-radius:10px;background:#00e5ff;color:#06222a}.escw-h small{display:block;font-weight:700;font-size:12px;opacity:.8}.escw-h.hoje{outline:3px solid var(--accent)}.escw-col{display:grid;gap:6px;align-content:start}.escb{display:grid;border-radius:10px;overflow:hidden;border:2px solid rgba(0,0,0,.25);text-align:center;font-weight:800;font-size:12.5px;color:#111;cursor:pointer;width:100%;padding:0}.escb>span{padding:5px 6px;border-bottom:1px solid rgba(0,0,0,.22);overflow-wrap:anywhere;line-height:1.25}.escb>span:last-child{border-bottom:0}.escb .lbl{display:block;font-size:10px;font-weight:700;opacity:.65;text-transform:uppercase;letter-spacing:.04em}.escw-vazio{color:var(--muted);text-align:center;font-size:12.5px;padding:14px 4px;border:1px dashed var(--line);border-radius:10px}.esc-leg{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:12.5px}.esc-leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;border:1px solid rgba(0,0,0,.3)}
+.escw{display:grid;grid-template-columns:repeat(7,minmax(190px,1fr));gap:6px;overflow-x:auto;padding-bottom:6px}.escw-h{position:sticky;top:0;text-align:center;font-weight:800;font-size:14px;padding:8px 4px;border-radius:10px;background:#00e5ff;color:#06222a}.escw-h small{display:block;font-weight:700;font-size:12px;opacity:.8}.escw-h.hoje{outline:3px solid var(--accent)}.escw-col{display:grid;gap:6px;align-content:start}.escb{display:grid;border-radius:10px;overflow:hidden;border:2px solid rgba(0,0,0,.25);text-align:center;font-weight:800;font-size:12.5px;color:#111;cursor:pointer;width:100%;padding:0}.escb>span{padding:5px 6px;border-bottom:1px solid rgba(0,0,0,.22);overflow-wrap:anywhere;line-height:1.25}.escb>span:last-child{border-bottom:0}.escb .lbl{display:block;font-size:10px;font-weight:700;opacity:.65;text-transform:uppercase;letter-spacing:.04em}.escw-vazio{color:var(--muted);text-align:center;font-size:12.5px;padding:14px 4px;border:1px dashed var(--line);border-radius:10px}.esc-leg{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:12.5px}.tec-oc{opacity:.55}.tec-oc input{cursor:not-allowed}.tec-onde{display:block;color:var(--late);font-weight:600;font-size:11px;line-height:1.25}.esc-leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;border:1px solid rgba(0,0,0,.3)}
 .esc-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.esc-h{font-size:12px;font-weight:700;color:var(--muted);text-align:center;padding:4px 0}.esc-c{min-height:92px;border:1px solid var(--line);border-radius:10px;padding:4px;display:flex;flex-direction:column;gap:3px;min-width:0}.esc-c.vazio{border:0}.esc-c.hoje{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}.esc-n{font-size:12px;font-weight:700;color:var(--muted)}.esc-e{all:unset;cursor:pointer;display:block;font-size:11.5px;line-height:1.25;padding:3px 5px;border-radius:6px;background:color-mix(in srgb,var(--tone,var(--accent)) 16%,transparent);color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.esc-e i{display:block;font-style:normal;color:var(--muted);overflow:hidden;text-overflow:ellipsis}.esc-e:focus-visible{outline:2px solid var(--accent)}@media(max-width:760px){.esc-cal{display:none}}
 
 /* ===== Tema VisualLoc: área principal branca com o preto e o verde da logo; barra lateral (e barra inferior no celular) seguem escuras como antes ===== */
@@ -3014,6 +3014,7 @@ function shFormCad(tipo, id) {
       ${fld(cc ? "Nome do centro de custo *" : cat ? "Nome da categoria *" : "Nome *", "nome", r.nome, `required maxlength="80" placeholder="${cc ? "Ex.: Eventos, Instalações fixas" : cat ? "Ex.: Alimentação da equipe" : esc(d.ph)}"`, "wide")}
       ${cc && id ? `<label class="wide" style="display:flex;align-items:center;gap:10px;color:var(--ink)"><input type="checkbox" name="inativo" value="sim"${r.inativo ? " checked" : ""} style="width:20px;min-height:20px"> Inativo (não aparece mais para escolher; o histórico continua)</label>` : ""}
       ${cat ? "" : fld(d.det, "detalhe", r.detalhe, `maxlength="80" placeholder="${esc(d.phd)}"`, "wide")}
+      ${t === "funcionario" && S.mode === "cloud" ? sel("Acesso ao CRM (opcional: para ele ver a própria escala)", "uid", [["", "Sem acesso"], ...memberOptions()], r.uid || "", "", "wide") : ""}
       ${cat ? "" : area("Observações", "obs", r.obs, 2)}
       ${id && !cat ? `<label class="wide" style="display:flex;align-items:center;gap:10px;color:var(--ink)"><input type="checkbox" name="inativo" value="sim"${r.inativo ? " checked" : ""} style="width:20px;min-height:20px"> Inativo (vendido, desligado, não usa mais). O histórico continua.</label>` : ""}</form>`,
     foot: () => `${id && isAdmin() && (cc ? !S.data.lancamentos.some(x => x.centro === id) : (cat || !S.data.lancamentos.some(x => x.vinculo === id))) ? `<button type="button" class="btn danger" data-act="cad-del" data-id="${esc(id)}">Excluir</button>` : ""}${saveFoot(id ? "Salvar" : "Cadastrar")}`,
@@ -3024,7 +3025,7 @@ function shFormCad(tipo, id) {
       const dup = S.data.cadastros.find(c => c.tipo === t && c.id !== id && norm(c.nome) === norm(v.nome)) || (t === "categoria" && CAT_DESP.some(c => norm(c) === norm(v.nome)));
       if (dup) { toast("Já existe um cadastro com esse nome.", true); return; }
       const old = r.nome;
-      const saved = await guard(() => saveRec("cadastros", { ...r, tipo: t, nome: v.nome, detalhe: v.detalhe || "", obs: v.obs || "", inativo: !!v.inativo }, id ? "Editou o cadastro" : "Cadastrou"));
+      const saved = await guard(() => saveRec("cadastros", { ...r, tipo: t, nome: v.nome, detalhe: v.detalhe || "", obs: v.obs || "", inativo: !!v.inativo, ...(t === "funcionario" ? { uid: v.uid || "" } : {}) }, id ? "Editou o cadastro" : "Cadastrou"));
       if (!saved) return;
       if (t === "categoria" && id && old !== v.nome) await guard(async () => { for (const x of S.data.lancamentos.filter(x => x.tipo === "despesa" && x.categoria === old)) await putRec("lancamentos", { ...x, categoria: v.nome }); });
       closeSheet(); toast(id ? "Cadastro atualizado." : "Cadastrado.");
@@ -3978,7 +3979,34 @@ const escCor = x => x.cor || ESC_COR[x.cat] || ESC_COR[x.tipo] || "#d9d9d9";
 const escAvulsos = () => S.data.cadastros.filter(c => c.tipo === "escala");
 const equipeOf = p => p?.equipe && typeof p.equipe === "object" ? p.equipe : {};
 const faseIds = (p, f) => Array.isArray(equipeOf(p)[f]) ? equipeOf(p)[f] : [];
-const faseNomes = (p, f) => [...faseIds(p, f).map(nameOf), ...String(equipeOf(p)[f + "Extra"] || "").split(",").map(x => x.trim()).filter(Boolean)];
+/* técnicos = cadastro "Funcionários" (o mesmo do financeiro); cada um pode ser ligado a um acesso do CRM */
+const tecnicos = () => cadAtivos("funcionario");
+const tecNome = id => { const c = cadById(id); return c && c.tipo === "funcionario" ? c.nome : nameOf(id); };
+const meusIds = () => [S.uid, ...S.data.cadastros.filter(c => c.tipo === "funcionario" && c.uid && c.uid === S.uid).map(c => c.id)].filter(Boolean);
+const souEu = ids => meusIds().some(i => (ids || []).includes(i));
+/* quem já está escalado num dia (id → onde está), sem contar o próprio trabalho que está sendo editado */
+function tecOcupados(dia, ignora = {}) {
+  const m = {}; if (!isoOk(dia)) return m;
+  livePeds().forEach(p => { if (p.id === ignora.ped) return; FASES.forEach(([f, lb, d]) => { if (p[d] !== dia) return; faseIds(p, f).forEach(i => { m[i] = m[i] || `${nomeEvento(p)} · ${lb}`; }); }); });
+  escAvulsos().forEach(c => { if (c.dia !== dia || c.id === ignora.av) return; (c.equipe || []).forEach(i => { m[i] = m[i] || `${c.titulo || c.cat}${c.titulo && c.cat ? " · " + c.cat : ""}`; }); });
+  return m;
+}
+/* caixinhas de técnicos de um trabalho: quem está em outro trabalho no mesmo dia fica bloqueado */
+function tecChecks(name, sel, dia, ignora) {
+  const T = tecnicos(), oc = tecOcupados(dia, ignora);
+  const extra = (sel || []).filter(i => !T.some(t => t.id === i)).map(i => ({ id: i, nome: tecNome(i) }));
+  const L = [...T, ...extra];
+  if (!L.length) return `<p class="tip wide" style="margin:0">Nenhum técnico cadastrado. Cadastre na Escala, aba <b>Técnicos</b>.</p>`;
+  return `<div class="radios tec-checks" data-tec="${esc(name)}">${L.map(t => { const on = (sel || []).includes(t.id), o = oc[t.id]; return `<label class="${o && !on ? "tec-oc" : ""}"><input type="checkbox" name="${esc(name)}" value="${esc(t.id)}"${on ? " checked" : ""}${o && !on ? " disabled" : ""}> ${esc(t.nome)}<small class="tec-onde">${o ? "ocupado: " + esc(o) : ""}</small></label>`; }).join("")}</div>`;
+}
+/* quando a data muda no formulário, bloqueia de novo quem está ocupado nesse dia */
+function tecLigarData(form, dataInput, name, ignora) {
+  const box = form.querySelector(`.tec-checks[data-tec="${name}"]`); if (!box || !dataInput) return;
+  const upd = () => { const oc = tecOcupados(dataInput.value, ignora); box.querySelectorAll("input").forEach(i => { const o = oc[i.value], lb = i.closest("label"); if (o && i.checked && !i.dataset.era) { i.checked = false; toast(`${tecNome(i.value)} já está em ${o} nesse dia.`, true); } i.disabled = !!o && !i.checked; lb.classList.toggle("tec-oc", !!o && !i.checked); lb.querySelector(".tec-onde").textContent = o ? "ocupado: " + o : ""; }); };
+  box.querySelectorAll("input:checked").forEach(i => { i.dataset.era = "1"; });
+  dataInput.addEventListener("change", upd);
+}
+const faseNomes = (p, f) => [...faseIds(p, f).map(tecNome), ...String(equipeOf(p)[f + "Extra"] || "").split(",").map(x => x.trim()).filter(Boolean)];
 const nomeEvento = p => p.evento || cliName(p.cliente);
 function equipeBlock(p) {
   const w = canWrite() && can("editarEscala") && !isCanc(p);
@@ -4002,13 +4030,14 @@ function shEquipePed(pid) {
       ${FASES.map(([f, lb, d]) => `<fieldset class="wide" style="border-style:solid"><legend style="font-weight:700;color:var(--ink)">${lb}</legend>
         ${fld("Data", d, p[d] || (f === "retirada" ? p.__ret || "" : ""), 'type="date"')}
         ${fld("Horário", "hora" + lb, p["hora" + lb] || "", 'maxlength="80" placeholder="Ex.: 10h30 · 8h às 11h"')}
-        ${ms.length ? `<div class="radios">${ms.map(([uid, n]) => `<label><input type="checkbox" name="eq-${f}" value="${esc(uid)}"${faseIds(p, f).includes(uid) ? " checked" : ""}> ${esc(n)}</label>`).join("")}</div>` : ""}
-        ${fld(ms.length ? "Outros (fora do sistema, separe por vírgula)" : "Quem vai (separe por vírgula)", f + "Extra", equipeOf(p)[f + "Extra"] || "", 'maxlength="160"', "wide")}</fieldset>`).join("")}
+        ${tecChecks("eq-" + f, faseIds(p, f), p[d] || (f === "retirada" ? p.__ret || "" : ""), { ped: p.id })}
+        ${equipeOf(p)[f + "Extra"] ? fld("Outros (fora da lista, separe por vírgula)", f + "Extra", equipeOf(p)[f + "Extra"] || "", 'maxlength="160"', "wide") : ""}</fieldset>`).join("")}
       <p class="tip wide" style="margin:0">Quem for escalado vê o evento na tela Escala e recebe aviso no Início na véspera e no dia.</p></form>`,
     foot: () => saveFoot("Salvar equipe"),
-    mount: w => { const f = w.querySelector("#sheet-form"); f.addEventListener("submit", async e => {
+    mount: w => { const f = w.querySelector("#sheet-form"); FASES.forEach(([k, , d]) => tecLigarData(f, f.elements[d], "eq-" + k, { ped: pid })); f.addEventListener("submit", async e => {
       e.preventDefault(); const fd = new FormData(f), v = formVals(f), eq = {};
-      FASES.forEach(([k]) => { eq[k] = fd.getAll("eq-" + k); eq[k + "Extra"] = v[k + "Extra"] || ""; });
+      FASES.forEach(([k, lb, d]) => { eq[k] = fd.getAll("eq-" + k); eq[k + "Extra"] = v[k + "Extra"] || ""; });
+      for (const [k, lb, d] of FASES) { const oc = tecOcupados(v[d], { ped: pid }), novo = eq[k].filter(i => oc[i] && !faseIds(p, k).includes(i)); if (novo.length) { toast(`${lb}: ${novo.map(tecNome).join(", ")} já ${novo.length > 1 ? "estão" : "está"} em outro trabalho nesse dia.`, true); return; } }
       const ok = await guard(() => saveRec("pedidos", { ...ped(pid), tipoEvento: v.tipoEvento || "", horaMontagem: v.horaMontagem || "", horaEvento: v.horaEvento || "", horaRetirada: v.horaRetirada || "", evento: v.evento || "", localEvento: v.localEvento || "", dataMontagem: isoOk(v.dataMontagem) ? v.dataMontagem : "", dataEvento: isoOk(v.dataEvento) ? v.dataEvento : "", dataRetirada: isoOk(v.dataRetirada) ? v.dataRetirada : "", equipe: eq }, "Atualizou a equipe e as datas do evento"));
       if (ok) { closeSheet(); toast("Equipe salva."); }
     }); }
@@ -4019,8 +4048,8 @@ function escalaItens(minha) {
   livePeds().forEach(p => FASES.forEach(([f, lb, d]) => {
     if (!isoOk(p[d])) return;
     const ids = faseIds(p, f), nomes = faseNomes(p, f);
-    if (minha && !ids.includes(S.uid)) return;
-    out.push({ dia: p[d], hora: p["hora" + lb] || "", tipo: lb, cat: p.tipoEvento || "", titulo: nomeEvento(p), sub: p.localEvento || cli(p.cliente)?.endereco || "", nomes, ped: p.id, pedNum: p.numero, eu: ids.includes(S.uid) });
+    if (minha && !souEu(ids)) return;
+    out.push({ dia: p[d], hora: p["hora" + lb] || "", tipo: lb, cat: p.tipoEvento || "", titulo: nomeEvento(p), sub: p.localEvento || cli(p.cliente)?.endereco || "", nomes, ped: p.id, pedNum: p.numero, eu: souEu(ids) });
   }));
   S.data.agenda.filter(a => a.status !== "Cancelado" && canKind(a.tipo)).forEach(a => {
     const ids = a.responsaveis || [];
@@ -4030,8 +4059,8 @@ function escalaItens(minha) {
   });
   escAvulsos().forEach(c => {
     const ids = c.equipe || [];
-    if (minha && !ids.includes(S.uid)) return;
-    out.push({ dia: c.dia, hora: c.horario || "", tipo: c.cat || "Outro", cat: c.cat || "Outro", titulo: c.titulo || c.cat || "", sub: c.local || "", nomes: [...ids.map(nameOf), ...String(c.equipeExtra || "").split(",").map(x => x.trim()).filter(Boolean)], av: c.id, pedNum: c.pedNum || (c.pedido && ped(c.pedido)?.numero) || "", eu: ids.includes(S.uid) });
+    if (minha && !souEu(ids)) return;
+    out.push({ dia: c.dia, hora: c.horario || "", tipo: c.cat || "Outro", cat: c.cat || "Outro", titulo: c.titulo || c.cat || "", sub: c.local || "", nomes: [...ids.map(tecNome), ...String(c.equipeExtra || "").split(",").map(x => x.trim()).filter(Boolean)], av: c.id, pedNum: c.pedNum || (c.pedido && ped(c.pedido)?.numero) || "", eu: souEu(ids) });
   });
   return out.sort((a, b) => (a.dia + a.hora).localeCompare(b.dia + b.hora));
 }
@@ -4066,12 +4095,13 @@ function shEscAvulso(id, dia) {
       ${sel("Pedido (opcional)", "pedido", [["", "Nenhum"], ...livePeds().filter(fechado).sort((a, b) => String(b.dia).localeCompare(String(a.dia))).slice(0, 200).map(p => [p.id, `Nº ${p.numero} · ${cliName(p.cliente)}`])], r.pedido || "")}
       ${fld("Nº do pedido (se não estiver no CRM)", "pedNum", r.pedNum || "", 'maxlength="30" placeholder="Ex.: 6177"')}
       <fieldset class="wide" style="border-style:solid"><legend style="font-weight:700;color:var(--ink)">Equipe</legend>
-        ${ms.length ? `<div class="radios">${ms.map(([uid, n]) => `<label><input type="checkbox" name="eq" value="${esc(uid)}"${(r.equipe || []).includes(uid) ? " checked" : ""}> ${esc(n)}</label>`).join("")}</div>` : ""}
-        ${fld(ms.length ? "Outros (fora do sistema, separe por vírgula)" : "Quem vai (separe por vírgula)", "equipeExtra", r.equipeExtra || "", 'maxlength="160" placeholder="Ex.: Vini, Cuba, Bongo"', "wide")}</fieldset></form>`,
+        ${tecChecks("eq", r.equipe || [], r.dia, { av: id || "__novo" })}
+        ${r.equipeExtra ? fld("Outros (fora da lista, separe por vírgula)", "equipeExtra", r.equipeExtra || "", 'maxlength="160"', "wide") : ""}</fieldset></form>`,
     foot: () => ed ? `${id ? `<button type="button" class="btn danger" data-act="esc-av-del" data-id="${esc(id)}">Excluir</button>` : ""}${saveFoot(id ? "Salvar" : "Pôr na escala")}` : "",
-    mount: w => { const f = w.querySelector("#sheet-form"); f.addEventListener("submit", async e => {
+    mount: w => { const f = w.querySelector("#sheet-form"); tecLigarData(f, f.elements.dia, "eq", { av: id || "__novo" }); f.addEventListener("submit", async e => {
       e.preventDefault(); if (!ed) return; const v = formVals(f), fd = new FormData(f);
       if (!isoOk(v.dia)) { toast("Informe o dia.", true); return; }
+      { const oc = tecOcupados(v.dia, { av: id || "__novo" }), novo = fd.getAll("eq").filter(i => oc[i] && !(r.equipe || []).includes(i)); if (novo.length) { toast(`${novo.map(tecNome).join(", ")} já ${novo.length > 1 ? "estão" : "está"} em outro trabalho nesse dia.`, true); return; } }
       const rec = { ...r, tipo: "escala", dia: v.dia, cat: v.cat || "Outro", titulo: v.titulo || "", local: v.local || "", horario: v.horario || "", pedido: v.pedido || "", pedNum: v.pedNum || "", equipe: fd.getAll("eq"), equipeExtra: v.equipeExtra || "" };
       if (await guard(() => saveRec("cadastros", rec, id ? "Editou trabalho na escala" : `Pôs na escala: ${rec.cat} ${br(rec.dia)}`), id ? "Salvo." : "Posto na escala.")) closeSheet();
     }); }
@@ -4092,13 +4122,28 @@ function viewEscala() {
   const cells = [...Array(pad).fill(null), ...Array.from({ length: nd }, (_, i) => ym + "-" + String(i + 1).padStart(2, "0"))];
   const grid = `<div class="esc-grid">${["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"].map(d => `<div class="esc-h">${d}</div>`).join("")}${cells.map(d => d ? `<div class="esc-c${d === today() ? " hoje" : ""}"><span class="esc-n">${Number(d.slice(8))}</span>${doMes.filter(x => x.dia === d).slice(0, 4).map(x => `<button type="button" class="esc-e ${ESC_TONE[x.tipo] || ""}" ${x.ped ? `data-act="esc-ped" data-id="${esc(x.ped)}"` : `data-act="open-agenda" data-id="${esc(x.ag)}"`} title="${esc(x.tipo + " · " + x.titulo + (x.nomes.length ? " · " + x.nomes.join(", ") : ""))}"><b>${esc(x.tipo.slice(0, 4))}.</b> ${esc(x.titulo)}${x.nomes.length ? `<i>${esc(x.nomes.map(n => n.split(" ")[0]).join(", "))}</i>` : ""}</button>`).join("")}${doMes.filter(x => x.dia === d).length > 4 ? `<span class="sub">+${doMes.filter(x => x.dia === d).length - 4}</span>` : ""}</div>` : `<div class="esc-c vazio"></div>`).join("")}</div>`;
   const prox = itens.filter(x => x.dia >= today()).slice(0, 30);
-  const sem = (S.escView || "semana") === "semana", podeEd = canWrite() && can("editarEscala");
-  const topo = `<div class="toolbar" style="margin-bottom:10px;justify-content:space-between"><div class="seg" role="group" aria-label="Visualização"><button type="button" data-act="esc-view" data-v="semana" aria-pressed="${sem}">Semana (planilha)</button><button type="button" data-act="esc-view" data-v="mes" aria-pressed="${!sem}">Mês</button></div>${podeEd ? `<button type="button" class="btn primary" data-act="esc-av-new">${ic("plus")}Pôr trabalho na escala</button>` : ""}</div>`;
+  const vw = S.escView || "semana", sem = vw === "semana", podeEd = canWrite() && can("editarEscala");
+  const topo = `<div class="toolbar" style="margin-bottom:10px;justify-content:space-between"><div class="seg" role="group" aria-label="Visualização"><button type="button" data-act="esc-view" data-v="semana" aria-pressed="${sem}">Semana (planilha)</button><button type="button" data-act="esc-view" data-v="mes" aria-pressed="${vw === "mes"}">Mês</button><button type="button" data-act="esc-view" data-v="tecnicos" aria-pressed="${vw === "tecnicos"}">Técnicos</button></div>${podeEd ? `<button type="button" class="btn primary" data-act="esc-av-new">${ic("plus")}Pôr trabalho na escala</button>` : ""}</div>`;
+  if (vw === "tecnicos") return topo + escTecnicos(podeEd);
   if (sem) return `${topo}${podeTudo && S.mode === "cloud" ? `<div class="toolbar" style="margin-bottom:8px"><div class="seg" role="group" aria-label="Filtro"><button type="button" data-act="esc-minha" data-v="0" aria-pressed="${!minha}">Toda a equipe</button><button type="button" data-act="esc-minha" data-v="1" aria-pressed="${minha}">Só a minha</button></div></div>` : ""}<section class="card">${escSemana(itens)}<p class="tip" style="margin:10px 0 0">Os pedidos entram sozinhos (montagem, evento e retirada, com a equipe escalada no pedido). Retirada/devolução de sublocação e outros trabalhos sem pedido: use <b>Pôr trabalho na escala</b>. Clique num bloco para abrir.</p></section>`;
   return `${topo}<div class="toolbar" style="margin-bottom:12px"><button type="button" class="icon-btn" data-act="esc-mes" data-v="-1" aria-label="Mês anterior">${ic("chevL")}</button><strong class="cap" style="min-width:150px;text-align:center">${esc(ymLabel(ym))}</strong><button type="button" class="icon-btn" data-act="esc-mes" data-v="1" aria-label="Próximo mês">${ic("chevR")}</button><button type="button" class="btn" data-act="esc-hoje">Hoje</button><span style="flex:1"></span>
       ${podeTudo && S.mode === "cloud" ? `<div class="seg" role="group" aria-label="Filtro"><button type="button" data-act="esc-minha" data-v="0" aria-pressed="${!minha}">Toda a equipe</button><button type="button" data-act="esc-minha" data-v="1" aria-pressed="${minha}">Só a minha</button></div>` : ""}</div>
     <section class="card esc-cal">${grid}</section>
     <section class="card"><h2 style="margin-bottom:10px">${minha && S.mode === "cloud" ? "Minha escala" : "Próximos eventos e atendimentos"}</h2><div class="list">${prox.map(escRow).join("") || emptyBox(minha ? "Você não está escalado em nenhum evento." : "Nenhum evento marcado.")}</div></section>`;
+}
+function escTecnicos(podeEd) {
+  const dia = S.tecDia || today(), T = tecnicos(), oc = tecOcupados(dia), livres = T.filter(t => !oc[t.id]);
+  const semana = [...Array(7)].map((_, i) => addDays(dia, i + 1)).map(d => [d, tecOcupados(d)]);
+  const prox = id => semana.filter(([, m]) => m[id]).slice(0, 3).map(([d, m]) => ({ dia: d, titulo: m[id] }));
+  const row = t => { const o = oc[t.id], px = prox(t.id); return `<div class="row"${podeEd && can("editarFinanceiro") ? ` data-act="cad-edit" data-id="${esc(t.id)}" style="cursor:pointer"` : ' style="cursor:default"'}><span class="avatar">${esc(initials(t.nome))}</span><span class="row-main"><strong>${esc(t.nome)}</strong><span class="sub">${esc(t.detalhe || "Técnico")}${t.uid ? " · acesso: " + esc(nameOf(t.uid)) : ""}</span>
+    ${px.length ? `<span class="sub">Próximos: ${px.map(x => esc(br(x.dia).slice(0, 5) + " " + x.titulo)).join(" | ")}</span>` : ""}
+    <span class="chips">${o ? `<span class="chip late">Ocupado: ${esc(o)}</span>` : `<span class="chip ok">Livre</span>`}</span></span></div>`; };
+  return `<section class="card"><div class="sec-h"><h2>Técnicos no dia</h2><input type="date" id="tec-dia" value="${esc(dia)}" style="min-height:40px;border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:var(--surface);color:var(--ink)"></div>
+    <div class="kpis" style="margin:4px 0 12px"><div class="kpi"><span>Livres</span><strong style="color:var(--ok)">${livres.length}</strong><small>de ${T.length} técnicos</small></div><div class="kpi"><span>Ocupados</span><strong style="color:var(--late)">${T.length - livres.length}</strong><small>em ${esc(br(dia))}</small></div></div>
+    ${T.length ? `<h3 class="sec">Livres · ${livres.length}</h3><div class="list">${livres.map(row).join("") || emptyBox("Ninguém livre nesse dia.")}</div>
+    <h3 class="sec" style="margin-top:14px">Ocupados · ${T.length - livres.length}</h3><div class="list">${T.filter(t => oc[t.id]).map(row).join("") || emptyBox("Ninguém escalado nesse dia.")}</div>` : emptyBox("Nenhum técnico cadastrado ainda.")}
+    ${podeEd && can("editarFinanceiro") ? `<div class="toolbar" style="margin-top:12px"><button type="button" class="btn primary" data-act="cad-new" data-v="funcionario">${ic("plus")}Cadastrar técnico</button></div>` : ""}
+    <p class="tip" style="margin-top:10px">Ao escalar num pedido ou trabalho, quem já está em outro trabalho no mesmo dia aparece bloqueado, com o nome do evento onde está. Os técnicos são os mesmos do cadastro de Funcionários do financeiro.</p></section>`;
 }
 function shEscalaPed(pid) {
   return {
@@ -6265,5 +6310,6 @@ document.addEventListener("dragend", () => { if (ldDrag) { ldDrag = null; ldClea
 <script src="whatsapp.js"></script>
 <script src="celulares.js"></script>
 <script src="expediente.js"></script>
+<script>document.addEventListener("change", e => { if (e.target.id === "tec-dia" && e.target.value) { S.tecDia = e.target.value; render(); } });</script>
 </body>
 </html>
