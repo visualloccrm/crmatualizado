@@ -21,6 +21,9 @@ const celHora = iso => { if (!iso) return ""; const d = new Date(iso); return is
 const celHoje = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Sao_Paulo" }).format(new Date());
 const celMin = iso => iso ? Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000)) : null;
 const celHa = m => m == null ? "" : m < 60 ? `${m} min` : m < 1440 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} dia${m >= 2880 ? "s" : ""}`;
+const celPessoas = () => Object.entries(S.acessos || {}).map(([em, a]) => ({ email: em.toLowerCase(), nome: a.nome || em })).sort((a, b) => String(a.nome).localeCompare(String(b.nome), "pt-BR"));
+const celPessoaSel = (id, atual) => `<select id="${id}"><option value="">Escolha a pessoa…</option>${celPessoas().map(p => `<option value="${esc(p.email)}"${p.email === String(atual || "").toLowerCase() ? " selected" : ""}>${esc(p.nome)}</option>`).join("")}</select>`;
+const celDiaAberto = a => typeof EXP !== "undefined" && (EXP.abertos || []).some(x => x.email === String(a.email || "").toLowerCase());
 const celCod = c => c ? c.slice(0, 4) + "-" + c.slice(4) : "";
 
 function celNoHorario(cfg, quando = new Date()) {
@@ -43,7 +46,8 @@ function celStatus(a) {
   if (st.gps_ligado === false) return { cls: "late", txt: "Localização do celular desligada", vivo: false };
   const contato = celMin(a.ultimo_contato);
   if (contato == null || contato > 30) return { cls: "late", txt: contato == null ? "Sem contato ainda" : `Sem contato há ${celHa(contato)}`, vivo: false };
-  if (!celNoHorario(cfg)) return { cls: "", txt: "Fora do horário de trabalho", vivo: false };
+  if (!a.email) return { cls: "warn", txt: "Escolha com quem está o celular", vivo: false };
+  if (!celDiaAberto(a)) return { cls: "", txt: "Dia de trabalho não iniciado", vivo: false };
   const pos = celMin(a.ultima_posicao_em), lim = (cfg?.intervalo_min || 5) * 3;
   if (pos != null && pos <= lim) return { cls: "ok", txt: "Agora", vivo: true };
   return { cls: "warn", txt: pos == null ? "Ainda sem posição hoje" : `Sem posição há ${celHa(pos)}`, vivo: false };
@@ -108,7 +112,7 @@ function viewCelulares() {
   if (!celDono()) return emptyBox("Só o master vê os celulares da empresa.");
   if (!CEL.carregou) { celCarregar().then(celTempoReal).catch(() => {}); return `<section class="card"><p class="muted">Carregando…</p></section>`; }
   if (CEL.erro) return `<section class="card"><h2>Falta preparar o banco</h2><p class="tip">Rode o arquivo supabase-localizacao.sql no Supabase e recarregue a página.</p><p class="muted">${esc(CEL.erro)}</p></section>`;
-  const abas = `<div class="seg" role="group" aria-label="Visão">${[["mapa", "Mapa"], ["lista", "Celulares"], ["regras", "Horário e aviso"]].map(([k, t]) => `<button type="button" data-act="cel-aba" data-v="${k}" aria-pressed="${CEL.aba === k}">${t}</button>`).join("")}</div>`;
+  const abas = `<div class="seg" role="group" aria-label="Visão">${[["mapa", "Mapa"], ["lista", "Celulares"], ["regras", "Aviso"]].map(([k, t]) => `<button type="button" data-act="cel-aba" data-v="${k}" aria-pressed="${CEL.aba === k}">${t}</button>`).join("")}</div>`;
   const corpo = CEL.aba === "lista" ? celLista() : CEL.aba === "regras" ? celRegras() : celMapa();
   return `<div class="toolbar">${abas}</div>${corpo}`;
 }
@@ -137,16 +141,16 @@ function celMapa() {
     <p class="muted" style="font-size:12px">Cada trajeto aberto fica registrado.</p></section>` : "";
   return `<section class="card"><div class="sec-h"><h2>Celulares no mapa</h2><span class="sub">${vivos} de ${ap.length} enviando agora</span></div>
     <div id="cel-mapa-slot" style="height:440px;border-radius:12px;overflow:hidden;background:var(--surface-2,#eef1f5)"></div>
-    <p class="tip" style="margin:8px 0 0">Verde: enviando agora · Cinza: fora do horário ou sem sinal · Linha: trajeto do dia escolhido.</p></section>
+    <p class="tip" style="margin:8px 0 0">Verde: enviando agora · Cinza: dia não iniciado ou sem sinal · Linha: trajeto do dia escolhido.</p></section>
     ${trajeto}
     <section class="card"><h2 style="margin-bottom:10px">Situação</h2><div class="list">${linhas}</div>
-    <p class="tip" style="margin-top:10px">O app só envia nos dias e horários da aba Horário e aviso, com a notificação sempre visível no celular.</p></section>`;
+    <p class="tip" style="margin-top:10px">Sem horário fixo: a posição só é guardada enquanto a pessoa com o celular estiver com o dia aberto (Iniciar dia / Encerrar dia no Início do CRM). A notificação do app fica sempre visível no celular.</p></section>`;
 }
 
 function celLista() {
   if (!CEL.app) celAppInfo().then(render).catch(() => {});
   const form = celAppCard() + `<section class="card"><h2>Cadastrar celular</h2>
-    <div class="form cel-form"><label>Nome do celular<input id="cel-novo-nome" maxlength="40" placeholder="Ex.: Celular 3"></label><label>Com quem está<input id="cel-novo-resp" maxlength="60" placeholder="Ex.: Ana (técnica)"></label></div>
+    <div class="form cel-form"><label>Nome do celular<input id="cel-novo-nome" maxlength="40" placeholder="Ex.: Celular 3"></label><label>Com quem está${celPessoaSel("cel-novo-resp", "")}</label></div>
     <div class="toolbar" style="margin-top:12px"><button type="button" class="btn primary" data-act="cel-novo"${CEL.salvando ? " disabled" : ""}>${ic("plus")}Cadastrar e gerar código</button></div>
     <p class="tip">Instale o app no celular, abra e digite o código. O funcionário lê o aviso, aceita e libera a localização uma vez só.</p></section>`;
   const itens = CEL.aparelhos.map(a => {
@@ -155,7 +159,7 @@ function celLista() {
     const app = [a.modelo, a.versao_app ? "app " + a.versao_app : ""].filter(Boolean).join(" · ");
     return `<section class="card"><div class="sec-h"><h2>${esc(a.nome)}</h2><span class="chip ${st.cls}">${esc(st.txt)}</span></div>
       ${app ? `<p class="sub">${esc(app)}</p>` : ""}
-      <div class="cel-linha"><label>Com quem está<input id="cel-resp-${esc(a.id)}" value="${esc(a.responsavel || "")}" maxlength="60"></label><button type="button" class="btn" data-act="cel-resp" data-id="${esc(a.id)}">Salvar</button></div>
+      <div class="cel-linha"><label>Com quem está${celPessoaSel("cel-resp-" + a.id, a.email)}</label>${!a.email && a.responsavel ? `<p class="tip" style="margin:0;flex-basis:100%">Antes estava escrito: ${esc(a.responsavel)}. Escolha a pessoa na lista.</p>` : ""}<button type="button" class="btn" data-act="cel-resp" data-id="${esc(a.id)}">Salvar</button></div>
       ${cod ? `<div class="banner" style="margin:10px 0"><p>Código para o app: <strong style="font-size:26px;letter-spacing:3px;font-family:ui-monospace,monospace">${esc(celCod(cod.cod))}</strong></p><p class="tip" style="margin:0">Vale por 24 horas e serve uma vez só. Ele não aparece de novo depois que você sair desta tela.</p></div>` : ""}
       ${a.consentimento !== "pendente" || a.aceito_em ? `<p class="tip">${a.aceito_em ? `Aviso aceito por ${esc(a.aceito_por)} em ${esc(celHora(a.aceito_em))} (versão ${esc(a.aviso_versao_aceita)}).` : ""}</p>` : ""}
       ${hist.length ? `<details><summary class="muted">Histórico do consentimento</summary><ul>${hist.map(k => `<li>${esc(celHora(k.em))}: ${k.acao === "aceitou" ? "aceitou" : "retirou"}${k.nome ? " (" + esc(k.nome) + ")" : ""}, aviso versão ${esc(k.aviso_versao)}</li>`).join("")}</ul></details>` : ""}
@@ -172,14 +176,12 @@ function celRegras() {
   if (!c) return `<section class="card"><p class="muted">Configuração não encontrada. Rode o supabase-localizacao.sql de novo.</p></section>`;
   return `<section class="card"><h2>Quando o app envia a localização</h2>
     <div class="form cel-form">
-    <fieldset class="wide"><legend>Dias de trabalho</legend><div class="radios cel-dias">${CEL_DIAS.map(([n, t]) => `<label><input type="checkbox" class="cel-dia" value="${n}"${(c.dias || []).includes(n) ? " checked" : ""}>${t}</label>`).join("")}</div></fieldset>
-    <label>Começa às<input type="time" id="cel-ini" value="${esc(String(c.hora_inicio).slice(0, 5))}"></label>
-    <label>Termina às<input type="time" id="cel-fim" value="${esc(String(c.hora_fim).slice(0, 5))}"></label>
+    <p class="tip wide" style="margin:0">Sem horário fixo: o app fica ligado e a posição só é guardada enquanto a pessoa estiver com o dia de trabalho aberto no CRM (Iniciar dia / Encerrar dia).</p>
     <label>Envia a posição a cada<select id="cel-int">${[1, 2, 5, 10, 15, 30].map(m => `<option value="${m}"${c.intervalo_min === m ? " selected" : ""}>${m} min</option>`).join("")}</select></label>
     <label>Guarda as posições por<select id="cel-ret">${[30, 60, 90, 180, 365].map(d => `<option value="${d}"${c.retencao_dias === d ? " selected" : ""}>${d} dias</option>`).join("")}</select></label>
     <label class="wide">Aviso que o funcionário lê e aceita no app<textarea id="cel-aviso" rows="12">${esc(c.aviso_texto)}</textarea></label>
     </div>
-    <p class="tip" style="margin-top:10px">{dias}, {inicio}, {fim}, {intervalo} e {retencao} são trocados pelos valores acima. Versão atual do aviso: ${esc(c.aviso_versao)}.</p>
+    <p class="tip" style="margin-top:10px">{intervalo} e {retencao} são trocados pelos valores acima. Versão atual do aviso: ${esc(c.aviso_versao)}.</p>
     <p class="tip">Ao salvar uma mudança, cada celular mostra o aviso de novo e só volta a enviar depois que o funcionário aceitar.</p>
     <button type="button" class="btn primary" data-act="cel-regras"${CEL.salvando ? " disabled" : ""}>Salvar</button></section>`;
 }
@@ -281,10 +283,12 @@ document.addEventListener("click", async e => {
     }
     case "cel-novo": {
       const nome = (document.getElementById("cel-novo-nome")?.value || "").trim().slice(0, 40);
-      const resp = (document.getElementById("cel-novo-resp")?.value || "").trim().slice(0, 60);
+      const email = document.getElementById("cel-novo-resp")?.value || "";
+      const resp = celPessoas().find(p => p.email === email)?.nome || "";
       if (!nome) { toast("Dê um nome ao celular.", true); break; }
+      if (!email) { toast("Escolha com quem o celular vai ficar.", true); break; }
       CEL.salvando = true; render();
-      const { data, error } = await sb.from("loc_aparelhos").insert({ nome, responsavel: resp }).select().single();
+      const { data, error } = await sb.from("loc_aparelhos").insert({ nome, responsavel: resp, email }).select().single();
       if (error) { CEL.salvando = false; toast("Não foi possível cadastrar.", true); render(); break; }
       const c = await sb.rpc("loc_novo_codigo", { p_aparelho: data.id });
       CEL.salvando = false;
@@ -306,14 +310,15 @@ document.addEventListener("click", async e => {
       break;
     }
     case "cel-resp": {
-      const v = (document.getElementById("cel-resp-" + id)?.value || "").trim().slice(0, 60);
-      const { error } = await sb.from("loc_aparelhos").update({ responsavel: v }).eq("id", id);
+      const email = document.getElementById("cel-resp-" + id)?.value || "";
+      if (!email) { toast("Escolha a pessoa.", true); break; }
+      const v = celPessoas().find(p => p.email === email)?.nome || "";
+      const { error } = await sb.from("loc_aparelhos").update({ responsavel: v, email }).eq("id", id);
       if (error) toast("Não foi possível salvar.", true); else { toast("Salvo."); celCarregar(); }
       break;
     }
     case "cel-regras": {
-      const dias = [...document.querySelectorAll(".cel-dia:checked")].map(x => +x.value);
-      const ini = document.getElementById("cel-ini")?.value, fim = document.getElementById("cel-fim")?.value;
+      const dias = [1, 2, 3, 4, 5, 6, 7], ini = "00:00", fim = "23:59";
       const intervalo = +document.getElementById("cel-int")?.value, ret = +document.getElementById("cel-ret")?.value;
       const aviso = (document.getElementById("cel-aviso")?.value || "").trim();
       if (!dias.length) { toast("Escolha pelo menos um dia.", true); break; }
