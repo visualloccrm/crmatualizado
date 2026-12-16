@@ -545,7 +545,7 @@ button.kpi:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--lin
 .doc.pdf { width: 794px !important; max-width: none !important; min-height: 1123px; box-shadow: none; }
 .kpi-link{font:inherit;color:inherit;text-align:left;cursor:pointer;width:100%}.kpi-link:hover{border-color:var(--accent);box-shadow:0 2px 10px rgba(0,0,0,.06)}.kpi-ver{float:right;font-weight:600;color:var(--accent);font-size:12px}
 .mark svg { fill: #15DED8; }
-.escw{display:grid;grid-template-columns:repeat(7,minmax(190px,1fr));gap:6px;overflow-x:auto;padding-bottom:6px}.escw-h{position:sticky;top:0;text-align:center;font-weight:800;font-size:14px;padding:8px 4px;border-radius:10px;background:#00e5ff;color:#06222a}.escw-h small{display:block;font-weight:700;font-size:12px;opacity:.8}.escw-h.hoje{outline:3px solid var(--accent)}.escw-col{display:grid;gap:6px;align-content:start}.escb{display:grid;border-radius:10px;overflow:hidden;border:2px solid rgba(0,0,0,.25);text-align:center;font-weight:800;font-size:12.5px;color:#111;cursor:pointer;width:100%;padding:0}.escb>span{padding:5px 6px;border-bottom:1px solid rgba(0,0,0,.22);overflow-wrap:anywhere;line-height:1.25}.escb>span:last-child{border-bottom:0}.escb .lbl{display:block;font-size:10px;font-weight:700;opacity:.65;text-transform:uppercase;letter-spacing:.04em}.escw-vazio{color:var(--muted);text-align:center;font-size:12.5px;padding:14px 4px;border:1px dashed var(--line);border-radius:10px}.esc-leg{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:12.5px}.tec-oc{opacity:.55}.tec-oc input{cursor:not-allowed}.tec-onde{display:block;color:var(--late);font-weight:600;font-size:11px;line-height:1.25}.esc-leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;border:1px solid rgba(0,0,0,.3)}
+.escw{display:grid;grid-template-columns:repeat(7,minmax(190px,1fr));gap:6px;overflow-x:auto;padding-bottom:6px}.escw-h{position:sticky;top:0;text-align:center;font-weight:800;font-size:14px;padding:8px 4px;border-radius:10px;background:#00e5ff;color:#06222a}.escw-h small{display:block;font-weight:700;font-size:12px;opacity:.8}.escw-h.hoje{outline:3px solid var(--accent)}.escw-col{display:grid;gap:6px;align-content:start}.escb{display:grid;border-radius:10px;overflow:hidden;border:2px solid rgba(0,0,0,.25);text-align:center;font-weight:800;font-size:12.5px;color:#111;cursor:pointer;width:100%;padding:0}.escb>span{padding:5px 6px;border-bottom:1px solid rgba(0,0,0,.22);overflow-wrap:anywhere;line-height:1.25}.escb>span:last-child{border-bottom:0}.escb .lbl{display:block;font-size:10px;font-weight:700;opacity:.65;text-transform:uppercase;letter-spacing:.04em}.escw-vazio{color:var(--muted);text-align:center;font-size:12.5px;padding:14px 4px;border:1px dashed var(--line);border-radius:10px}.esc-leg{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:12.5px}.escb-w{display:grid;gap:3px}.escb-tec{display:flex;align-items:center;justify-content:center;gap:5px;width:100%;min-height:34px;border:1px dashed var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-weight:700;font-size:12.5px;cursor:pointer}.escb-tec svg{width:14px;height:14px}.escb-tec:hover{border-color:var(--accent)}.tec-oc{opacity:.55}.tec-oc input{cursor:not-allowed}.tec-onde{display:block;color:var(--late);font-weight:600;font-size:11px;line-height:1.25}.esc-leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;border:1px solid rgba(0,0,0,.3)}
 .esc-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.esc-h{font-size:12px;font-weight:700;color:var(--muted);text-align:center;padding:4px 0}.esc-c{min-height:92px;border:1px solid var(--line);border-radius:10px;padding:4px;display:flex;flex-direction:column;gap:3px;min-width:0}.esc-c.vazio{border:0}.esc-c.hoje{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}.esc-n{font-size:12px;font-weight:700;color:var(--muted)}.esc-e{all:unset;cursor:pointer;display:block;font-size:11.5px;line-height:1.25;padding:3px 5px;border-radius:6px;background:color-mix(in srgb,var(--tone,var(--accent)) 16%,transparent);color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.esc-e i{display:block;font-style:normal;color:var(--muted);overflow:hidden;text-overflow:ellipsis}.esc-e:focus-visible{outline:2px solid var(--accent)}@media(max-width:760px){.esc-cal{display:none}}
 
 /* ===== Tema VisualLoc: área principal branca com o preto e o verde da logo; barra lateral (e barra inferior no celular) seguem escuras como antes ===== */
@@ -4049,7 +4049,7 @@ function escalaItens(minha) {
     if (!isoOk(p[d])) return;
     const ids = faseIds(p, f), nomes = faseNomes(p, f);
     if (minha && !souEu(ids)) return;
-    out.push({ dia: p[d], hora: p["hora" + lb] || "", tipo: lb, cat: p.tipoEvento || "", titulo: nomeEvento(p), sub: p.localEvento || cli(p.cliente)?.endereco || "", nomes, ped: p.id, pedNum: p.numero, eu: souEu(ids) });
+    out.push({ dia: p[d], hora: p["hora" + lb] || "", tipo: lb, cat: p.tipoEvento || "", titulo: nomeEvento(p), sub: p.localEvento || cli(p.cliente)?.endereco || "", nomes, ped: p.id, fase: f, pedNum: p.numero, eu: souEu(ids) });
   }));
   S.data.agenda.filter(a => a.status !== "Cancelado" && canKind(a.tipo)).forEach(a => {
     const ids = a.responsaveis || [];
@@ -4070,7 +4070,8 @@ function escBloco(x) {
   const loc = x.ped ? [x.titulo, x.sub].filter(Boolean).join(" · ") : [x.titulo !== x.cat ? x.titulo : "", x.sub].filter(Boolean).join(" · ");
   const hr = [x.hora, x.ped && !x.cat ? "" : x.ped ? x.tipo.toLowerCase() : ""].filter(Boolean).join(" ");
   const eq = [x.pedNum ? "PEDIDO " + x.pedNum : "", x.nomes.join(", ")].filter(Boolean).join(" · ");
-  return `<button type="button" class="escb" ${act} style="background:${escCor(x)}"><span><i class="lbl">Evento</i>${esc(String(evt).toUpperCase())}</span><span><i class="lbl">Local</i>${esc(loc || "—")}</span><span><i class="lbl">Horário</i>${esc(hr || "—")}</span><span><i class="lbl">Equipe</i>${esc(eq || "Ninguém escalado")}</span></button>`;
+  const tec = canWrite() && can("editarEscala") && (x.av || (x.ped && x.fase)) ? `<button type="button" class="escb-tec" data-act="esc-tec" ${x.av ? `data-av="${esc(x.av)}"` : `data-ped="${esc(x.ped)}" data-f="${esc(x.fase)}"`}>${ic("users")}${x.nomes.length ? "Trocar técnicos" : "+ Técnicos"}</button>` : "";
+  return `<div class="escb-w"><button type="button" class="escb" ${act} style="background:${escCor(x)}"><span><i class="lbl">Evento</i>${esc(String(evt).toUpperCase())}</span><span><i class="lbl">Local</i>${esc(loc || "—")}</span><span><i class="lbl">Horário</i>${esc(hr || "—")}</span><span><i class="lbl">Equipe</i>${esc(eq || "Ninguém escalado")}</span></button>${tec}</div>`;
 }
 function escSemana(itens) {
   const base = S.escSem || today(), d0 = new Date(base + "T12:00:00Z"), seg = addDays(base, -((d0.getUTCDay() + 6) % 7));
@@ -4130,6 +4131,26 @@ function viewEscala() {
       ${podeTudo && S.mode === "cloud" ? `<div class="seg" role="group" aria-label="Filtro"><button type="button" data-act="esc-minha" data-v="0" aria-pressed="${!minha}">Toda a equipe</button><button type="button" data-act="esc-minha" data-v="1" aria-pressed="${minha}">Só a minha</button></div>` : ""}</div>
     <section class="card esc-cal">${grid}</section>
     <section class="card"><h2 style="margin-bottom:10px">${minha && S.mode === "cloud" ? "Minha escala" : "Próximos eventos e atendimentos"}</h2><div class="list">${prox.map(escRow).join("") || emptyBox(minha ? "Você não está escalado em nenhum evento." : "Nenhum evento marcado.")}</div></section>`;
+}
+/* escalar técnicos direto do calendário (um trabalho / uma fase) */
+function shEscTec(o) {
+  const av = o.av ? escAvulsos().find(c => c.id === o.av) : null, p = o.ped ? ped(o.ped) : null, F = p ? FASES.find(z => z[0] === o.f) : null;
+  const dia = av ? av.dia : p && F ? p[F[2]] : "", sel0 = av ? (av.equipe || []) : p ? faseIds(p, o.f) : [], ign = av ? { av: av.id } : { ped: p?.id };
+  return {
+    form: true,
+    title: () => "Escalar técnicos",
+    body: () => (!av && !(p && F)) ? gone() : `<form id="sheet-form" class="form" novalidate>
+      <p class="wide" style="margin:0"><b>${esc(av ? (av.titulo || av.cat) : nomeEvento(p))}</b>${F ? " · " + esc(F[1]) : ""} · ${esc(longDate(dia))}${p ? " · Pedido Nº " + esc(p.numero) : ""}</p>
+      ${tecChecks("tec", sel0, dia, ign)}
+      <p class="tip wide" style="margin:0">Quem já está em outro trabalho nesse dia aparece bloqueado. Para cadastrar técnico novo, use a aba Técnicos da Escala.</p></form>`,
+    foot: () => saveFoot("Salvar técnicos"),
+    mount: w => { const f = w.querySelector("#sheet-form"); f?.addEventListener("submit", async e => {
+      e.preventDefault(); const ids = new FormData(f).getAll("tec"), oc = tecOcupados(dia, ign), novo = ids.filter(i => oc[i] && !sel0.includes(i));
+      if (novo.length) { toast(`${novo.map(tecNome).join(", ")} já ${novo.length > 1 ? "estão" : "está"} em outro trabalho nesse dia.`, true); return; }
+      const ok = av ? await guard(() => saveRec("cadastros", { ...escAvulsos().find(c => c.id === av.id), equipe: ids }, "Escalou técnicos")) : await guard(() => { const cur = ped(p.id); return saveRec("pedidos", { ...cur, equipe: { ...equipeOf(cur), [o.f]: ids } }, `Escalou técnicos (${F[1]})`); });
+      if (ok) { closeSheet(); toast("Técnicos escalados."); }
+    }); }
+  };
 }
 function escTecnicos(podeEd) {
   const dia = S.tecDia || today(), T = tecnicos(), oc = tecOcupados(dia), livres = T.filter(t => !oc[t.id]);
@@ -5395,6 +5416,7 @@ document.addEventListener("click", async e => {
     case "esc-view": S.escView = el.dataset.v; render(); break;
     case "esc-sem": S.escSem = Number(el.dataset.v) ? addDays(S.escSem || today(), Number(el.dataset.v)) : today(); render(); break;
     case "esc-av": openSheet(shEscAvulso(id)); break;
+    case "esc-tec": if (canWrite() && can("editarEscala")) openSheet(shEscTec({ av: el.dataset.av, ped: el.dataset.ped, f: el.dataset.f })); break;
     case "esc-av-new": openSheet(shEscAvulso(null, S.escSem && S.escSem > today() ? S.escSem : today())); break;
     case "esc-av-del": if (await excluir("cadastros", id, "Excluir este trabalho da escala?", "Excluído da escala.")) closeSheet(); break;
     case "esc-mes": S.escMes = ymAdd(S.escMes || today().slice(0, 7), Number(el.dataset.v)); render(); break;
