@@ -82,7 +82,7 @@ function celRecarregar() { clearTimeout(celRecarga); celRecarga = setTimeout(() 
 async function celCarregar() {
   const sb = celSB(); if (!sb || !celDono()) return;
   const [a, c, k] = await Promise.all([
-    sb.from("loc_aparelhos").select("*").order("nome"),
+    sb.from("loc_aparelhos").select("*").is("excluido_em", null).order("nome"),
     sb.from("loc_config").select("*").eq("id", 1).maybeSingle(),
     sb.from("loc_consentimentos").select("id, aparelho_id, acao, nome, aviso_versao, em").order("em", { ascending: false }).limit(300)
   ]);
@@ -168,6 +168,7 @@ function celLista() {
       <div class="toolbar">
         <button type="button" class="btn" data-act="cel-codigo" data-id="${esc(a.id)}">${a.pareado_em ? "Trocar de celular (código novo)" : "Gerar código"}</button>
         <button type="button" class="btn" data-act="cel-ativo" data-id="${esc(a.id)}" data-v="${a.ativo ? "0" : "1"}">${a.ativo ? "Desligar do CRM" : "Religar"}</button>
+        <button type="button" class="btn danger" data-act="cel-excluir" data-id="${esc(a.id)}">Excluir</button>
       </div></section>`;
   }).join("");
   return form + (itens || `<section class="card"><p class="muted">Nenhum celular cadastrado ainda.</p></section>`);
@@ -231,6 +232,40 @@ function celDesenhar() {
   if (CEL.ajustar && pts.length) { m.fitBounds(pts, { padding: [40, 40], maxZoom: 16 }); CEL.ajustar = false; }
 }
 
+/* Pede a senha da conta do master antes de excluir. Devolve a senha digitada ou null se cancelar. */
+function celPedirSenha(msg) {
+  return new Promise(res => {
+    const c = document.getElementById("confirm"), prev = document.activeElement;
+    c.hidden = false;
+    c.innerHTML = `<div class="scrim"></div><div class="dlg" role="alertdialog" aria-modal="true" aria-labelledby="cel-dlg-t"><p id="cel-dlg-t">${esc(msg)}</p>
+      <div class="form" style="margin:12px 0 0;grid-template-columns:1fr"><label>Senha da sua conta<input type="password" id="cel-senha" autocomplete="current-password"></label></div>
+      <div class="dlg-a"><button type="button" class="btn" id="cel-dlg-no">Cancelar</button><button type="button" class="btn danger-fill" id="cel-dlg-yes">Excluir</button></div></div>`;
+    const inp = document.getElementById("cel-senha");
+    const done = v => { c.hidden = true; c.innerHTML = ""; c.onkeydown = null; prev?.focus?.({ preventScroll: true }); res(v); };
+    document.getElementById("cel-dlg-no").onclick = () => done(null);
+    document.getElementById("cel-dlg-yes").onclick = () => { if (inp.value) done(inp.value); else inp.focus(); };
+    c.onkeydown = e => { if (e.key === "Escape") { e.stopPropagation(); done(null); } else if (e.key === "Enter" && inp.value) done(inp.value); };
+    inp.focus();
+  });
+}
+
+async function celExcluir(sb, id) {
+  const ap = CEL.aparelhos.find(x => x.id === id); if (!ap) return;
+  if (!(await ask(`Tem certeza que quer excluir ${ap.nome}? O celular para de enviar e as posições dele são apagadas. Os registros de aceite e retirada do aviso ficam guardados, porque são a prova exigida pela LGPD.`, "Continuar", true))) return;
+  const senha = await celPedirSenha(`Para excluir ${ap.nome}, digite a senha da sua conta.`);
+  if (!senha) return;
+  const { data: u } = await sb.auth.getUser();
+  const email = u?.user?.email;
+  if (!email) { toast("Não foi possível confirmar sua conta. Entre de novo e tente outra vez.", true); return; }
+  const { error: e1 } = await sb.auth.signInWithPassword({ email, password: senha });
+  if (e1) { toast("Senha incorreta. Nada foi excluído.", true); return; }
+  const { data, error } = await sb.rpc("loc_excluir_aparelho", { p_aparelho: id });
+  if (error || data?.erro) { toast("Não foi possível excluir o celular.", true); return; }
+  if (CEL.sel === id) { CEL.sel = ""; CEL.hist = null; }
+  toast(`${ap.nome} foi excluído.`);
+  await celCarregar();
+}
+
 /* ---------- ações ---------- */
 /* O seletor de arquivo é criado fora da tela: se o CRM redesenhar a aba enquanto a janela de
    arquivos está aberta, o arquivo escolhido não se perde. */
@@ -281,6 +316,7 @@ document.addEventListener("click", async e => {
       render(); location.href = data.signedUrl; break;
     }
     case "cel-app-enviar": celEscolherApk(); break;
+    case "cel-excluir": await celExcluir(sb, id); break;
     case "cel-app-copiar": {
       try { await navigator.clipboard.writeText(CEL.appLink.url); toast("Link copiado."); } catch { toast("Não deu para copiar. Selecione o link e copie.", true); }
       break;
