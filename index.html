@@ -1765,6 +1765,17 @@ function lucroFixaBlock(p) {
 }
 const finalizado = p => !isCanc(p) && stageOf(p) === "Concluído" && !(temLoc(p) && locInfo(p).grupo === "ativa");
 const recemFinalizado = p => isoOk(String(p.concluidoEm || "").slice(0, 10)) && diffDays(today(), String(p.concluidoEm).slice(0, 10)) <= 7;
+function pedAFaturar() {
+  const L = aFaturar().filter(p => pedFiltered(false).includes(p)).sort((a, b) => String(a.dia || "").localeCompare(String(b.dia || ""))), ed = canWrite() && can("lancar");
+  const row = p => { const ps = parcelasOf(p), ab = ps.filter(x => !x.pago), soma = ab.reduce((t, x) => t + x.valorCent, 0), venc = ab.filter(x => x.venc < today());
+    return `<div class="row" style="cursor:default"><button type="button" class="row-main" style="border:0;background:none;text-align:left;padding:0;color:inherit;cursor:pointer" data-act="open-pedido" data-id="${esc(p.id)}"><strong>Nº ${esc(p.numero)} · ${esc(cliName(p.cliente))}</strong>
+      <span class="sub">${esc(stageOf(p))} · total ${money(p.centavos)}${ps.length ? ` · ${pl(ab.length, "parcela", "parcelas")} em aberto (${money(soma)})${ab[0] ? ", 1ª em " + br(ab.slice().sort((a, b) => a.venc.localeCompare(b.venc))[0].venc) : ""}` : " · sem parcelas lançadas"}</span>
+      <span class="chips">${venc.length ? `<span class="chip urg">${pl(venc.length, "parcela já passou do vencimento", "parcelas já passaram do vencimento")}</span>` : ""}<span class="chip warn">Aguardando faturar</span></span></button>
+      ${ed ? (ps.length ? `<button type="button" class="btn primary" data-act="ped-faturar" data-id="${esc(p.id)}">${ic("check")}Faturar</button>` : `<button type="button" class="btn primary" data-act="ped-faturar-novo" data-id="${esc(p.id)}">${ic("check")}Faturar e lançar cobrança</button>`) : ""}</div>`; };
+  const soma = L.reduce((t, p) => t + parcelasOf(p).filter(x => !x.pago).reduce((a, x) => a + x.valorCent, 0), 0);
+  return `<p class="tip">Pedidos fechados que ainda não foram para a cobrança. Quando o serviço estiver pronto (instalado, montado ou entregue), clique em <b>Faturar</b>: as parcelas entram no Financeiro → A receber. Pedido concluído é faturado automaticamente.</p>
+    <section class="card"><div class="sec-h"><h2>A faturar · ${L.length}</h2><span class="sub">${money(soma)} em parcelas aguardando</span></div><div class="list">${L.map(row).join("") || emptyBox("Nada aguardando faturar.")}</div></section>`;
+}
 function pedFinalizados() {
   const dFin = p => [p.concluidoEm, p.dataMontagem, p.dataEvento, p.dia].map(x => String(x || "").slice(0, 10)).find(isoOk) || "";
   const L = pedFiltered(false).filter(finalizado).sort((a, b) => dFin(b).localeCompare(dFin(a)));
@@ -1787,6 +1798,7 @@ function pedLocacoes() {
 function pedResults() {
   if (S.pedidosView === "locacao") return pedLocacoes();
   if (S.pedidosView === "final") return pedFinalizados();
+  if (S.pedidosView === "faturar") return pedAFaturar();
   const nFin = pedFiltered(false).filter(finalizado).length;
   const finBtn = nFin ? `<button type="button" class="link" data-act="pmode" data-v="final">Ver ${pl(nFin, "pedido finalizado", "pedidos finalizados")} →</button>` : "";
   if (S.pedidosView === "quadro") {
@@ -1805,7 +1817,7 @@ function pedResults() {
 }
 function viewPedidos() {
   return `<div class="toolbar">
-      <div class="seg" role="group" aria-label="Exibição"><button type="button" data-act="pmode" data-v="quadro" aria-pressed="${S.pedidosView === "quadro"}">Quadro</button><button type="button" data-act="pmode" data-v="lista" aria-pressed="${S.pedidosView === "lista"}">Lista</button><button type="button" data-act="pmode" data-v="locacao" aria-pressed="${S.pedidosView === "locacao"}">Em locação</button><button type="button" data-act="pmode" data-v="final" aria-pressed="${S.pedidosView === "final"}">Finalizados</button></div>
+      <div class="seg" role="group" aria-label="Exibição"><button type="button" data-act="pmode" data-v="quadro" aria-pressed="${S.pedidosView === "quadro"}">Quadro</button><button type="button" data-act="pmode" data-v="lista" aria-pressed="${S.pedidosView === "lista"}">Lista</button><button type="button" data-act="pmode" data-v="locacao" aria-pressed="${S.pedidosView === "locacao"}">Em locação</button><button type="button" data-act="pmode" data-v="final" aria-pressed="${S.pedidosView === "final"}">Finalizados</button>${can("valores") ? `<button type="button" data-act="pmode" data-v="faturar" aria-pressed="${S.pedidosView === "faturar"}">A faturar${aFaturar().length ? " · " + aFaturar().length : ""}</button>` : ""}</div>
       <label class="search" for="q">${ic("search")}<input id="q" type="search" placeholder="Buscar cliente, nº do pedido, lote ou descrição" value="${esc(S.search)}" autocomplete="off"></label>
       ${(() => { const vs = [...new Map(S.data.pedidos.filter(vendKey).map(p => [vendKey(p), vendName(p)])).entries()].sort((a, b) => a[1].localeCompare(b[1], "pt-BR")); return vs.length ? `<label class="search" for="vend-f" style="flex:0 1 240px;min-width:180px">Vendedor<select id="vend-f" style="border:0;background:none;padding:10px 0;width:100%;color:var(--ink)"><option value="">Todos</option>${vs.map(([k, n]) => `<option value="${esc(k)}"${S.vendFilter === k ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label>` : ""; })()}
     </div>
@@ -2450,8 +2462,11 @@ const ymLabel = ym => dateFmt({ month: "long", year: "numeric" }).format(new Dat
 const contasFin = () => S.data.contas.length ? [...S.data.contas].sort((a, b) => ((b.padrao ? 1 : 0) - (a.padrao ? 1 : 0)) || ((a.tipo === "caixa" ? 1 : 0) - (b.tipo === "caixa" ? 1 : 0)) || String(a.nome).localeCompare(String(b.nome), "pt-BR")) : [{ id: "caixa", nome: "Caixa", saldoInicial: 0, virtual: true }];
 const contaPadrao = () => (contasFin().find(c => c.padrao) || contasFin().find(c => c.tipo !== "caixa") || contasFin()[0]).id;
 const contaNome = id => contasFin().find(c => c.id === id)?.nome || contasFin()[0].nome;
+/* só vai para cobrança no financeiro depois de faturado (botão Faturar) ou concluído; o que já foi recebido aparece sempre */
+const faturado = p => !!p.faturadoEm || stageOf(p) === "Concluído";
+const aFaturar = () => livePeds().filter(p => !isCanc(p) && stageOf(p) !== "Orçamento" && !faturado(p));
 function pedReceb() {
-  return livePeds().filter(p => stageOf(p) !== "Orçamento").flatMap(p => { const ps = parcelasOf(p); return ps.map((x, i) => ({ id: `ped:${p.id}:${i}`, virtual: true, tipo: "receita", descricao: `Pedido Nº ${p.numero}`, parcela: x.ref || (ps.length > 1 ? `${i + 1}/${ps.length}` : ""), contato: cliName(p.cliente), obs: x.obs || "", categoria: "Vendas e locações (pedidos)", valorCent: x.valorCent, venc: x.venc, pago: !!x.pago, pagoEm: x.pagoEm || "", conta: x.conta || x.contaPrevista || "", pedido: p.id, idx: i, forma: p.pagamento?.forma || "", fitid: x.fitid || "" })); });
+  return livePeds().filter(p => stageOf(p) !== "Orçamento").flatMap(p => { const ps = parcelasOf(p), fat = faturado(p); return ps.map((x, i) => ({ id: `ped:${p.id}:${i}`, virtual: true, tipo: "receita", descricao: `Pedido Nº ${p.numero}`, parcela: x.ref || (ps.length > 1 ? `${i + 1}/${ps.length}` : ""), contato: cliName(p.cliente), obs: x.obs || "", categoria: "Vendas e locações (pedidos)", valorCent: x.valorCent, venc: x.venc, pago: !!x.pago, pagoEm: x.pagoEm || "", conta: x.conta || x.contaPrevista || "", pedido: p.id, idx: i, forma: p.pagamento?.forma || "", fitid: x.fitid || "" })).filter(x => x.pago || fat); });
 }
 const allLanc = () => [...S.data.lancamentos, ...pedReceb()];
 const lancById = id => allLanc().find(x => x.id === id);
@@ -2541,6 +2556,9 @@ function viewFinanceiro() {
         <button type="button" class="kpi kpi-link" data-act="fin-mes-abrir" data-v="receber" aria-label="Ver todas as entradas do mês"><span>Entradas do mês <b class="kpi-ver">Ver todas ›</b></span><strong style="color:var(--ok)">${money(recR + recA)}</strong><small>${money(recR)} recebido · ${money(recA)} a receber</small></button>
         <button type="button" class="kpi kpi-link" data-act="fin-mes-abrir" data-v="pagar" aria-label="Ver todas as saídas do mês"><span>Saídas do mês <b class="kpi-ver">Ver todas ›</b></span><strong style="color:var(--late)">${money(despR + despA)}</strong><small>${money(despR)} pago · ${money(despA)} a pagar</small></button>
         <div class="kpi"><span>Resultado do mês</span><strong style="color:${recR + recA - despR - despA >= 0 ? "var(--ok)" : "var(--late)"}">${money(recR + recA - despR - despA)}</strong><small>Saldo previsto no fim do mês: ${money(prev)}</small></div></div>
+      <div class="fcards" style="margin-bottom:14px">${(() => { const ab = t => L.filter(x => x.tipo === t && !x.pago), sm = l => l.reduce((a, x) => a + valorEf(x), 0), c = (tab, f, t, l, tone) => `<button type="button" class="fcard" style="--tone:${tone}" data-act="fin-go" data-v="${tab}" data-f="${f}"><span>${t} <b class="kpi-ver">Ver ›</b></span><strong>${money(sm(l))}</strong><small>${pl(l.length, "lançamento", "lançamentos")}</small></button>`;
+        return c("receber", "vencido", "Recebimentos vencidos", venR, "var(--late)") + c("receber", "aberto", "A receber (tudo em aberto)", ab("receita"), "var(--ok)") + c("pagar", "vencido", "Pagamentos vencidos", venP, "var(--late)") + c("pagar", "aberto", "A pagar (tudo em aberto)", ab("despesa"), "var(--warn)"); })()}</div>
+      ${aFaturar().length && can("valores") ? `<div class="alerts"><button type="button" class="alert" data-act="go-faturar">${ic("alert")}${pl(aFaturar().length, "pedido aguardando faturar", "pedidos aguardando faturar")} · ${money(aFaturar().reduce((t, p) => t + parcelasOf(p).filter(x => !x.pago).reduce((a, x) => a + x.valorCent, 0), 0))}</button></div>` : ""}
       <section class="card"><div class="sec-h"><h2>Saldo por conta</h2>${ed ? `<button type="button" class="btn" data-act="fin-transf">⇄ Transferir entre contas</button>` : ""}</div>
         <div class="acc-grid">${contasFin().map(c => `<button type="button" class="acc" data-act="fin-acc" data-id="${esc(c.id)}"><span class="acc-ic ${c.tipo === "caixa" ? "cx" : ""}" style="${c.tipo === "caixa" ? "" : `background:${/santander/i.test(c.nome) ? "#c8102e" : /sicoob/i.test(c.nome) ? "#00897b" : "var(--accent)"}`}">${c.tipo === "caixa" ? "R$" : esc(initials(c.nome))}</span><span class="acc-nm">${esc(c.nome)}${c.padrao ? ' <span class="chip">principal</span>' : ""}</span><strong style="color:${saldoConta(c.id) < 0 ? "var(--late)" : "var(--ink)"}">${money(saldoConta(c.id))}</strong></button>`).join("")}</div></section>
       <section class="card"><div class="sec-h"><h2>Fluxo de caixa</h2><span class="tip">3 meses antes e 2 depois de ${ymLabel(ym)}</span></div>${finChart(ym)}</section>
@@ -4699,7 +4717,7 @@ function genParcelas(total, n, first, intv) {
   });
 }
 const parcelasOf = p => (p?.pagamento?.parcelas || []).filter(x => isoOk(x.venc));
-const parcVencidas = p => isCanc(p) ? [] : parcelasOf(p).filter(x => !x.pago && x.venc < today());
+const parcVencidas = p => isCanc(p) || !faturado(p) ? [] : parcelasOf(p).filter(x => !x.pago && x.venc < today());
 function parcChip(x) {
   if (x.pago) return `<span class="chip ok">Paga${isoOk(x.pagoEm) ? " em " + br(x.pagoEm) : ""}</span>`;
   const d = diffDays(x.venc, today());
@@ -4718,7 +4736,8 @@ function pagamentoBlock(p) {
   if (!ps.length && !f) return `<h3 class="sec">Pagamento</h3><p class="muted">Forma e data de pagamento não informadas. Use Editar pedido para colocar.</p>`;
   const pagas = ps.filter(x => x.pago), aberto = ps.filter(x => !x.pago).reduce((s2, x) => s2 + x.valorCent, 0);
   const podeMarcar = canWrite() && can("lancar") && !isCanc(p);
-  return `<h3 class="sec">Pagamento</h3>
+  const fatB = isCanc(p) || stageOf(p) === "Orçamento" ? "" : faturado(p) ? `<p class="meta"><span class="chip ok">${p.faturadoEm ? "Faturado em " + br(p.faturadoEm) : "Concluído · em cobrança"}</span></p>` : `<div class="note" style="margin:6px 0 10px;display:grid;gap:8px"><span><span class="chip warn">Aguardando faturar</span> As parcelas ainda não vão para a cobrança do financeiro. Fature quando o serviço estiver pronto (instalado, montado ou entregue).</span>${podeMarcar ? `<button type="button" class="btn primary" style="justify-self:start" data-act="ped-faturar" data-id="${esc(p.id)}">${ic("check")}Faturar e mandar para cobrança</button>` : ""}</div>`;
+  return `<h3 class="sec">Pagamento</h3>${fatB}
     <p class="meta" style="color:var(--ink)"><strong>${esc(pagResumo(p))}</strong>${ps.length ? ` · ${pagas.length} de ${ps.length} paga${ps.length === 1 ? "" : "s"}${aberto ? " · falta receber " + money(aberto) : " · tudo recebido"}` : ""}</p>
     ${ps.length ? `<div class="list">${ps.map((x, i) => `<div class="trow${!x.pago && x.venc < today() && !isCanc(p) ? " urgent" : ""}"><span class="row-main"><strong>${ps.length === 1 ? "À vista" : `Parcela ${i + 1}/${ps.length}`} · ${money(x.valorCent)}</strong><span class="sub">Vencimento ${br(x.venc)}</span><span class="chips">${parcChip(x)}</span></span>${podeMarcar ? `<button type="button" class="btn${x.pago ? "" : " primary"}" data-act="parc-pago" data-id="${esc(p.id)}" data-i="${i}">${x.pago ? "Desfazer" : "Marcar como paga"}</button>` : ""}</div>`).join("")}</div>` : ""}`;
 }
@@ -5455,6 +5474,10 @@ document.addEventListener("click", async e => {
     case "com-fechar": comFechar(id); break;
     case "com-ver": openSheet(shComissao(id)); break;
     case "vv-ver": openSheet(shVendasVend(id)); break;
+    case "ped-faturar": { const p = ped(id); if (!p || !canWrite() || !can("lancar")) break; const ab = parcelasOf(p).filter(x => !x.pago);
+      if (!(await ask(`Faturar o pedido Nº ${p.numero} (${cliName(p.cliente)})? ${ab.length ? pl(ab.length, "parcela", "parcelas") + " (" + money(ab.reduce((t, x) => t + x.valorCent, 0)) + ") vão para o Financeiro → A receber." : ""}`, "Faturar"))) break;
+      guard(() => saveRec("pedidos", { ...ped(id), faturadoEm: today() }, "Faturou o pedido (mandou para cobrança)"), "Pedido faturado. Já está no financeiro para cobrança."); break; }
+    case "ped-faturar-novo": { const p = ped(id); if (!p || !canWrite() || !can("lancar")) break; await guard(() => saveRec("pedidos", { ...p, faturadoEm: today() }, "Faturou o pedido (mandou para cobrança)")); openSheet(shPagPedido(id)); break; }
     case "ped-custo": if (ped(id)) openSheet(shLanc("despesa", null, { pedido: id, descricao: `Custo · Pedido Nº ${ped(id).numero}` })); break;
     case "com-pct": if (isAdmin() && canWrite()) comAlterarPct(id); break;
     case "fr-pegar": if (canWrite() && can("frota")) openSheet(shFrotaUso(id)); break;
@@ -5515,7 +5538,8 @@ document.addEventListener("click", async e => {
     case "just-list": openSheet(shJustList()); break;
     case "fin-tab": S.finTab = el.dataset.v; S.finFiltro = "todos"; S.finSel = new Set(); S.search = ""; render(); break;
     case "fin-go": S.finTab = el.dataset.v; S.finFiltro = el.dataset.f; S.finPer = "todos"; S.finSel = new Set(); render(); break;
-    case "fin-filtro": S.finFiltro = el.dataset.v; S.finSel = new Set(); render(); break;
+    case "fin-filtro": S.finFiltro = el.dataset.v; if (el.dataset.v === "vencido") S.finPer = "todos"; S.finSel = new Set(); render(); break;
+    case "go-faturar": S.pedidosView = "faturar"; S.stageFilter = ""; S.alertFilter = ""; S.search = ""; go("pedidos"); break;
     case "fin-per": S.finPer = el.dataset.v; S.finSel = new Set(); render(); break;
     case "fin-mes-abrir": S.finTab = el.dataset.v; S.finPer = "mes"; S.finFiltro = "todos"; S.finSel = new Set(); S.search = ""; S.finContaL = "todas"; render(); window.scrollTo(0, 0); break;
     case "fin-sel": { const s2 = S.finSel || (S.finSel = new Set()); if (s2.has(id)) s2.delete(id); else s2.add(id); render(); break; }
