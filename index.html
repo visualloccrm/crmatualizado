@@ -2440,7 +2440,7 @@ function shRetorno(movId) {
 
 /* ---------- financeiro ---------- */
 const CAT_REC = ["Vendas e locações (pedidos)", "Venda de produtos", "Locação", "Serviços / instalação", "Manutenção", "Outras receitas"];
-const CAT_DESP = ["Compra de equipamentos", "Compra de material / fornecedores", "Folha e diárias", "Comissões", "Combustível e frota", "Aluguel", "Água, luz, telefone e internet", "Impostos e taxas", "Marketing", "Manutenção e ferramentas", "Tarifas bancárias", "Pró-labore", "Sublocação de equipamentos", "Outras despesas"];
+const CAT_DESP = ["Compra de equipamentos", "Compra de material / fornecedores", "Folha e diárias", "Comissões", "Combustível e frota", "Alimentação", "Aluguel", "Água, luz, telefone e internet", "Impostos e taxas", "Marketing", "Manutenção e ferramentas", "Tarifas bancárias", "Pró-labore", "Sublocação de equipamentos", "Outras despesas"];
 const CAD = {
   carro: { t: "Carros", s: "Carro", det: "Placa / modelo", ph: "Ex.: Saveiro", phd: "Ex.: ABC-1234", cat: "Combustível e frota", ic: "🚗" },
   funcionario: { t: "Funcionários", s: "Funcionário", det: "Função", ph: "Ex.: João", phd: "Ex.: Técnico, motorista", cat: "Folha e diárias", ic: "👷" },
@@ -2453,7 +2453,7 @@ const cadAtivos = tipo => S.data.cadastros.filter(c => c.tipo === tipo && !c.ina
 const catsExtra = () => S.data.cadastros.filter(c => c.tipo === "categoria").map(c => c.nome).sort((a, b) => a.localeCompare(b, "pt-BR"));
 const catsRec = () => CAT_REC.filter(c => c !== "Vendas e locações (pedidos)");
 /* palavras do dia a dia que levam à categoria certa */
-const CAT_APELIDO = [[/gasolina|combust|posto|etanol|diesel|pedagio|estacion/, "Combustível e frota"], [/equipamento|painel|led|tv|caixa de som|projetor/, "Compra de equipamentos"], [/material|parafuso|ferragem|cabo/, "Compra de material / fornecedores"], [/diaria|salario|folha|tecnico/, "Folha e diárias"], [/aluguel/, "Aluguel"], [/luz|energia|agua|internet|telefone|celular/, "Água, luz, telefone e internet"], [/imposto|das\b|taxa|darf|iss\b/, "Impostos e taxas"], [/tarifa|ted|doc\b|anuidade/, "Tarifas bancárias"], [/pro.?labore|retirada/, "Pró-labore"], [/comiss/, "Comissões"], [/marketing|anuncio|instagram|google|facebook/, "Marketing"]];
+const CAT_APELIDO = [[/gasolina|combust|posto|etanol|diesel|pedagio|estacion/, "Combustível e frota"], [/equipamento|painel|led|tv|caixa de som|projetor/, "Compra de equipamentos"], [/material|parafuso|ferragem|cabo/, "Compra de material / fornecedores"], [/diaria|salario|folha|tecnico/, "Folha e diárias"], [/aluguel/, "Aluguel"], [/aliment|refei|almoc|lanche|restaurante|marmita|mercado/, "Alimentação"], [/luz|energia|agua|internet|telefone|celular/, "Água, luz, telefone e internet"], [/imposto|das\b|taxa|darf|iss\b/, "Impostos e taxas"], [/tarifa|ted|doc\b|anuidade/, "Tarifas bancárias"], [/pro.?labore|retirada/, "Pró-labore"], [/comiss/, "Comissões"], [/marketing|anuncio|instagram|google|facebook/, "Marketing"]];
 const catAcha = (v, tipo) => { const n = normTxt(v); if (!n) return ""; const L = tipo === "receita" ? [...CAT_REC] : catsDesp(); return L.find(c => normTxt(c) === n) || L.find(c => normTxt(c).startsWith(n)) || (L.filter(c => normTxt(c).includes(n)).length === 1 ? L.find(c => normTxt(c).includes(n)) : "") || (tipo === "receita" ? "" : (CAT_APELIDO.find(([re, c]) => re.test(n.toLowerCase()) && L.includes(c)) || [])[1] || ""); };
 const catDatalists = () => `<datalist id="cats-receita">${catsRec().map(c => `<option value="${esc(c)}"></option>`).join("")}</datalist><datalist id="cats-despesa">${catsDesp().map(c => `<option value="${esc(c)}"></option>`).join("")}</datalist>`;
 const catsDesp = () => [...CAT_DESP.slice(0, -1), ...catsExtra().filter(c => !CAT_DESP.includes(c)), CAT_DESP.at(-1)];
@@ -2759,7 +2759,8 @@ function extCands(t) {
 }
 function shExtDividir(tid) {
   const t0 = cadById(tid), tipo = t0 && t0.valor > 0 ? "receita" : "despesa";
-  const st = { linhas: [{ desc: "", cat: t0?.categoria || "", ct: t0?.contato || extSugContato(t0 || { memo: "" }), val: "" }, { desc: "", cat: "", ct: "", val: "" }] };
+  const st = { linhas: [{ desc: "", cat: t0?.categoria || "", ct: t0?.contato || extSugContato(t0 || { memo: "" }), val: "", cc: t0?.centro || "" }, { desc: "", cat: "", ct: "", val: "", cc: "" }] };
+  const ccSel = v => `<select data-k="cc" style="grid-column:1/-1"><option value="">Sem centro de custo</option>${centros().map(c => `<option value="${esc(c.id)}"${v === c.id ? " selected" : ""}>${esc(c.nome)}</option>`).join("")}</select>`;
   return {
     form: true,
     title: () => "Dividir em vários lançamentos",
@@ -2773,11 +2774,12 @@ function shExtDividir(tid) {
       const f = w.querySelector("#sheet-form"); if (!f) return; const t = cadById(tid), abs = Math.abs(t.valor);
       const draw = () => { w.querySelector("#div-rows").innerHTML = st.linhas.map((l, i) => `<div class="cp-row" data-i="${i}" style="display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) 120px 40px;gap:6px;padding:8px;border:1px solid var(--line);border-radius:10px">
           <input data-k="desc" value="${esc(l.desc)}" placeholder="O que foi (ex.: Gasolina Saveiro)" style="grid-column:1/3"><input data-k="val" data-money inputmode="decimal" value="${esc(l.val)}" placeholder="R$ 0,00"><button type="button" class="icon-btn" data-rm="${i}" aria-label="Remover" ${st.linhas.length <= 2 ? "disabled" : ""}>${ic("x")}</button>
-          <input data-k="cat" data-busca list="cats-${tipo}" autocomplete="off" value="${esc(l.cat)}" placeholder="Categoria (digite para buscar)"><input data-k="ct" list="div-contatos" autocomplete="off" value="${esc(l.ct)}" placeholder="${tipo === "receita" ? "Cliente" : "Fornecedor / pessoa"}" style="grid-column:2/4"></div>`).join(""); sum(); };
+          <input data-k="cat" data-busca list="cats-${tipo}" autocomplete="off" value="${esc(l.cat)}" placeholder="Categoria (digite para buscar)"><input data-k="ct" list="div-contatos" autocomplete="off" value="${esc(l.ct)}" placeholder="${tipo === "receita" ? "Cliente" : "Fornecedor / pessoa"}" style="grid-column:2/4">${ccSel(l.cc)}</div>`).join(""); sum(); };
       const sum = () => { const sm = st.linhas.reduce((a, l) => { const v = parseMoney(l.val || ""); return a + (Number.isFinite(v) ? v : 0); }, 0), el2 = w.querySelector("#div-sum"); el2.textContent = `Soma: ${money(sm)} de ${money(abs)}` + (sm === abs ? " · bate certinho" : sm < abs ? ` · faltam ${money(abs - sm)}` : ` · passou ${money(sm - abs)}`); el2.style.color = sm === abs ? "var(--ok)" : "var(--late)"; };
+      w.querySelector("#div-rows").addEventListener("change", e => { const r0 = e.target.closest(".cp-row"); if (r0 && e.target.dataset.k === "cc") st.linhas[Number(r0.dataset.i)].cc = e.target.value; });
       w.querySelector("#div-rows").addEventListener("input", e => { const r0 = e.target.closest(".cp-row"); if (!r0 || !e.target.dataset.k) return; st.linhas[Number(r0.dataset.i)][e.target.dataset.k] = e.target.value; sum(); });
       w.querySelector("#div-rows").addEventListener("click", e => { const b = e.target.closest("[data-rm]"); if (!b || st.linhas.length <= 2) return; st.linhas.splice(Number(b.dataset.rm), 1); draw(); });
-      w.querySelector("#div-add").addEventListener("click", () => { const sm = st.linhas.reduce((a, l) => a + (parseMoney(l.val || "") || 0), 0); st.linhas.push({ desc: "", cat: "", ct: st.linhas[0]?.ct || "", val: abs > sm ? money(abs - sm) : "" }); draw(); });
+      w.querySelector("#div-add").addEventListener("click", () => { const sm = st.linhas.reduce((a, l) => a + (parseMoney(l.val || "") || 0), 0); st.linhas.push({ desc: "", cat: "", ct: st.linhas[0]?.ct || "", val: abs > sm ? money(abs - sm) : "", cc: "" }); draw(); });
       draw();
       f.addEventListener("submit", async e => {
         e.preventDefault(); if (!can("editarFinanceiro") || !canWrite()) return;
@@ -2794,7 +2796,7 @@ function shExtDividir(tid) {
         const ok = await guard(async () => {
           const ids = [];
           for (const l of out) { const vf = tipo === "despesa" && l.ct ? (cadAtivos("fornecedor").concat(cadAtivos("funcionario")).find(c => normTxt(c.nome) === normTxt(l.ct))?.id || "") : "";
-            const r = await saveRec("lancamentos", { tipo, descricao: l.desc, categoria: l.c, centro: "", vinculo: vf, contato: l.ct || "", forma: "", conta: tt.conta, obs: "Conciliado pelo extrato (dividido)" + (tt.arquivo ? " (" + tt.arquivo + ")" : ""), valorCent: l.v, venc: tt.data, pago: true, pagoEm: tt.data, valorPagoCent: l.v, fitid: tt.fitid, grupo: "", parcela: "", recorrente: false }, "Lançou pela conciliação (dividido)"); ids.push(r?.id); }
+            const r = await saveRec("lancamentos", { tipo, descricao: l.desc, categoria: l.c, centro: l.cc || "", vinculo: vf, contato: l.ct || "", forma: "", conta: tt.conta, obs: "Conciliado pelo extrato (dividido)" + (tt.arquivo ? " (" + tt.arquivo + ")" : ""), valorCent: l.v, venc: tt.data, pago: true, pagoEm: tt.data, valorPagoCent: l.v, fitid: tt.fitid, grupo: "", parcela: "", recorrente: false }, "Lançou pela conciliação (dividido)"); ids.push(r?.id); }
           await saveRec("cadastros", { ...cadById(tid), varios: ids.filter(Boolean), naoSug: false, vinc: "" }, "Conciliou dividido em " + out.length);
         });
         if (ok) { closeSheet(); toast(`${out.length} lançamentos criados e conciliados.`); render(); }
@@ -2905,7 +2907,8 @@ function shExtClassificar(id) {
       <label>Centro de custo<select name="centro"><option value="">Sem centro de custo</option>${centros().map(c => `<option value="${esc(c.id)}"${t.centro === c.id ? " selected" : ""}>${esc(c.nome)}</option>`).join("")}<option value="__novo">+ Criar centro de custo novo…</option></select></label>
       <label id="xc-cc-novo" hidden>Nome do centro novo<input name="ccNovo" maxlength="60" placeholder="Ex.: Eventos"></label>
       <label>${tipo === "receita" ? "Cliente / de quem" : "Fornecedor / para quem"}<input name="contato" list="xc-contatos" value="${esc(ct0)}" maxlength="80" autocomplete="off"><datalist id="xc-contatos">${extContatos().map(n => `<option value="${esc(n)}">`).join("")}</datalist></label>
-      ${fld("Descrição", "descricao", t.descricao || t.memo, 'maxlength="120"', "wide")}</form>`,
+      ${fld("Descrição", "descricao", t.descricao || t.memo, 'maxlength="120"', "wide")}
+      <div class="note wide" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span>Esse valor foi de <b>mais de uma coisa</b> (ex.: gasolina + material + alimentação)?</span><button type="button" class="btn" data-act="ext-div" data-id="${esc(t.id)}">${ic("plus")}Dividir em 2, 3, 4…</button></div></form>`,
     foot: () => t ? saveFoot("Lançar e conciliar") : "",
     mount: w => { const f = w.querySelector("#sheet-form"); if (!f) return;
       f.querySelector("#xc-busca").addEventListener("input", e => { const q = normTxt(e.target.value), ap = (CAT_APELIDO.find(([re]) => re.test(q.toLowerCase())) || [])[1]; f.querySelectorAll(".xc-cats label").forEach(l => { const v = l.querySelector("input").value; l.hidden = !!q && !normTxt(v).includes(q) && v !== ap; }); });
