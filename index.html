@@ -545,6 +545,7 @@ button.kpi:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--lin
 .doc.pdf { width: 794px !important; max-width: none !important; min-height: 1123px; box-shadow: none; }
 .kpi-link{font:inherit;color:inherit;text-align:left;cursor:pointer;width:100%}.kpi-link:hover{border-color:var(--accent);box-shadow:0 2px 10px rgba(0,0,0,.06)}.kpi-ver{float:right;font-weight:600;color:var(--accent);font-size:12px}
 .mark svg { fill: #15DED8; }
+.escw{display:grid;grid-template-columns:repeat(7,minmax(190px,1fr));gap:6px;overflow-x:auto;padding-bottom:6px}.escw-h{position:sticky;top:0;text-align:center;font-weight:800;font-size:14px;padding:8px 4px;border-radius:10px;background:#00e5ff;color:#06222a}.escw-h small{display:block;font-weight:700;font-size:12px;opacity:.8}.escw-h.hoje{outline:3px solid var(--accent)}.escw-col{display:grid;gap:6px;align-content:start}.escb{display:grid;border-radius:10px;overflow:hidden;border:2px solid rgba(0,0,0,.25);text-align:center;font-weight:800;font-size:12.5px;color:#111;cursor:pointer;width:100%;padding:0}.escb>span{padding:5px 6px;border-bottom:1px solid rgba(0,0,0,.22);overflow-wrap:anywhere;line-height:1.25}.escb>span:last-child{border-bottom:0}.escb .lbl{display:block;font-size:10px;font-weight:700;opacity:.65;text-transform:uppercase;letter-spacing:.04em}.escw-vazio{color:var(--muted);text-align:center;font-size:12.5px;padding:14px 4px;border:1px dashed var(--line);border-radius:10px}.esc-leg{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:12.5px}.esc-leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;border:1px solid rgba(0,0,0,.3)}
 .esc-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.esc-h{font-size:12px;font-weight:700;color:var(--muted);text-align:center;padding:4px 0}.esc-c{min-height:92px;border:1px solid var(--line);border-radius:10px;padding:4px;display:flex;flex-direction:column;gap:3px;min-width:0}.esc-c.vazio{border:0}.esc-c.hoje{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}.esc-n{font-size:12px;font-weight:700;color:var(--muted)}.esc-e{all:unset;cursor:pointer;display:block;font-size:11.5px;line-height:1.25;padding:3px 5px;border-radius:6px;background:color-mix(in srgb,var(--tone,var(--accent)) 16%,transparent);color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.esc-e i{display:block;font-style:normal;color:var(--muted);overflow:hidden;text-overflow:ellipsis}.esc-e:focus-visible{outline:2px solid var(--accent)}@media(max-width:760px){.esc-cal{display:none}}
 </style>
 </head>
@@ -3754,6 +3755,10 @@ function comAlterarPct(key) {
 }
 /* ---------- escala e eventos ---------- */
 const FASES = [["montagem", "Montagem", "dataMontagem"], ["evento", "Evento", "dataEvento"], ["retirada", "Retirada", "dataRetirada"]];
+const TIPOS_EVT = ["Corporativo", "Feira", "Evento social", "Show / festival", "Instalação fixa", "Retirada sub", "Devolução sub", "Manutenção", "Outro"];
+const ESC_COR = { "Corporativo": "#6aa84f", "Feira": "#3d85c6", "Evento social": "#c27ba0", "Show / festival": "#e06666", "Instalação fixa": "#8e7cc3", "Retirada sub": "#ffd966", "Devolução sub": "#f6b26b", "Manutenção": "#a2c4c9", "Outro": "#cccccc", "Visita": "#b6d7a8", "Instalação": "#8e7cc3" };
+const escCor = x => x.cor || ESC_COR[x.cat] || ESC_COR[x.tipo] || "#d9d9d9";
+const escAvulsos = () => S.data.cadastros.filter(c => c.tipo === "escala");
 const equipeOf = p => p?.equipe && typeof p.equipe === "object" ? p.equipe : {};
 const faseIds = (p, f) => Array.isArray(equipeOf(p)[f]) ? equipeOf(p)[f] : [];
 const faseNomes = (p, f) => [...faseIds(p, f).map(nameOf), ...String(equipeOf(p)[f + "Extra"] || "").split(",").map(x => x.trim()).filter(Boolean)];
@@ -3776,8 +3781,10 @@ function shEquipePed(pid) {
     body: () => `<form id="sheet-form" class="form" novalidate>
       ${fld("Nome do evento / feira", "evento", p.evento || "", 'maxlength="100" placeholder="Ex.: Intersolar 2026"', "wide")}
       ${fld("Local do evento", "localEvento", p.localEvento || "", 'maxlength="140" placeholder="Ex.: Expo Center Norte, pavilhão azul"', "wide")}
+      ${sel("Tipo do evento (cor na escala)", "tipoEvento", [["", "—"], ...TIPOS_EVT.map(t => [t, t])], p.tipoEvento || "", "", "wide")}
       ${FASES.map(([f, lb, d]) => `<fieldset class="wide" style="border-style:solid"><legend style="font-weight:700;color:var(--ink)">${lb}</legend>
         ${fld("Data", d, p[d] || (f === "retirada" ? p.__ret || "" : ""), 'type="date"')}
+        ${fld("Horário", "hora" + lb, p["hora" + lb] || "", 'maxlength="80" placeholder="Ex.: 10h30 · 8h às 11h"')}
         ${ms.length ? `<div class="radios">${ms.map(([uid, n]) => `<label><input type="checkbox" name="eq-${f}" value="${esc(uid)}"${faseIds(p, f).includes(uid) ? " checked" : ""}> ${esc(n)}</label>`).join("")}</div>` : ""}
         ${fld(ms.length ? "Outros (fora do sistema, separe por vírgula)" : "Quem vai (separe por vírgula)", f + "Extra", equipeOf(p)[f + "Extra"] || "", 'maxlength="160"', "wide")}</fieldset>`).join("")}
       <p class="tip wide" style="margin:0">Quem for escalado vê o evento na tela Escala e recebe aviso no Início na véspera e no dia.</p></form>`,
@@ -3785,7 +3792,7 @@ function shEquipePed(pid) {
     mount: w => { const f = w.querySelector("#sheet-form"); f.addEventListener("submit", async e => {
       e.preventDefault(); const fd = new FormData(f), v = formVals(f), eq = {};
       FASES.forEach(([k]) => { eq[k] = fd.getAll("eq-" + k); eq[k + "Extra"] = v[k + "Extra"] || ""; });
-      const ok = await guard(() => saveRec("pedidos", { ...ped(pid), evento: v.evento || "", localEvento: v.localEvento || "", dataMontagem: isoOk(v.dataMontagem) ? v.dataMontagem : "", dataEvento: isoOk(v.dataEvento) ? v.dataEvento : "", dataRetirada: isoOk(v.dataRetirada) ? v.dataRetirada : "", equipe: eq }, "Atualizou a equipe e as datas do evento"));
+      const ok = await guard(() => saveRec("pedidos", { ...ped(pid), tipoEvento: v.tipoEvento || "", horaMontagem: v.horaMontagem || "", horaEvento: v.horaEvento || "", horaRetirada: v.horaRetirada || "", evento: v.evento || "", localEvento: v.localEvento || "", dataMontagem: isoOk(v.dataMontagem) ? v.dataMontagem : "", dataEvento: isoOk(v.dataEvento) ? v.dataEvento : "", dataRetirada: isoOk(v.dataRetirada) ? v.dataRetirada : "", equipe: eq }, "Atualizou a equipe e as datas do evento"));
       if (ok) { closeSheet(); toast("Equipe salva."); }
     }); }
   };
@@ -3796,7 +3803,7 @@ function escalaItens(minha) {
     if (!isoOk(p[d])) return;
     const ids = faseIds(p, f), nomes = faseNomes(p, f);
     if (minha && !ids.includes(S.uid)) return;
-    out.push({ dia: p[d], hora: "", tipo: lb, titulo: nomeEvento(p), sub: p.localEvento || cli(p.cliente)?.endereco || "", nomes, ped: p.id, eu: ids.includes(S.uid) });
+    out.push({ dia: p[d], hora: p["hora" + lb] || "", tipo: lb, cat: p.tipoEvento || "", titulo: nomeEvento(p), sub: p.localEvento || cli(p.cliente)?.endereco || "", nomes, ped: p.id, pedNum: p.numero, eu: ids.includes(S.uid) });
   }));
   S.data.agenda.filter(a => a.status !== "Cancelado" && canKind(a.tipo)).forEach(a => {
     const ids = a.responsaveis || [];
@@ -3804,7 +3811,54 @@ function escalaItens(minha) {
     if (a.pedido && ped(a.pedido) && FASES.some(([, lb, d]) => ped(a.pedido)[d] === a.dia && lb === a.tipo)) return;
     out.push({ dia: a.dia, hora: a.hora || "", tipo: a.tipo || "Atendimento", titulo: cliName(a.cliente), sub: a.endereco || cli(a.cliente)?.endereco || "", nomes: a.responsavel ? String(a.responsavel).split(",").map(x => x.trim()).filter(Boolean) : ids.map(nameOf), ag: a.id, eu: ids.includes(S.uid) });
   });
+  escAvulsos().forEach(c => {
+    const ids = c.equipe || [];
+    if (minha && !ids.includes(S.uid)) return;
+    out.push({ dia: c.dia, hora: c.horario || "", tipo: c.cat || "Outro", cat: c.cat || "Outro", titulo: c.titulo || c.cat || "", sub: c.local || "", nomes: [...ids.map(nameOf), ...String(c.equipeExtra || "").split(",").map(x => x.trim()).filter(Boolean)], av: c.id, pedNum: c.pedNum || (c.pedido && ped(c.pedido)?.numero) || "", eu: ids.includes(S.uid) });
+  });
   return out.sort((a, b) => (a.dia + a.hora).localeCompare(b.dia + b.hora));
+}
+function escBloco(x) {
+  const act = x.av ? `data-act="esc-av" data-id="${esc(x.av)}"` : x.ped ? `data-act="esc-ped" data-id="${esc(x.ped)}"` : `data-act="open-agenda" data-id="${esc(x.ag)}"`;
+  const evt = x.av ? x.cat : (x.cat ? x.cat + (x.ped ? " · " + x.tipo : "") : x.tipo);
+  const loc = x.ped ? [x.titulo, x.sub].filter(Boolean).join(" · ") : [x.titulo !== x.cat ? x.titulo : "", x.sub].filter(Boolean).join(" · ");
+  const hr = [x.hora, x.ped && !x.cat ? "" : x.ped ? x.tipo.toLowerCase() : ""].filter(Boolean).join(" ");
+  const eq = [x.pedNum ? "PEDIDO " + x.pedNum : "", x.nomes.join(", ")].filter(Boolean).join(" · ");
+  return `<button type="button" class="escb" ${act} style="background:${escCor(x)}"><span><i class="lbl">Evento</i>${esc(String(evt).toUpperCase())}</span><span><i class="lbl">Local</i>${esc(loc || "—")}</span><span><i class="lbl">Horário</i>${esc(hr || "—")}</span><span><i class="lbl">Equipe</i>${esc(eq || "Ninguém escalado")}</span></button>`;
+}
+function escSemana(itens) {
+  const base = S.escSem || today(), d0 = new Date(base + "T12:00:00Z"), seg = addDays(base, -((d0.getUTCDay() + 6) % 7));
+  const dias = [...Array(7)].map((_, i) => addDays(seg, i)), nomes = ["SEG.", "TER.", "QUA.", "QUI.", "SEX.", "SÁB.", "DOM."], mes = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+  const cats = [...new Set(itens.filter(x => dias.includes(x.dia)).map(x => x.cat || x.tipo))];
+  return `<div class="toolbar" style="margin-bottom:10px"><button type="button" class="icon-btn" data-act="esc-sem" data-v="-7" aria-label="Semana anterior">${ic("chevL")}</button><strong style="min-width:190px;text-align:center">${br(dias[0]).slice(0, 5)} a ${br(dias[6])}</strong><button type="button" class="icon-btn" data-act="esc-sem" data-v="7" aria-label="Próxima semana">${ic("chevR")}</button><button type="button" class="btn" data-act="esc-sem" data-v="0">Esta semana</button></div>
+    <div class="escw">${dias.map((d, i) => { const l = itens.filter(x => x.dia === d); return `<div class="escw-col"><div class="escw-h${d === today() ? " hoje" : ""}">${Number(d.slice(8))}/${mes[Number(d.slice(5, 7)) - 1]}.<small>${nomes[i]}</small></div>${l.map(escBloco).join("") || `<div class="escw-vazio">Sem trabalho</div>`}</div>`; }).join("")}</div>
+    ${cats.length ? `<div class="esc-leg">${cats.map(c => `<span><i style="background:${ESC_COR[c] || "#d9d9d9"}"></i>${esc(c)}</span>`).join("")}</div>` : ""}`;
+}
+function shEscAvulso(id, dia) {
+  const r = id ? escAvulsos().find(c => c.id === id) : { tipo: "escala", dia: dia || today(), cat: "Corporativo", equipe: [] }, ms = S.mode === "cloud" ? memberOptions() : [];
+  const ed = canWrite() && can("editarEscala");
+  return {
+    form: true,
+    title: () => id ? "Trabalho na escala" : "Novo trabalho na escala",
+    body: () => `<form id="sheet-form" class="form" novalidate>
+      ${fld("Dia *", "dia", r.dia, 'type="date" required')}
+      ${sel("Tipo (Evento)", "cat", TIPOS_EVT.map(t => [t, t]), r.cat || "Corporativo")}
+      ${fld("Evento / cliente", "titulo", r.titulo || "", 'maxlength="100" placeholder="Ex.: Hotel Renaissance"', "wide")}
+      ${fld("Local", "local", r.local || "", 'maxlength="140" placeholder="Ex.: Vans - Pinheiros"', "wide")}
+      ${fld("Horário", "horario", r.horario || "", 'maxlength="80" placeholder="Ex.: 10h30 montagem · evento 8h às 11h"', "wide")}
+      ${sel("Pedido (opcional)", "pedido", [["", "Nenhum"], ...livePeds().filter(fechado).sort((a, b) => String(b.dia).localeCompare(String(a.dia))).slice(0, 200).map(p => [p.id, `Nº ${p.numero} · ${cliName(p.cliente)}`])], r.pedido || "")}
+      ${fld("Nº do pedido (se não estiver no CRM)", "pedNum", r.pedNum || "", 'maxlength="30" placeholder="Ex.: 6177"')}
+      <fieldset class="wide" style="border-style:solid"><legend style="font-weight:700;color:var(--ink)">Equipe</legend>
+        ${ms.length ? `<div class="radios">${ms.map(([uid, n]) => `<label><input type="checkbox" name="eq" value="${esc(uid)}"${(r.equipe || []).includes(uid) ? " checked" : ""}> ${esc(n)}</label>`).join("")}</div>` : ""}
+        ${fld(ms.length ? "Outros (fora do sistema, separe por vírgula)" : "Quem vai (separe por vírgula)", "equipeExtra", r.equipeExtra || "", 'maxlength="160" placeholder="Ex.: Vini, Cuba, Bongo"', "wide")}</fieldset></form>`,
+    foot: () => ed ? `${id ? `<button type="button" class="btn danger" data-act="esc-av-del" data-id="${esc(id)}">Excluir</button>` : ""}${saveFoot(id ? "Salvar" : "Pôr na escala")}` : "",
+    mount: w => { const f = w.querySelector("#sheet-form"); f.addEventListener("submit", async e => {
+      e.preventDefault(); if (!ed) return; const v = formVals(f), fd = new FormData(f);
+      if (!isoOk(v.dia)) { toast("Informe o dia.", true); return; }
+      const rec = { ...r, tipo: "escala", dia: v.dia, cat: v.cat || "Outro", titulo: v.titulo || "", local: v.local || "", horario: v.horario || "", pedido: v.pedido || "", pedNum: v.pedNum || "", equipe: fd.getAll("eq"), equipeExtra: v.equipeExtra || "" };
+      if (await guard(() => saveRec("cadastros", rec, id ? "Editou trabalho na escala" : `Pôs na escala: ${rec.cat} ${br(rec.dia)}`), id ? "Salvo." : "Posto na escala.")) closeSheet();
+    }); }
+  };
 }
 const ESC_TONE = { Montagem: "s3", Evento: "s1", Retirada: "s2", Visita: "info", Instalação: "s4", Manutenção: "warn" };
 function escRow(x) {
@@ -3821,7 +3875,10 @@ function viewEscala() {
   const cells = [...Array(pad).fill(null), ...Array.from({ length: nd }, (_, i) => ym + "-" + String(i + 1).padStart(2, "0"))];
   const grid = `<div class="esc-grid">${["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"].map(d => `<div class="esc-h">${d}</div>`).join("")}${cells.map(d => d ? `<div class="esc-c${d === today() ? " hoje" : ""}"><span class="esc-n">${Number(d.slice(8))}</span>${doMes.filter(x => x.dia === d).slice(0, 4).map(x => `<button type="button" class="esc-e ${ESC_TONE[x.tipo] || ""}" ${x.ped ? `data-act="esc-ped" data-id="${esc(x.ped)}"` : `data-act="open-agenda" data-id="${esc(x.ag)}"`} title="${esc(x.tipo + " · " + x.titulo + (x.nomes.length ? " · " + x.nomes.join(", ") : ""))}"><b>${esc(x.tipo.slice(0, 4))}.</b> ${esc(x.titulo)}${x.nomes.length ? `<i>${esc(x.nomes.map(n => n.split(" ")[0]).join(", "))}</i>` : ""}</button>`).join("")}${doMes.filter(x => x.dia === d).length > 4 ? `<span class="sub">+${doMes.filter(x => x.dia === d).length - 4}</span>` : ""}</div>` : `<div class="esc-c vazio"></div>`).join("")}</div>`;
   const prox = itens.filter(x => x.dia >= today()).slice(0, 30);
-  return `<div class="toolbar" style="margin-bottom:12px"><button type="button" class="icon-btn" data-act="esc-mes" data-v="-1" aria-label="Mês anterior">${ic("chevL")}</button><strong class="cap" style="min-width:150px;text-align:center">${esc(ymLabel(ym))}</strong><button type="button" class="icon-btn" data-act="esc-mes" data-v="1" aria-label="Próximo mês">${ic("chevR")}</button><button type="button" class="btn" data-act="esc-hoje">Hoje</button><span style="flex:1"></span>
+  const sem = (S.escView || "semana") === "semana", podeEd = canWrite() && can("editarEscala");
+  const topo = `<div class="toolbar" style="margin-bottom:10px;justify-content:space-between"><div class="seg" role="group" aria-label="Visualização"><button type="button" data-act="esc-view" data-v="semana" aria-pressed="${sem}">Semana (planilha)</button><button type="button" data-act="esc-view" data-v="mes" aria-pressed="${!sem}">Mês</button></div>${podeEd ? `<button type="button" class="btn primary" data-act="esc-av-new">${ic("plus")}Pôr trabalho na escala</button>` : ""}</div>`;
+  if (sem) return `${topo}${podeTudo && S.mode === "cloud" ? `<div class="toolbar" style="margin-bottom:8px"><div class="seg" role="group" aria-label="Filtro"><button type="button" data-act="esc-minha" data-v="0" aria-pressed="${!minha}">Toda a equipe</button><button type="button" data-act="esc-minha" data-v="1" aria-pressed="${minha}">Só a minha</button></div></div>` : ""}<section class="card">${escSemana(itens)}<p class="tip" style="margin:10px 0 0">Os pedidos entram sozinhos (montagem, evento e retirada, com a equipe escalada no pedido). Retirada/devolução de sublocação e outros trabalhos sem pedido: use <b>Pôr trabalho na escala</b>. Clique num bloco para abrir.</p></section>`;
+  return `${topo}<div class="toolbar" style="margin-bottom:12px"><button type="button" class="icon-btn" data-act="esc-mes" data-v="-1" aria-label="Mês anterior">${ic("chevL")}</button><strong class="cap" style="min-width:150px;text-align:center">${esc(ymLabel(ym))}</strong><button type="button" class="icon-btn" data-act="esc-mes" data-v="1" aria-label="Próximo mês">${ic("chevR")}</button><button type="button" class="btn" data-act="esc-hoje">Hoje</button><span style="flex:1"></span>
       ${podeTudo && S.mode === "cloud" ? `<div class="seg" role="group" aria-label="Filtro"><button type="button" data-act="esc-minha" data-v="0" aria-pressed="${!minha}">Toda a equipe</button><button type="button" data-act="esc-minha" data-v="1" aria-pressed="${minha}">Só a minha</button></div>` : ""}</div>
     <section class="card esc-cal">${grid}</section>
     <section class="card"><h2 style="margin-bottom:10px">${minha && S.mode === "cloud" ? "Minha escala" : "Próximos eventos e atendimentos"}</h2><div class="list">${prox.map(escRow).join("") || emptyBox(minha ? "Você não está escalado em nenhum evento." : "Nenhum evento marcado.")}</div></section>`;
@@ -5073,6 +5130,11 @@ document.addEventListener("click", async e => {
     case "est-baixa": estBaixa(id, true); break;
     case "eq-edit": if (ped(id) && canWrite() && can("editarEscala")) openSheet(shEquipePed(id)); break;
     case "esc-ped": if (ped(id)) openSheet(shEscalaPed(id)); break;
+    case "esc-view": S.escView = el.dataset.v; render(); break;
+    case "esc-sem": S.escSem = Number(el.dataset.v) ? addDays(S.escSem || today(), Number(el.dataset.v)) : today(); render(); break;
+    case "esc-av": openSheet(shEscAvulso(id)); break;
+    case "esc-av-new": openSheet(shEscAvulso(null, S.escSem && S.escSem > today() ? S.escSem : today())); break;
+    case "esc-av-del": if (await excluir("cadastros", id, "Excluir este trabalho da escala?", "Excluído da escala.")) closeSheet(); break;
     case "esc-mes": S.escMes = ymAdd(S.escMes || today().slice(0, 7), Number(el.dataset.v)); render(); break;
     case "esc-hoje": S.escMes = today().slice(0, 7); render(); break;
     case "esc-minha": S.escMinha = el.dataset.v === "1"; render(); break;
