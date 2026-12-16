@@ -10,8 +10,10 @@
 const CEL = {
   carregou: false, aba: "mapa", aparelhos: [], config: null, consent: [],
   codigo: null, sel: "", dia: "", hist: null, histCarregando: false,
-  map: null, mapEl: null, camada: null, ajustar: true, salvando: false
+  map: null, mapEl: null, camada: null, ajustar: true, salvando: false,
+  app: null, appLink: null, appEnviando: false
 };
+const CEL_APK = "visualloc-celular.apk";
 const celSB = () => window.VL_SB || null;
 const celDono = () => !!S.owner && S.mode === "cloud";
 const CEL_DIAS = [[1, "Seg"], [2, "Ter"], [3, "Qua"], [4, "Qui"], [5, "Sex"], [6, "Sáb"], [7, "Dom"]];
@@ -45,6 +47,26 @@ function celStatus(a) {
   const pos = celMin(a.ultima_posicao_em), lim = (cfg?.intervalo_min || 5) * 3;
   if (pos != null && pos <= lim) return { cls: "ok", txt: "Agora", vivo: true };
   return { cls: "warn", txt: pos == null ? "Ainda sem posição hoje" : `Sem posição há ${celHa(pos)}`, vivo: false };
+}
+
+/* ---------- app do celular (bucket privado loc-app: só o master lê e envia) ---------- */
+async function celAppInfo() {
+  const sb = celSB(); if (!sb) return;
+  const { data, error } = await sb.storage.from("loc-app").list("", { search: CEL_APK });
+  CEL.app = error ? { erro: true } : (data || []).find(f => f.name === CEL_APK) || { falta: true };
+}
+
+function celAppCard() {
+  const a = CEL.app;
+  if (!a) return `<section class="card"><h2>App do celular</h2><p class="muted">Carregando…</p></section>`;
+  const enviar = `<label class="btn">${a.falta ? "Enviar o APK" : "Enviar nova versão"}<input type="file" id="cel-apk" accept=".apk,application/vnd.android.package-archive" hidden${CEL.appEnviando ? " disabled" : ""}></label>`;
+  if (a.erro) return `<section class="card"><h2>App do celular</h2><p class="tip">Não foi possível ver o arquivo do app agora. Recarregue a página.</p></section>`;
+  if (a.falta) return `<section class="card"><h2>App do celular</h2><p class="tip">Envie o arquivo do app (APK) uma vez. Ele fica guardado no CRM e só o master consegue baixar.</p><div class="toolbar">${enviar}</div></section>`;
+  const quando = a.updated_at || a.created_at, mb = a.metadata?.size ? (a.metadata.size / 1048576).toFixed(1).replace(".", ",") + " MB" : "";
+  const link = CEL.appLink ? `<div class="banner" style="margin:10px 0"><p>Link para abrir no celular, válido até ${esc(celHora(CEL.appLink.ate))}:</p><p style="word-break:break-all;font-size:12px" class="muted">${esc(CEL.appLink.url)}</p><div class="toolbar" style="margin:0"><button type="button" class="btn" data-act="cel-app-copiar">Copiar link</button></div></div>` : "";
+  return `<section class="card"><div class="sec-h"><h2>App do celular</h2><span class="sub">${[mb, quando ? "enviado " + celHora(quando) : ""].filter(Boolean).map(esc).join(" · ")}</span></div>
+    <div class="toolbar"><button type="button" class="btn primary" data-act="cel-app-baixar">Baixar app</button>${enviar}</div>${link}
+    <p class="tip">Abra o link no celular da empresa, instale e digite o código do celular. O link vale por 1 hora; depois é só gerar outro.</p></section>`;
 }
 
 /* ---------- dados ---------- */
@@ -122,7 +144,8 @@ function celMapa() {
 }
 
 function celLista() {
-  const form = `<section class="card"><h2>Cadastrar celular</h2>
+  if (!CEL.app) celAppInfo().then(render).catch(() => {});
+  const form = celAppCard() + `<section class="card"><h2>Cadastrar celular</h2>
     <div class="form cel-form"><label>Nome do celular<input id="cel-novo-nome" maxlength="40" placeholder="Ex.: Celular 3"></label><label>Com quem está<input id="cel-novo-resp" maxlength="60" placeholder="Ex.: Ana (técnica)"></label></div>
     <div class="toolbar" style="margin-top:12px"><button type="button" class="btn primary" data-act="cel-novo"${CEL.salvando ? " disabled" : ""}>${ic("plus")}Cadastrar e gerar código</button></div>
     <p class="tip">Instale o app no celular, abra e digite o código. O funcionário lê o aviso, aceita e libera a localização uma vez só.</p></section>`;
@@ -205,6 +228,18 @@ function celDesenhar() {
 }
 
 /* ---------- ações ---------- */
+document.addEventListener("change", async e => {
+  if (e.target.id !== "cel-apk") return;
+  const sb = celSB(), f = e.target.files?.[0]; if (!sb || !celDono() || !f) return;
+  if (!/\.apk$/i.test(f.name)) { toast("Escolha o arquivo .apk do app.", true); return; }
+  if (CEL.app && !CEL.app.falta && !(await ask("Trocar o app guardado por este arquivo? Os próximos downloads vão pegar a versão nova.", "Trocar", false))) return;
+  CEL.appEnviando = true; render();
+  const { error } = await sb.storage.from("loc-app").upload(CEL_APK, f, { upsert: true, contentType: "application/vnd.android.package-archive" });
+  CEL.appEnviando = false; CEL.appLink = null;
+  if (error) toast("Não foi possível enviar o APK.", true); else { toast("App guardado."); await celAppInfo(); }
+  render();
+});
+
 document.addEventListener("click", async e => {
   const el = e.target.closest("[data-act]"); if (!el) return;
   const a = el.dataset.act, id = el.dataset.id; if (!a.startsWith("cel-")) return;
@@ -213,6 +248,16 @@ document.addEventListener("click", async e => {
     case "cel-aba": CEL.aba = el.dataset.v; CEL.codigo = null; CEL.ajustar = true; render(); break;
     case "cel-trajeto": CEL.sel = id; CEL.dia = CEL.dia || celHoje(); CEL.aba = "mapa"; celHistorico(); break;
     case "cel-trajeto-fechar": CEL.sel = ""; CEL.hist = null; CEL.ajustar = true; render(); break;
+    case "cel-app-baixar": {
+      const { data, error } = await sb.storage.from("loc-app").createSignedUrl(CEL_APK, 3600, { download: CEL_APK });
+      if (error || !data?.signedUrl) { toast("Não foi possível gerar o link do app.", true); break; }
+      CEL.appLink = { url: data.signedUrl, ate: new Date(Date.now() + 3600e3).toISOString() };
+      render(); location.href = data.signedUrl; break;
+    }
+    case "cel-app-copiar": {
+      try { await navigator.clipboard.writeText(CEL.appLink.url); toast("Link copiado."); } catch { toast("Não deu para copiar. Selecione o link e copie.", true); }
+      break;
+    }
     case "cel-novo": {
       const nome = (document.getElementById("cel-novo-nome")?.value || "").trim().slice(0, 40);
       const resp = (document.getElementById("cel-novo-resp")?.value || "").trim().slice(0, 60);
