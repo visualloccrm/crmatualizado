@@ -257,6 +257,12 @@ async function celEnviarApk(f) {
 document.addEventListener("click", async e => {
   const el = e.target.closest("[data-act]"); if (!el) return;
   const a = el.dataset.act, id = el.dataset.id; if (!a.startsWith("cel-")) return;
+  if (a === "cel-instalar") {
+    const sb = celSB(); if (!sb) return;
+    const { data, error } = await sb.storage.from("loc-app").createSignedUrl(CEL_APK, 900, { download: CEL_APK });
+    if (error || !data?.signedUrl) { toast("O app ainda não está liberado para download. Fale com o responsável pelo CRM.", true); return; }
+    location.href = data.signedUrl; return;
+  }
   const sb = celSB(); if (!sb || !celDono()) return;
   switch (a) {
     case "cel-aba": CEL.aba = el.dataset.v; CEL.codigo = null; CEL.ajustar = true; render(); break;
@@ -326,8 +332,23 @@ document.addEventListener("change", e => {
   if (e.target.id === "cel-dia") { CEL.dia = e.target.value; if (CEL.dia) celHistorico(); }
 });
 
+/* Botão "Instalar app" na tela inicial de quem não é master: só baixa o app, não mostra localização nenhuma. */
+function celBotaoInstalar() {
+  if (S.mode !== "cloud" || S.owner || !S.uid || !celSB()) return;
+  const ok = typeof routeOk === "function" ? routeOk : () => true;
+  const inicio = ok("inicio") ? "inicio" : ["leads", "pedidos", "agenda", "tarefas", "estoque", "clientes", "relatorios"].find(ok);
+  if (S.route !== inicio) return;
+  const view = document.getElementById("view"); if (!view || view.querySelector("#cel-instalar")) return;
+  const card = document.createElement("section");
+  card.className = "card"; card.id = "cel-instalar";
+  card.innerHTML = `<div class="sec-h"><h2>App do celular da empresa</h2></div>
+    <p class="tip">Abra o CRM no celular da empresa e toque em Instalar. Depois abra o app e digite o código que o responsável passou.</p>
+    <div class="toolbar" style="margin:0"><button type="button" class="btn primary" data-act="cel-instalar">Instalar app</button></div>`;
+  view.prepend(card);
+}
+
 /* Liga o mapa depois que a tela é desenhada (sem mexer no render do CRM) */
-new MutationObserver(() => { if (S.route === "celulares" && document.getElementById("cel-mapa-slot")) celDepoisRender(); })
+new MutationObserver(() => { celBotaoInstalar(); if (S.route === "celulares" && document.getElementById("cel-mapa-slot")) celDepoisRender(); })
   .observe(document.getElementById("view") || document.body, { childList: true });
 
 (window.VL_READY || Promise.resolve()).then(() => { if (celDono()) celCarregar().then(celTempoReal).catch(() => {}); });
