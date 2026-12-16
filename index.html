@@ -1682,13 +1682,15 @@ function shLocFixa(id) {
 }
 const comprasDoPedido = pid => S.data.lancamentos.filter(l => l.tipo === "despesa" && l.pedido === pid && l.compraPedido);
 function custoPedidoBlock(p) {
-  if (!can("valores") || p.locFixa || centOf(p.custoLedCent)) return "";
+  if (!can("valores")) return "";
+  const btnC = canWrite() && can("lancar") && !isCanc(p) ? `<button type="button" class="btn block" data-act="ped-custo" data-id="${esc(p.id)}">${ic("plus")}Lançar custo deste ${temLoc(p) ? "pedido / locação" : "pedido"}</button>` : "";
+  if (p.locFixa || centOf(p.custoLedCent)) return btnC;
   const desp = S.data.lancamentos.filter(l => l.tipo === "despesa" && l.pedido === p.id);
-  if (!desp.length) return "";
+  if (!desp.length) return btnC ? `<h3 class="sec">Custos do pedido</h3>${btnC}` : "";
   const tot = centOf(p.centavos), custo = desp.reduce((a, l) => a + valorEf(l), 0), lucro = tot - custo;
   return `<h3 class="sec">Compras e custos do pedido</h3>
     <dl class="facts">${desp.map(l => `<div><dt>${esc(l.descricao.replace(/ · Pedido Nº .*$/, ""))}${l.contato ? " · " + esc(l.contato) : ""}</dt><dd>− ${money(valorEf(l))} <small class="sub">${l.pago ? "pago" : "a pagar " + br(l.venc)}</small></dd></div>`).join("")}
-    <div><dt>Valor do pedido</dt><dd>${money(tot)}</dd></div><div><dt>Lucro do pedido</dt><dd style="color:${lucro >= 0 ? "var(--ok)" : "var(--late)"};font-weight:700">${lucro < 0 ? "− " : ""}${money(Math.abs(lucro))}${tot ? ` · ${Math.round(lucro * 100 / tot)}%` : ""}</dd></div></dl>`;
+    <div><dt>Valor do pedido</dt><dd>${money(tot)}</dd></div><div><dt>Lucro do pedido</dt><dd style="color:${lucro >= 0 ? "var(--ok)" : "var(--late)"};font-weight:700">${lucro < 0 ? "− " : ""}${money(Math.abs(lucro))}${tot ? ` · ${Math.round(lucro * 100 / tot)}%` : ""}</dd></div></dl>${btnC}`;
 }
 function lucroFixaBlock(p) {
   if (!can("valores")) return "";
@@ -2832,7 +2834,8 @@ function shFormCad(tipo, id) {
   };
 }
 function shLanc(tipo, id, preset = {}) {
-  const r = id ? S.data.lancamentos.find(x => x.id === id) : { tipo, venc: today(), conta: contaPadrao(), categoria: preset.vinculo && cadById(preset.vinculo) ? CAD[cadById(preset.vinculo).tipo]?.cat || "" : "", vinculo: preset.vinculo || "" };
+  const r = id ? S.data.lancamentos.find(x => x.id === id) : { tipo, venc: today(), conta: contaPadrao(), categoria: preset.categoria || (preset.vinculo && cadById(preset.vinculo) ? CAD[cadById(preset.vinculo).tipo]?.cat || "" : ""), vinculo: preset.vinculo || "", pedido: preset.pedido || "", descricao: preset.descricao || "" };
+  const pedsLig = S.data.pedidos.filter(p => (fechado(p) && !finalizado(p)) || p.id === r.pedido || (fechado(p) && String(p.concluidoEm || p.dia || "") >= addDays(today(), -120))).sort((a, b) => String(b.dia || "").localeCompare(String(a.dia || "")));
   const t = r.tipo || tipo, rec = t === "receita";
   const cats = rec ? CAT_REC.filter(c => c !== "Vendas e locações (pedidos)") : catsDesp();
   const contatos = [...new Set(S.data.lancamentos.filter(x => x.tipo === t).map(x => x.contato).filter(Boolean).concat(rec ? S.data.clientes.map(c => c.nome) : []))].sort();
@@ -2845,6 +2848,7 @@ function shLanc(tipo, id, preset = {}) {
       ${fld("Vencimento *", "venc", r.venc, 'type="date" required')}
       ${sel("Categoria", "categoria", [["", "Escolha a categoria"], ...[...new Set([...cats, ...(r.categoria ? [r.categoria] : [])])].map(c => [c, c])], r.categoria || "")}
       ${rec ? "" : vincSel(r.vinculo)}
+      ${can("pedidos") ? sel(rec ? "Pedido / locação (opcional)" : "Custo de qual pedido / locação? (opcional)", "pedido", [["", "Nenhum"], ...pedsLig.map(p => [p.id, `Nº ${p.numero} · ${cliName(p.cliente)}${temLoc(p) ? " · locação" : ""}`])], r.pedido || "", "", "wide") : ""}
       ${sel("Centro de custo", "centro", [["", centros().length ? "Nenhum" : "Nenhum (cadastre em Cadastros)"], ...centros().map(c => [c.id, c.nome]), ...(r.centro && !centros().some(c => c.id === r.centro) && centroNome(r.centro) ? [[r.centro, centroNome(r.centro)]] : [])], r.centro || "")}
       ${fld(rec ? "Cliente / origem" : "Fornecedor / favorecido", "contato", r.contato, 'list="fin-contatos" autocomplete="off"')}<datalist id="fin-contatos">${contatos.map(n => `<option value="${esc(n)}"></option>`).join("")}</datalist>
       ${sel("Forma de pagamento", "forma", [["", "—"], ...FORMAS_PAG.map(x => [x, x])], r.forma || "")}
@@ -2865,7 +2869,7 @@ function shLanc(tipo, id, preset = {}) {
         if (!v.descricao) { toast("Escreva a descrição.", true); return; }
         if (!Number.isFinite(val) || val <= 0) { toast("Informe o valor, por exemplo 1.500,00.", true); return; }
         if (!isoOk(v.venc)) { toast("Informe o vencimento.", true); return; }
-        const base = { tipo: t, descricao: v.descricao, categoria: v.categoria || "", centro: v.centro || "", vinculo: rec ? "" : (v.vinculo || ""), contato: v.contato || "", forma: v.forma || "", conta: v.conta || contaPadrao(), obs: v.obs || "" };
+        const base = { tipo: t, descricao: v.descricao, categoria: v.categoria || "", centro: v.centro || "", vinculo: rec ? "" : (v.vinculo || ""), contato: v.contato || "", forma: v.forma || "", conta: v.conta || contaPadrao(), obs: v.obs || "", ...(v.pedido !== undefined ? { pedido: v.pedido || "" } : {}) };
         if (id) { if (await guard(() => saveRec("lancamentos", { ...r, ...base, valorCent: val, venc: v.venc }, "Editou o lançamento"), "Lançamento atualizado.")) closeSheet(); return; }
         const rep = v.rep || "unica", n = rep === "unica" ? 1 : Math.min(60, Math.max(2, parseInt(v.vezes, 10) || 2));
         const vals = rep === "parcelado" ? (() => { const b = Math.floor(val / n), rest = val - b * n; return [...Array(n)].map((_, i) => b + (i === 0 ? rest : 0)); })() : [...Array(n)].fill(val);
@@ -3098,6 +3102,7 @@ function viewRelatorios() {
     <section class="card"><h2>Desempenho dos vendedores</h2><p class="tip" style="margin:4px 0 10px">${PERIODOS[S.relPer || "mes"]}. Fechado é todo pedido que passou da etapa Orçamento e não foi cancelado.</p>
       <div style="overflow-x:auto"><table class="perms rel"><thead><tr><th scope="col">Vendedor</th><th scope="col" ${th}>Lançados</th><th scope="col" ${th}>Fechados</th><th scope="col" ${th}>Valor fechado</th><th scope="col" ${th}>Conversão</th><th scope="col" ${th}>Ticket médio</th><th scope="col" ${th}>Cancelados</th><th scope="col" ${th}>Prazos perdidos</th></tr></thead>
       <tbody>${sellers.map(o => `<tr><td><strong>${esc(o.n)}</strong></td><td ${th}>${o.q}</td><td ${th}>${o.fq}</td><td ${th}>${money(o.fv)}</td><td ${th}>${pct(o.fq, o.q)}</td><td ${th}>${o.fq ? money(o.fv / o.fq) : "—"}</td><td ${th}>${o.c}</td><td ${th}>${o.falha + o.cliente + o.semJ ? `<span class="sub">${o.falha} falha nossa · ${o.cliente} cliente${o.semJ ? ` · <b style="color:var(--late)">${o.semJ} sem justificar</b>` : ""}</span>` : "0"}</td></tr>`).join("") || `<tr><td colspan="8" class="muted">Nenhum pedido lançado no período.</td></tr>`}</tbody></table></div></section>` : ""}
+    ${can("valores") ? vendasVendCard(rg) : ""}
     ${can("valores") ? (() => {
       const its = fech.flatMap(p => itensOf(p).map(x => ({ ...x, p, v: Math.round(x.qtd * x.unitCent) })));
       const V = its.filter(x => x.modo !== "locacao"), L = its.filter(x => x.modo === "locacao");
@@ -3641,6 +3646,38 @@ function comLinhas(ym) {
     if (p.extNome) out.push({ p, k: "ext:" + String(p.extNome).trim().toLowerCase(), n: String(p.extNome).trim() + " (externo)", pct: extPct(p), val: extValor(p), fechada: !!p.extLanc, ext: true });
   });
   return out;
+}
+const custoPed = p => S.data.lancamentos.filter(l => l.tipo === "despesa" && l.pedido === p.id && l.categoria !== "Comissões").reduce((a, l) => a + valorEf(l), 0) + centOf(p.custoLedCent);
+const comPed = p => comValor(p) + (p.extNome ? extValor(p) : 0);
+function vendasVend(rg) {
+  const by = new Map();
+  S.data.pedidos.filter(p => fechado(p) && inR(p.dia, rg)).forEach(p => {
+    const k = vendKey(p) || "—"; if (!by.has(k)) by.set(k, { k, n: vendName(p) || "Sem vendedor", ps: [] });
+    by.get(k).ps.push(p);
+  });
+  return [...by.values()].map(o => {
+    const v = o.ps.reduce((a, p) => a + (Number(p.centavos) || 0), 0), c = o.ps.reduce((a, p) => a + comPed(p), 0), cu = o.ps.reduce((a, p) => a + custoPed(p), 0);
+    return { ...o, v, c, cu, l: v - c - cu, semPct: o.ps.filter(p => comPct(p) == null).length, loc: o.ps.filter(temLoc).length };
+  }).sort((a, b) => b.v - a.v);
+}
+function vendasVendCard(rg) {
+  const L = vendasVend(rg); if (!L.length) return "";
+  const th = 'style="text-align:right"', T = L.reduce((a, o) => ({ q: a.q + o.ps.length, v: a.v + o.v, c: a.c + o.c, cu: a.cu + o.cu, l: a.l + o.l }), { q: 0, v: 0, c: 0, cu: 0, l: 0 });
+  const mg = (l, v) => v ? Math.round(l * 100 / v) + "%" : "—";
+  return `<section class="card"><h2>Vendas, comissão e custos por vendedor</h2><p class="tip" style="margin:4px 0 10px">${PERIODOS[S.relPer || "mes"]}, pedidos fechados pela data do pedido. Custo de venda = compras, sublocações e outros custos lançados no financeiro ligados ao pedido (e o valor do LED nas locações fixas). Lucro = vendido − comissão − custos. Clique no vendedor para ver pedido por pedido.</p>
+    <div style="overflow-x:auto"><table class="perms rel"><thead><tr><th scope="col">Vendedor</th><th scope="col" ${th}>Pedidos</th><th scope="col" ${th}>Vendido</th><th scope="col" ${th}>Comissão</th><th scope="col" ${th}>Custo de venda</th><th scope="col" ${th}>Lucro</th><th scope="col" ${th}>Margem</th></tr></thead>
+    <tbody>${L.map(o => `<tr><td><button type="button" class="link" style="padding:0;text-align:left;font-weight:700" data-act="vv-ver" data-id="${esc(o.k)}">${esc(o.n)}</button>${o.semPct ? ` <span class="chip late" title="Pedidos sem % de comissão">${o.semPct} sem %</span>` : ""}</td><td ${th}>${o.ps.length}${o.loc ? ` <span class="sub">(${o.loc} loc.)</span>` : ""}</td><td ${th}>${money(o.v)}</td><td ${th}>${money(o.c)}</td><td ${th}>${money(o.cu)}</td><td style="text-align:right;font-weight:700;color:${o.l >= 0 ? "var(--ok)" : "var(--late)"}">${o.l < 0 ? "− " : ""}${money(Math.abs(o.l))}</td><td ${th}>${mg(o.l, o.v)}</td></tr>`).join("")}
+    <tr style="border-top:2px solid var(--line)"><td><strong>Total</strong></td><td ${th}><b>${T.q}</b></td><td ${th}><b>${money(T.v)}</b></td><td ${th}><b>${money(T.c)}</b></td><td ${th}><b>${money(T.cu)}</b></td><td ${th}><b>${T.l < 0 ? "− " : ""}${money(Math.abs(T.l))}</b></td><td ${th}><b>${mg(T.l, T.v)}</b></td></tr></tbody></table></div></section>`;
+}
+function shVendasVend(k) {
+  return {
+    title: () => { const o = vendasVend(periodRange()).find(x => x.k === k); return `Vendas · ${o ? o.n : ""} · ${PERIODOS[S.relPer || "mes"]}`; },
+    body: () => { const o = vendasVend(periodRange()).find(x => x.k === k); if (!o) return emptyBox("Sem pedidos fechados no período.");
+      const th = 'style="text-align:right"';
+      return `<div class="kpis" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div class="kpi"><span>Vendido</span><strong>${money(o.v)}</strong><small>${pl(o.ps.length, "pedido", "pedidos")}</small></div><div class="kpi"><span>Lucro</span><strong style="color:${o.l >= 0 ? "var(--ok)" : "var(--late)"}">${o.l < 0 ? "− " : ""}${money(Math.abs(o.l))}</strong><small>comissão ${money(o.c)} · custos ${money(o.cu)}</small></div></div>
+        <div style="overflow-x:auto;margin-top:12px"><table class="perms rel"><thead><tr><th scope="col">Pedido</th><th scope="col" ${th}>Valor</th><th scope="col" ${th}>Comissão</th><th scope="col" ${th}>Custos</th><th scope="col" ${th}>Lucro</th></tr></thead><tbody>
+        ${[...o.ps].sort((a, b) => String(b.dia).localeCompare(String(a.dia))).map(p => { const v = Number(p.centavos) || 0, c = comPed(p), cu = custoPed(p), l = v - c - cu; return `<tr><td><button type="button" class="link" style="padding:0;text-align:left" data-act="open-pedido" data-id="${esc(p.id)}">Nº ${esc(p.numero)} · ${esc(cliName(p.cliente))}</button><div class="sub">${br(p.dia)} · ${esc(stageOf(p))}${temLoc(p) ? " · locação" : ""}${comPct(p) == null ? " · sem % de comissão" : ` · ${comPct(p)}%`}${p.extNome ? ` · ${esc(p.extNome)} ${extPct(p)}%` : ""}</div></td><td ${th}>${money(v)}</td><td ${th}>${money(c)}</td><td ${th}>${money(cu)}</td><td style="text-align:right;font-weight:700;color:${l >= 0 ? "var(--ok)" : "var(--late)"}">${l < 0 ? "− " : ""}${money(Math.abs(l))}</td></tr>`; }).join("")}</tbody></table></div>`; }
+  };
 }
 function comDados(ym) {
   const by = new Map();
@@ -5045,6 +5082,8 @@ document.addEventListener("click", async e => {
     case "com-mes": S.comMes = ymAdd(S.comMes || today().slice(0, 7), Number(el.dataset.v)); render(); break;
     case "com-fechar": comFechar(id); break;
     case "com-ver": openSheet(shComissao(id)); break;
+    case "vv-ver": openSheet(shVendasVend(id)); break;
+    case "ped-custo": if (ped(id)) openSheet(shLanc("despesa", null, { pedido: id, descricao: `Custo · Pedido Nº ${ped(id).numero}` })); break;
     case "com-pct": if (isAdmin() && canWrite()) comAlterarPct(id); break;
     case "fr-pegar": if (canWrite() && can("frota")) openSheet(shFrotaUso(id)); break;
     case "fr-devolver": if (canWrite() && can("frota")) openSheet(shFrotaUso(id, true)); break;
