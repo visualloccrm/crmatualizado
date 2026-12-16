@@ -2379,6 +2379,7 @@ const CAT_DESP = ["Compra de material / fornecedores", "Folha e diárias", "Comi
 const CAD = {
   carro: { t: "Carros", s: "Carro", det: "Placa / modelo", ph: "Ex.: Saveiro", phd: "Ex.: ABC-1234", cat: "Combustível e frota", ic: "🚗" },
   funcionario: { t: "Funcionários", s: "Funcionário", det: "Função", ph: "Ex.: João", phd: "Ex.: Técnico, motorista", cat: "Folha e diárias", ic: "👷" },
+  fornecedor: { t: "Fornecedores", s: "Fornecedor", det: "CNPJ / contato", ph: "Ex.: LED Brasil Ltda", phd: "Ex.: 00.000.000/0001-00", cat: "Compra de material / fornecedores", ic: "🏭" },
   material: { t: "Materiais", s: "Material", det: "Unidade / fornecedor", ph: "Ex.: Cabo de força", phd: "Ex.: metro, Loja X", cat: "Compra de material / fornecedores", ic: "📦" },
   outro: { t: "Outros gastos", s: "Outro gasto", det: "Detalhe", ph: "Ex.: Escritório, Galpão", phd: "", cat: "Outras despesas", ic: "🧾" }
 };
@@ -2639,12 +2640,60 @@ async function lerOFX(file) {
 function extSugestoes() {
   const L = allLanc(), usados = new Set(), pad = contaPadrao(), M = new Map();
   for (const t of extPendentes().sort((a, b) => a.data.localeCompare(b.data))) {
+    if (t.naoSug) continue;
+    if (t.vinc) { const xv = L.find(x => x.id === t.vinc && !x.fitid); if (xv) { usados.add(xv.id); M.set(t.id, xv); continue; } }
     const tipo = t.valor > 0 ? "receita" : "despesa", abs = Math.abs(t.valor);
     const cands = L.filter(x => x.tipo === tipo && !x.fitid && !usados.has(x.id) && centOf(x.pago ? (x.valorPagoCent ?? x.valorCent) : x.valorCent) === abs && Math.abs(diffDays(x.pago ? x.pagoEm : x.venc, t.data)) <= 10 && (!x.pago || (x.conta || pad) === t.conta))
       .sort((a, b) => Math.abs(diffDays(a.pago ? a.pagoEm : a.venc, t.data)) - Math.abs(diffDays(b.pago ? b.pagoEm : b.venc, t.data)));
     if (cands[0]) { usados.add(cands[0].id); M.set(t.id, cands[0]); }
   }
   return M;
+}
+const normTxt = v => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+const EXT_STOP = new Set(["LTDA", "EIRELI", "COMERCIO", "SERVICOS", "SERVICO", "BRASIL", "EVENTOS", "EMPRESA", "INDUSTRIA", "PAGAMENTO", "TRANSFERENCIA", "RECEBIDO", "ENVIADO", "BOLETO"]);
+function extContatos() {
+  return [...new Set([...S.data.clientes.map(c => c.nome), ...["fornecedor", "funcionario"].flatMap(k => cadAtivos(k).map(c => c.nome)), ...S.data.lancamentos.map(l => l.contato)].filter(Boolean).map(x => String(x).trim()))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+}
+let __extCtCache = null, __extCtKey = "";
+function extSugContato(t) {
+  const key = S.data.clientes.length + "|" + S.data.cadastros.length + "|" + S.data.lancamentos.length;
+  if (__extCtKey !== key) { __extCtKey = key; __extCtCache = extContatos().map(n => ({ n, nn: normTxt(n), tk: normTxt(n).split(" ").filter(w => w.length >= 5 && !EXT_STOP.has(w)) })); }
+  const m = " " + normTxt(t.memo) + " "; let best = null, bs = 0;
+  for (const c of __extCtCache) {
+    let sc = 0;
+    if (c.nn.length >= 4 && m.includes(" " + c.nn + " ")) sc = 100 + c.nn.length;
+    else { const hit = c.tk.filter(w => m.includes(" " + w + " ")); if (hit.length && hit.length >= Math.min(2, c.tk.length)) sc = 10 * hit.length + hit.join("").length / 10; }
+    if (sc > bs) { bs = sc; best = c.n; }
+  }
+  return best || "";
+}
+function extSugCat(t, contato) {
+  const tipo = t.valor > 0 ? "receita" : "despesa", L = S.data.lancamentos.filter(l => l.tipo === tipo && l.categoria).sort((a, b) => String(b.venc || "").localeCompare(String(a.venc || "")));
+  if (contato) { const x = L.find(l => normTxt(l.contato) === normTxt(contato)); if (x) return x.categoria; }
+  const pre = normTxt(t.memo).slice(0, 14); if (pre.length >= 6) { const y = extratoAll().find(k => k.id !== t.id && k.categoria && normTxt(k.memo).slice(0, 14) === pre); if (y) return y.categoria; }
+  return "";
+}
+function extCands(t) {
+  const L = allLanc(), pad = contaPadrao(), tipo = t.valor > 0 ? "receita" : "despesa", abs = Math.abs(t.valor);
+  const usados = new Set(extratoAll().filter(k => k.id !== t.id).map(k => k.vinc).filter(Boolean));
+  return L.filter(x => x.tipo === tipo && !x.fitid && !usados.has(x.id) && (!x.pago || (x.conta || pad) === t.conta) && Math.abs(diffDays(x.pago ? x.pagoEm : x.venc, t.data)) <= 90)
+    .map(x => { const v = centOf(x.pago ? (x.valorPagoCent ?? x.valorCent) : x.valorCent), dv = Math.abs(v - abs), dd = Math.abs(diffDays(x.pago ? x.pagoEm : x.venc, t.data)); return { x, v, dv, dd, sc: (dv === 0 ? 0 : 1000 + Math.min(dv / Math.max(abs, 1) * 1000, 5000)) + dd }; })
+    .sort((a, b) => a.sc - b.sc).slice(0, 25);
+}
+function shExtVincular(tid) {
+  return {
+    title: () => "Conciliar com um lançamento que já existe",
+    body: () => { const t = cadById(tid); if (!t) return gone(); const rec = t.valor > 0, abs = Math.abs(t.valor), C = extCands(t);
+      return `<div class="hero"><span class="sub">${br(t.data)} · ${esc(contaNome(t.conta))}</span><div class="big" style="font-size:20px;color:${rec ? "var(--ok)" : "var(--late)"}">${rec ? "+ " : "− "}${money(abs)}</div><span class="sub">${esc(t.memo)}</span></div>
+        <p class="tip">Lançamentos de ${rec ? "receita" : "despesa"} já previstos no CRM, do mais parecido para o menos parecido. Valor igual aparece primeiro. Se o valor for diferente, a baixa é feita com o valor do extrato.</p>
+        <div class="list">${C.map(o => `<div class="row" style="cursor:default"><span class="row-main"><strong>${esc(o.x.descricao)}${o.x.parcela ? " (" + esc(o.x.parcela) + ")" : ""}</strong><span class="sub">${o.x.pago ? (rec ? "recebido " : "pago ") + br(o.x.pagoEm) : "venc. " + br(o.x.venc)}${o.x.contato ? " · " + esc(o.x.contato) : ""}${o.x.categoria ? " · " + esc(o.x.categoria) : ""}</span>
+          <span class="chips">${o.dv === 0 ? '<span class="chip ok">Mesmo valor</span>' : `<span class="chip warn">Diferença ${money(o.dv)}</span>`}${o.dd === 0 ? '<span class="chip ok">Mesmo dia</span>' : `<span class="chip">${o.dd} ${o.dd === 1 ? "dia" : "dias"} de diferença</span>`}</span></span><span class="row-end" style="display:grid;gap:6px;justify-items:end"><b>${money(o.v)}</b><button type="button" class="btn primary" style="min-height:34px;padding:4px 12px" data-act="ext-vinc-ok" data-id="${esc(tid + "|" + o.x.id)}">${ic("check")}Conciliar com este</button></span></div>`).join("") || emptyBox("Nenhum lançamento parecido em aberto. Use “Lançar novo”.")}</div>`; }
+  };
+}
+async function extConciliarCom(tid, xid) {
+  const t = cadById(tid), x = allLanc().find(k => k.id === xid); if (!t || !x || !can("editarFinanceiro") || !canWrite()) return false;
+  await putRec("cadastros", { ...t, vinc: xid, naoSug: false });
+  return extConciliarSug(tid);
 }
 async function extConciliarSug(id, silencioso) {
   const t = cadById(id), x = t && extSugestoes().get(id); if (!t || !x || !can("editarFinanceiro") || !canWrite()) return false;
@@ -2665,7 +2714,8 @@ async function extCriar(id, silencioso) {
   if (!cat) { if (!silencioso) toast("Escolha a categoria (o que é) antes de conciliar.", true); return false; }
   const tipo = t.valor > 0 ? "receita" : "despesa", abs = Math.abs(t.valor);
   return guard(async () => {
-    await saveRec("lancamentos", { tipo, descricao: desc, categoria: cat, centro: cc, vinculo: "", contato, forma: "", conta: t.conta, obs: "Conciliado pelo extrato" + (t.arquivo ? " (" + t.arquivo + ")" : ""), valorCent: abs, venc: t.data, pago: true, pagoEm: t.data, valorPagoCent: abs, fitid: t.fitid, grupo: "", parcela: "", recorrente: false }, "Lançou pela conciliação do extrato");
+    const vf = tipo === "despesa" && contato ? (cadAtivos("fornecedor").concat(cadAtivos("funcionario")).find(c => normTxt(c.nome) === normTxt(contato))?.id || "") : "";
+    await saveRec("lancamentos", { tipo, descricao: desc, categoria: cat, centro: cc, vinculo: vf, contato, forma: "", conta: t.conta, obs: "Conciliado pelo extrato" + (t.arquivo ? " (" + t.arquivo + ")" : ""), valorCent: abs, venc: t.data, pago: true, pagoEm: t.data, valorPagoCent: abs, fitid: t.fitid, grupo: "", parcela: "", recorrente: false }, "Lançou pela conciliação do extrato");
     await saveRec("cadastros", { ...t, descricao: desc, categoria: cat, centro: cc, contato }, "Conciliou");
     return true;
   }, silencioso ? undefined : (tipo === "receita" ? "Receita lançada e conciliada." : "Despesa lançada e conciliada."));
@@ -2693,18 +2743,21 @@ function finConciliacao(ed) {
     let acao;
     if (s === "conciliado") acao = `<span class="chip ok">Conciliado</span> ${lx ? `<button type="button" class="link" style="padding:0" data-act="fin-open" data-id="${esc(lx.id)}">${esc(lx.descricao)}</button>${lx.categoria ? ` <span class="sub">· ${esc(lx.categoria)}</span>` : ""}` : ""}`;
     else if (s === "ignorado") acao = `<span class="chip">Ignorado</span> ${ed ? `<button type="button" class="link" data-act="ext-desig" data-id="${esc(t.id)}">voltar para pendente</button>` : ""}`;
-    else if (x) acao = `<div style="display:grid;gap:6px"><span><span class="chip info">Encontrado no CRM</span> <button type="button" class="link" style="padding:0" data-act="fin-open" data-id="${esc(x.id)}">${esc(x.descricao)}${x.parcela ? " (" + esc(x.parcela) + ")" : ""}</button> <span class="sub">${x.pago ? (rec ? "recebido " : "pago ") + br(x.pagoEm) : "venc. " + br(x.venc)}${x.contato ? " · " + esc(x.contato) : ""}</span></span>${ed ? `<span><button type="button" class="btn primary" style="min-height:34px;padding:4px 12px" data-act="ext-conc" data-id="${esc(t.id)}">${ic("check")}Conciliar</button> <button type="button" class="link" data-act="ext-ign" data-id="${esc(t.id)}">Ignorar</button></span>` : ""}</div>`;
-    else acao = ed ? `<div style="display:grid;gap:6px"><span class="chip warn" style="justify-self:start">Pendente de conciliação</span>
-        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"><select data-ext-f="categoria" data-ext-id="${esc(t.id)}" style="min-height:34px;max-width:230px">${catOpts(tipo, t.categoria)}</select><select data-ext-f="centro" data-ext-id="${esc(t.id)}" style="min-height:34px;max-width:180px">${ccOpts(t.centro)}</select></div>
-        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"><input data-ext-f="descricao" data-ext-id="${esc(t.id)}" value="${esc(t.descricao || t.memo)}" placeholder="Descrição" style="min-height:34px;flex:1;min-width:160px"><input data-ext-f="contato" data-ext-id="${esc(t.id)}" value="${esc(t.contato || "")}" placeholder="${rec ? "Cliente" : "Fornecedor"} (opcional)" style="min-height:34px;flex:1;min-width:140px"></div>
-        <span><button type="button" class="btn primary" style="min-height:34px;padding:4px 12px" data-act="ext-criar" data-id="${esc(t.id)}">${ic("check")}Conciliar</button> <button type="button" class="link" data-act="ext-ign" data-id="${esc(t.id)}">Ignorar</button></span></div>` : '<span class="chip warn">Pendente de conciliação</span>';
+    else if (x) acao = `<div style="display:grid;gap:6px"><span><span class="chip info">Encontrado no CRM</span> <button type="button" class="link" style="padding:0" data-act="fin-open" data-id="${esc(x.id)}">${esc(x.descricao)}${x.parcela ? " (" + esc(x.parcela) + ")" : ""}</button> <span class="sub">${x.pago ? (rec ? "recebido " : "pago ") + br(x.pagoEm) : "venc. " + br(x.venc)}${x.contato ? " · " + esc(x.contato) : ""}</span></span>${ed ? `<span><button type="button" class="btn primary" style="min-height:34px;padding:4px 12px" data-act="ext-conc" data-id="${esc(t.id)}">${ic("check")}Conciliar com este</button> <button type="button" class="link" data-act="ext-vinc" data-id="${esc(t.id)}">Escolher outro</button> <button type="button" class="link" data-act="ext-nao" data-id="${esc(t.id)}">Não é esse · lançar novo</button> <button type="button" class="link" data-act="ext-ign" data-id="${esc(t.id)}">Desconsiderar</button></span>` : ""}</div>`;
+    else if (ed) { const sCt = t.contato ? "" : extSugContato(t), ct = t.contato || sCt, sCa = t.categoria ? "" : extSugCat(t, ct), ca = t.categoria || sCa;
+      acao = `<div style="display:grid;gap:6px"><span class="chips" style="justify-self:start"><span class="chip warn">Pendente de conciliação</span>${sCt || sCa ? `<span class="chip info">Sugestão do CRM${sCt ? ": " + esc(sCt) : ""}</span>` : ""}</span>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"><select data-ext-f="categoria" data-ext-id="${esc(t.id)}" style="min-height:34px;max-width:230px">${catOpts(tipo, ca)}</select><select data-ext-f="centro" data-ext-id="${esc(t.id)}" style="min-height:34px;max-width:180px">${ccOpts(t.centro)}</select></div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"><input data-ext-f="descricao" data-ext-id="${esc(t.id)}" value="${esc(t.descricao || t.memo)}" placeholder="Descrição" style="min-height:34px;flex:1;min-width:160px"><input data-ext-f="contato" data-ext-id="${esc(t.id)}" list="ext-contatos" autocomplete="off" value="${esc(ct)}" placeholder="${rec ? "Cliente / quem pagou" : "Fornecedor / quem recebeu"}" style="min-height:34px;flex:1;min-width:140px"></div>
+        <span><button type="button" class="btn primary" style="min-height:34px;padding:4px 12px" data-act="ext-criar" data-id="${esc(t.id)}">${ic("plus")}Lançar novo e conciliar</button> <button type="button" class="link" data-act="ext-vinc" data-id="${esc(t.id)}">Já está lançado? Procurar</button> <button type="button" class="link" data-act="ext-ign" data-id="${esc(t.id)}">Desconsiderar</button></span></div>`; }
+    else acao = '<span class="chip warn">Pendente de conciliação</span>';
     return `<tr data-ext-row="${esc(t.id)}"><td style="white-space:nowrap">${br(t.data)}</td><td>${esc(t.memo)}<div class="sub">${esc(contaNome(t.conta))}</div></td><td class="r" style="font-weight:700;white-space:nowrap;color:${rec ? "var(--ok)" : "var(--late)"}">${rec ? "+ " : "− "}${money(Math.abs(t.valor))}</td><td>${acao}</td></tr>`; };
   const fbtn = (k, t, n) => `<button type="button" data-act="ext-filtro" data-v="${k}" aria-pressed="${fl === k}">${t}${n != null ? " · " + n : ""}</button>`;
   return `${head}
     <div class="toolbar"><div class="fchips" role="group" aria-label="Situação">${fbtn("pendente", "Pendentes", nP)}${fbtn("conciliado", "Conciliados", nC)}${fbtn("ignorado", "Ignorados", nI)}${fbtn("todos", "Todos", T.length)}</div>
       <button type="button" class="btn" data-act="ext-pdf">${ic("clip")}Exportar PDF</button>
       <label class="search" for="ext-conta" style="flex:0 1 220px;min-width:160px">Conta<select id="ext-conta" style="border:0;background:none;padding:10px 0;width:100%;color:var(--ink)"><option value="todas">Todas</option>${cs.map(c => `<option value="${esc(c.id)}"${fc === c.id ? " selected" : ""}>${esc(c.nome)}</option>`).join("")}</select></label></div>
-    ${ed && fl === "pendente" && (nSug || nPreenchidos) ? `<div class="fbulk">${nSug ? `<button type="button" class="btn primary" data-act="ext-conc-todos">${ic("check")}Conciliar ${pl(nSug, "encontrada", "encontradas")} no CRM</button>` : ""}${nPreenchidos ? `<button type="button" class="btn primary" data-act="ext-criar-todos">${ic("check")}Conciliar ${pl(nPreenchidos, "preenchida", "preenchidas")}</button>` : ""}<span class="sub">O que você preenche fica salvo, mesmo sem conciliar.</span></div>` : ""}
+    ${ed && fl === "pendente" && (nSug || nPreenchidos) ? `<div class="fbulk">${nSug ? `<button type="button" class="btn primary" data-act="ext-conc-todos">${ic("check")}Conciliar ${pl(nSug, "encontrada", "encontradas")} no CRM</button>` : ""}${nPreenchidos ? `<button type="button" class="btn primary" data-act="ext-criar-todos">${ic("check")}Conciliar ${pl(nPreenchidos, "preenchida", "preenchidas")}</button>` : ""}<span class="sub">O que você preenche fica salvo, mesmo sem conciliar. Valor que já estava previsto no CRM aparece como “Encontrado no CRM”: é só conciliar, sem lançar de novo.</span></div>` : ""}
+    ${ed ? `<datalist id="ext-contatos">${extContatos().map(n => `<option value="${esc(n)}"></option>`).join("")}</datalist>` : ""}
     <section class="card" style="padding:0;overflow:hidden"><div style="overflow-x:auto"><table class="ftab"><thead><tr><th>Data</th><th>Descrição no banco</th><th class="r">Valor</th><th>No CRM</th></tr></thead><tbody>${L.map(row).join("") || `<tr><td colspan="4" style="text-align:center;padding:28px" class="muted">${fl === "pendente" ? "Nenhuma movimentação pendente de conciliação. Tudo em dia!" : "Nada aqui."}</td></tr>`}</tbody></table></div></section>`;
 }
 async function extratoPdf(btn) {
@@ -5217,6 +5270,9 @@ document.addEventListener("click", async e => {
     case "ext-pdf": concPdf(el); break;
     case "extrato-pdf": extratoPdf(el); break;
     case "ext-conc": if (await extConciliarSug(id)) render(); break;
+    case "ext-vinc": if (cadById(id)) openSheet(shExtVincular(id)); break;
+    case "ext-vinc-ok": { const [tid, xid] = id.split("|"); if (await extConciliarCom(tid, xid)) { closeSheet(); toast("Conciliado com o lançamento que já existia."); render(); } break; }
+    case "ext-nao": { const t = cadById(id); if (t && can("editarFinanceiro") && canWrite()) { await guard(() => putRec("cadastros", { ...t, naoSug: true, vinc: "" })); render(); } break; }
     case "ext-criar": if (await extCriar(id)) render(); break;
     case "ext-conc-todos": { const ids = [...extSugestoes().keys()].filter(k => S.extConta === undefined || S.extConta === "todas" || cadById(k)?.conta === S.extConta); if (!(await ask(`Conciliar ${pl(ids.length, "movimentação", "movimentações")} com os lançamentos encontrados no CRM?`, "Conciliar"))) break; let n2 = 0; for (const k of ids) { if (await extConciliarSug(k, true)) n2++; } render(); toast(`${pl(n2, "movimentação conciliada", "movimentações conciliadas")}.`); break; }
     case "ext-criar-todos": { const sg = extSugestoes(); const ids = extPendentes().filter(t => !sg.get(t.id) && t.categoria && (!S.extConta || S.extConta === "todas" || t.conta === S.extConta)).map(t => t.id); if (!(await ask(`Lançar e conciliar ${pl(ids.length, "movimentação preenchida", "movimentações preenchidas")}?`, "Conciliar"))) break; let n2 = 0; for (const k of ids) { if (await extCriar(k, true)) n2++; } render(); toast(`${pl(n2, "movimentação conciliada", "movimentações conciliadas")}.`); break; }
