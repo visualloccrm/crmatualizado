@@ -59,7 +59,7 @@ async function celAppInfo() {
 function celAppCard() {
   const a = CEL.app;
   if (!a) return `<section class="card"><h2>App do celular</h2><p class="muted">Carregando…</p></section>`;
-  const enviar = `<label class="btn">${a.falta ? "Enviar o APK" : "Enviar nova versão"}<input type="file" id="cel-apk" accept=".apk,application/vnd.android.package-archive" hidden${CEL.appEnviando ? " disabled" : ""}></label>`;
+  const enviar = `<button type="button" class="btn" data-act="cel-app-enviar"${CEL.appEnviando ? " disabled" : ""}>${CEL.appEnviando ? "Enviando…" : a.falta ? "Enviar o APK" : "Enviar nova versão"}</button>`;
   if (a.erro) return `<section class="card"><h2>App do celular</h2><p class="tip">Não foi possível ver o arquivo do app agora. Recarregue a página.</p></section>`;
   if (a.falta) return `<section class="card"><h2>App do celular</h2><p class="tip">Envie o arquivo do app (APK) uma vez. Ele fica guardado no CRM e só o master consegue baixar.</p><div class="toolbar">${enviar}</div></section>`;
   const quando = a.updated_at || a.created_at, mb = a.metadata?.size ? (a.metadata.size / 1048576).toFixed(1).replace(".", ",") + " MB" : "";
@@ -228,17 +228,25 @@ function celDesenhar() {
 }
 
 /* ---------- ações ---------- */
-document.addEventListener("change", async e => {
-  if (e.target.id !== "cel-apk") return;
-  const sb = celSB(), f = e.target.files?.[0]; if (!sb || !celDono() || !f) return;
+/* O seletor de arquivo é criado fora da tela: se o CRM redesenhar a aba enquanto a janela de
+   arquivos está aberta, o arquivo escolhido não se perde. */
+function celEscolherApk() {
+  const inp = document.createElement("input");
+  inp.type = "file"; inp.accept = ".apk,application/vnd.android.package-archive";
+  inp.onchange = () => celEnviarApk(inp.files?.[0]);
+  CEL.apkInput = inp; inp.click();
+}
+
+async function celEnviarApk(f) {
+  const sb = celSB(); if (!sb || !celDono() || !f) return;
   if (!/\.apk$/i.test(f.name)) { toast("Escolha o arquivo .apk do app.", true); return; }
   if (CEL.app && !CEL.app.falta && !(await ask("Trocar o app guardado por este arquivo? Os próximos downloads vão pegar a versão nova.", "Trocar", false))) return;
   CEL.appEnviando = true; render();
   const { error } = await sb.storage.from("loc-app").upload(CEL_APK, f, { upsert: true, contentType: "application/vnd.android.package-archive" });
   CEL.appEnviando = false; CEL.appLink = null;
-  if (error) toast("Não foi possível enviar o APK.", true); else { toast("App guardado."); await celAppInfo(); }
+  if (error) toast("Não foi possível enviar o APK: " + (error.message || "erro desconhecido"), true); else { toast("App guardado."); await celAppInfo(); }
   render();
-});
+}
 
 document.addEventListener("click", async e => {
   const el = e.target.closest("[data-act]"); if (!el) return;
@@ -254,6 +262,7 @@ document.addEventListener("click", async e => {
       CEL.appLink = { url: data.signedUrl, ate: new Date(Date.now() + 3600e3).toISOString() };
       render(); location.href = data.signedUrl; break;
     }
+    case "cel-app-enviar": celEscolherApk(); break;
     case "cel-app-copiar": {
       try { await navigator.clipboard.writeText(CEL.appLink.url); toast("Link copiado."); } catch { toast("Não deu para copiar. Selecione o link e copie.", true); }
       break;
