@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Prévia do tema (dados de exemplo)</title></head>
+<body>
+<script>
+/* Só para a prévia do tema: abre o index.html com dados de exemplo, sem login e sem tocar no banco. Não vai para a main. */
+function stub() {
+  const D = (d, h = "10:00") => d + " " + h;
+  const cli = [["c1", "Arena Eventos"], ["c2", "Grupo Horizonte"], ["c3", "Igreja Vida Nova"], ["c4", "Shopping Central"], ["c5", "Studio Lumi"]];
+  const ped = [["p1", "c1", "Orçamento", "1201", 1850000], ["p2", "c2", "Visita pendente", "1202", 920000], ["p3", "c3", "Estrutura a fazer", "1203", 2400000],
+    ["p4", "c4", "Instalação pendente", "1204", 3100000], ["p5", "c5", "Manutenção", "1205", 450000], ["p6", "c1", "Concluído", "1206", 780000], ["p7", "c2", "Orçamento", "1207", 1320000]];
+  const leads = [["l1", "Marina Souza", "Novo", "LED indoor"], ["l2", "Carlos Lima", "Em atendimento", "LED outdoor"], ["l3", "Bianca Rocha", "Proposta enviada", "Locação fixa"],
+    ["l4", "Rafael Torres", "Novo", "TV"], ["l5", "Paula Mendes", "Fechado", "LED indoor"], ["l6", "Diego Alves", "Perdido", "LED flexível"]];
+  const DATA = {
+    clientes: cli.map(([id, nome], i) => ({ id, data: { nome, contato: "Contato " + (i + 1), telefone: "(11) 90000-000" + i, endereco: "Rua Exemplo, " + (100 + i) + " - São Paulo", criadoEm: D("2026-11-0" + (i + 1)) } })),
+    pedidos: ped.map(([id, c, etapa, numero, cent], i) => ({ id, data: { cliente: c, etapa, numero, centavos: cent, produtoCent: cent, dia: "2026-12-" + String(5 + i).padStart(2, "0"), dataEvento: "2026-12-" + String(18 + i).padStart(2, "0"), assinatura: i % 2 ? "Assinado" : "Pendente", criadoEm: D("2026-12-0" + (i + 1)), pagamento: { forma: "Pix", parcelas: [], intervalo: 30 }, itens: [{ produto: "PAINEL DE LED P2.9 50X100", qtd: 12 + i, modo: "locacao", unitCent: Math.round(cent / (12 + i)) }], vendedorNome: "Demo", log: [] } })),
+    leads: leads.map(([id, nome, etapa, formato], i) => ({ id, data: { nome, etapa, formato, canal: ["Formulário", "WhatsApp", "Telefone"][i % 3], tipo: "Orçamento", telefone: "(11) 98888-000" + i, email: "exemplo" + i + "@exemplo.com", mensagem: "Quero um orçamento de painel para evento.", criadoEm: D("2026-12-" + String(10 + i).padStart(2, "0"), "09:3" + i), etapaEm: D("2026-12-" + String(10 + i).padStart(2, "0")), log: [] } })),
+    agenda: [{ id: "a1", data: { tipo: "Instalação", cliente: "c4", pedido: "p4", dia: "2026-12-16", hora: "14:00", status: "Agendado", endereco: "Av. Exemplo, 500", responsavel: "Equipe 1", criadoEm: D("2026-12-10") } },
+      { id: "a2", data: { tipo: "Visita", cliente: "c2", pedido: "p2", dia: "2026-12-17", hora: "10:30", status: "Agendado", endereco: "Rua Exemplo, 200", responsavel: "Equipe 2", criadoEm: D("2026-12-11") } },
+      { id: "a3", data: { tipo: "Manutenção", cliente: "c5", pedido: "p5", dia: "2026-12-19", hora: "09:00", status: "Agendado", endereco: "Rua Exemplo, 300", responsavel: "Equipe 1", criadoEm: D("2026-12-12") } }],
+    tarefas: [{ id: "t1", data: { titulo: "Enviar proposta para a Arena Eventos", dia: "2026-12-16", feita: false, criadoEm: D("2026-12-15") } },
+      { id: "t2", data: { titulo: "Conferir estrutura do pedido 1203", dia: "2026-12-17", feita: false, criadoEm: D("2026-12-15") } },
+      { id: "t3", data: { titulo: "Ligar para o Shopping Central", dia: "2026-12-14", feita: true, criadoEm: D("2026-12-13") } }],
+    produtos: [{ id: "pr1", data: { nome: "PAINEL DE LED P2.9 50X100", codigo: "P29", unidade: "un", categoria: "LED", precoLocacao: 15000, precoVenda: 250000, minimo: 20, criadoEm: D("2026-11-01") } },
+      { id: "pr2", data: { nome: "PAINEL DE LED OUTDOOR P3.9", codigo: "P39", unidade: "un", categoria: "LED", precoLocacao: 18000, precoVenda: 290000, minimo: 10, criadoEm: D("2026-11-01") } }],
+    membros: [{ id: "demo-uid", data: { nome: "Demonstração", email: "demo@exemplo.com", desde: "2026-01-01" } }]
+  };
+  function q(table) {
+    const st = { table, eqs: {}, single: false };
+    const res = () => {
+      if (st.table === "docs") {
+        const rows = (DATA[st.eqs.col] || []).filter(r => st.eqs.id == null || r.id === st.eqs.id);
+        if (st.single) return { data: rows[0] ? { data: rows[0].data } : null, error: null };
+        return { data: rows.map(r => ({ id: r.id, data: r.data })), error: null };
+      }
+      return { data: st.single ? null : [], error: null, count: 0 };
+    };
+    const p = new Proxy(function () {}, {
+      get(_, k) {
+        if (k === "then") return (ok, ko) => Promise.resolve(res()).then(ok, ko);
+        if (k === "eq") return (c, v) => { st.eqs[c] = v; return p; };
+        if (k === "maybeSingle" || k === "single") return () => { st.single = true; return p; };
+        return () => p;
+      }
+    });
+    return p;
+  }
+  const session = { access_token: "demo", user: { id: "demo-uid", email: "demo@exemplo.com" } };
+  const chan = { on() { return chan; }, subscribe(cb) { setTimeout(() => cb && cb("SUBSCRIBED"), 0); return chan; }, unsubscribe() {}, send() {} };
+  const client = {
+    auth: { getSession: async () => ({ data: { session } }), getUser: async () => ({ data: { user: session.user } }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }), signOut: async () => ({}), updateUser: async () => ({}) },
+    rpc: async name => name === "sincronizar_acesso" ? { data: { membro: true, dono: true }, error: null } : { data: null, error: null },
+    from: t => q(t),
+    channel: () => chan, removeChannel() {}, realtime: { setAuth() {} },
+    storage: { from: () => new Proxy({}, { get: () => async () => ({ data: null, error: null }) }) },
+    functions: { invoke: async () => ({ data: null, error: null }) }
+  };
+  window.supabase = { createClient: () => client };
+}
+(async () => {
+  const html = await (await fetch("index.html", { cache: "no-store" })).text();
+  const out = html.replace(/<script src="https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/[^"]*"><\/script>/, "<script>(" + stub.toString() + ")()<\/script>");
+  document.open(); document.write(out); document.close();
+})();
+</script>
+</body></html>
