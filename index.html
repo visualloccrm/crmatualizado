@@ -973,7 +973,7 @@ const ROUTES = {
   clientes: { label: "Clientes", icon: "users" },
   escala: { label: "Escala e eventos", icon: "cal" },
   frota: { label: "Frota", icon: "car" },
-  equipe: { label: "Equipe no mapa", icon: "pin" },
+  equipe: { label: "Equipe", icon: "pin" },
   celulares: { label: "Celulares", icon: "pin" },
   mais: { label: "Mais", icon: "more" }
 };
@@ -1430,7 +1430,7 @@ function renderChrome() {
     clientes: ["Clientes", "Clientes de instalação fixa"],
     escala: ["Escala e eventos", "Feiras, eventos e quem vai em cada um"],
     frota: ["Frota", "Carros, quilometragem e troca de óleo"],
-    equipe: ["Equipe no mapa", "Onde cada funcionário está agora"],
+    equipe: ["Equipe", "Dia de trabalho, dias trabalhados e onde cada um está"],
     mais: ["Mais", "Equipe, perfis e dados"]
   }[S.route];
   $("#pg-title").textContent = T[0]; $("#pg-sub").textContent = T[1];
@@ -1595,8 +1595,9 @@ function viewHome() {
   const tarC = can("tarefas") ? `<section class="card"><div class="sec-h"><h2>Suas tarefas de hoje</h2><button type="button" class="link" data-act="nav" data-r="tarefas">Ver tarefas</button></div>
     <div class="list">${hojeT.sort(byTarefa).map(tarRow).join("") || emptyBox("Nenhuma outra tarefa sua para hoje.")}</div></section>` : "";
   const agC = (can("agenda") ? agCard : "") + tarC;
+  const expC = typeof expCardInicio === "function" ? expCardInicio() : "";
   if (tech) {
-    return `${alerts.length ? `<div class="alerts">${alerts.join("")}</div>` : ""}${urgC}${fixC}${ldHomeCard()}${agC}
+    return `${expC}${alerts.length ? `<div class="alerts">${alerts.join("")}</div>` : ""}${urgC}${fixC}${ldHomeCard()}${agC}
       ${!can("pedidos") ? "" : `<section class="card"><div class="sec-h"><h2>Pedidos em andamento</h2><button type="button" class="link" data-act="nav" data-r="pedidos">Ver todos</button></div>
       <div class="list">${abertos.sort(byUrgency).slice(0, 6).map(p => pedRow(p)).join("") || emptyBox("Nenhum pedido em andamento.")}</div></section>`}`;
   }
@@ -1607,7 +1608,7 @@ function viewHome() {
   const andam = abertos.filter(p => stageOf(p) !== "Orçamento"), orcs = abertos.filter(p => stageOf(p) === "Orçamento");
   const counts = STAGES.map(s => [s, P.filter(p => stageOf(p) === s)]);
   const total = P.length || 1;
-  return `${banner}${alerts.length ? `<div class="alerts">${alerts.join("")}</div>` : ""}${urgC}${fixC}
+  return `${banner}${expC}${alerts.length ? `<div class="alerts">${alerts.join("")}</div>` : ""}${urgC}${fixC}
     <div class="kpis">
       <div class="kpi"><span>Em andamento</span><strong>${money(sum(andam))}</strong><small>${pl(andam.length, "pedido fechado", "pedidos fechados")}${orcs.length ? ` · ${pl(orcs.length, "orçamento", "orçamentos")} à parte` : ""}</small></div>
       <div class="kpi"><span>Concluído neste mês</span><strong>${money(sum(concl))}</strong><small>${pl(concl.length, "pedido", "pedidos")}</small></div>
@@ -3475,7 +3476,7 @@ function viewEquipe() {
       <span class="chips"><span class="chip ${st.cls}">${esc(st.txt)}</span>${d != null ? `<span class="chip ${d <= 500 ? "ok" : "late"}">${d <= 500 ? "No local do atendimento" : "A " + fmtDist(d) + " do atendimento"}</span>` : ""}${l.acc && st.on ? `<span class="chip">precisão ${fmtDist(l.acc)}</span>` : ""}</span></span>
       ${l.lat != null ? `<a class="btn" href="https://www.google.com/maps?q=${l.lat},${l.lng}" target="_blank" rel="noopener">${ic("pin")}Mapa</a>` : ""}</div>`;
   }).join("");
-  return `<section class="card"><div class="sec-h"><h2>Equipe no mapa</h2><span class="sub">Atualiza sozinho</span></div>
+  return `${typeof expEquipe === "function" ? expEquipe() : ""}<section class="card"><div class="sec-h"><h2>Equipe no mapa</h2><span class="sub">Atualiza sozinho</span></div>
     <div id="eq-map" style="height:420px;border-radius:12px;overflow:hidden;background:var(--surface-2,#eef1f5)"></div>
     <p class="tip" style="margin:8px 0 0">Verde: compartilhando agora · Cinza: CRM fechado ou sem sinal · Quadrado turquesa: atendimentos de hoje.</p></section>
     <section class="card"><h2 style="margin-bottom:10px">Funcionários</h2><div class="list">${rows || emptyBox("Ninguém compartilhou a localização ainda. Ela aparece quando o funcionário entra no CRM pelo celular e permite a localização.")}</div>
@@ -6199,5 +6200,6 @@ document.addEventListener("dragend", () => { if (ldDrag) { ldDrag = null; ldClea
 </script>
 <script src="whatsapp.js"></script>
 <script src="celulares.js"></script>
+<script src="expediente.js"></script>
 </body>
 </html>
