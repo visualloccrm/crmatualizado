@@ -62,7 +62,7 @@ function celAppCard() {
   const enviar = `<button type="button" class="btn" data-act="cel-app-enviar"${CEL.appEnviando ? " disabled" : ""}>${CEL.appEnviando ? "Enviando…" : a.falta ? "Enviar o APK" : "Enviar nova versão"}</button>`;
   if (a.erro) return `<section class="card"><h2>App do celular</h2><p class="tip">Não foi possível ver o arquivo do app agora. Recarregue a página.</p></section>`;
   if (a.falta) return `<section class="card"><h2>App do celular</h2><p class="tip">Envie o arquivo do app (APK) uma vez. Ele fica guardado no CRM e só o master consegue baixar.</p><div class="toolbar">${enviar}</div></section>`;
-  const quando = a.updated_at || a.created_at, mb = a.metadata?.size ? (a.metadata.size / 1048576).toFixed(1).replace(".", ",") + " MB" : "";
+  const quando = a.updated_at || a.created_at, tam = a.metadata?.size, mb = tam ? (tam < 1048576 ? Math.max(1, Math.round(tam / 1024)) + " KB" : (tam / 1048576).toFixed(1).replace(".", ",") + " MB") : "";
   const link = CEL.appLink ? `<div class="banner" style="margin:10px 0"><p>Link para abrir no celular, válido até ${esc(celHora(CEL.appLink.ate))}:</p><p style="word-break:break-all;font-size:12px" class="muted">${esc(CEL.appLink.url)}</p><div class="toolbar" style="margin:0"><button type="button" class="btn" data-act="cel-app-copiar">Copiar link</button></div></div>` : "";
   return `<section class="card"><div class="sec-h"><h2>App do celular</h2><span class="sub">${[mb, quando ? "enviado " + celHora(quando) : ""].filter(Boolean).map(esc).join(" · ")}</span></div>
     <div class="toolbar"><button type="button" class="btn primary" data-act="cel-app-baixar">Baixar app</button>${enviar}</div>${link}
@@ -245,10 +245,13 @@ async function celEnviarApk(f) {
   if (f.size > 50 * 1048576) { toast("O arquivo passa de 50 MB.", true); return; }
   if (CEL.app && !CEL.app.falta && !(await ask("Trocar o app guardado por este arquivo? Os próximos downloads vão pegar a versão nova.", "Trocar", false))) return;
   CEL.appEnviando = true; render();
-  const { error } = await sb.storage.from("loc-app").upload(CEL_APK, f, { upsert: true, contentType: "application/vnd.android.package-archive" });
-  CEL.appEnviando = false; CEL.appLink = null;
-  if (error) toast("Não foi possível enviar o APK: " + (error.message || "erro desconhecido"), true); else { toast("App guardado."); await celAppInfo(); }
-  render();
+  try {
+    const { error } = await sb.storage.from("loc-app").upload(CEL_APK, f, { upsert: true, contentType: "application/vnd.android.package-archive" });
+    CEL.appLink = null;
+    if (error) toast("Não foi possível enviar o APK: " + (error.message || "erro desconhecido"), true);
+    else { toast("App guardado. Já pode usar o Baixar app."); try { await celAppInfo(); } catch {} }
+  } catch (e) { toast("Não foi possível enviar o APK: " + (e?.message || "sem conexão"), true); }
+  finally { CEL.appEnviando = false; render(); }
 }
 
 document.addEventListener("click", async e => {
