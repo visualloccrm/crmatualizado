@@ -2683,17 +2683,58 @@ function extCands(t) {
 function shExtVincular(tid) {
   return {
     title: () => "Conciliar com um lançamento que já existe",
+    mount: w => {
+      const t = cadById(tid); if (!t) return; const abs = Math.abs(t.valor);
+      const upd = () => { const ck = [...w.querySelectorAll(".multi-ck:checked")], sm = ck.reduce((a, c) => a + Number(c.dataset.v), 0), el2 = w.querySelector("#multi-sum"), b = w.querySelector("#multi-ok"); if (!el2) return;
+        el2.textContent = `Selecionado: ${money(sm)} de ${money(abs)}` + (ck.length ? (sm === abs ? " · bate certinho" : sm < abs ? ` · faltam ${money(abs - sm)}` : ` · passou ${money(sm - abs)}`) : "");
+        el2.style.color = ck.length ? (sm === abs ? "var(--ok)" : "var(--late)") : ""; b.disabled = !(ck.length >= 2 && sm === abs); };
+      (t.combo || []).forEach(id2 => { const c = w.querySelector(`.multi-ck[value="${id2}"]`); if (c) c.checked = true; });
+      w.addEventListener("change", e => { if (e.target.classList?.contains("multi-ck")) upd(); }); upd();
+    },
     body: () => { const t = cadById(tid); if (!t) return gone(); const rec = t.valor > 0, abs = Math.abs(t.valor), C = extCands(t);
       return `<div class="hero"><span class="sub">${br(t.data)} · ${esc(contaNome(t.conta))}</span><div class="big" style="font-size:20px;color:${rec ? "var(--ok)" : "var(--late)"}">${rec ? "+ " : "− "}${money(abs)}</div><span class="sub">${esc(t.memo)}</span></div>
         <p class="tip">Lançamentos de ${rec ? "receita" : "despesa"} já previstos no CRM, do mais parecido para o menos parecido. Valor igual aparece primeiro. Se o valor for diferente, a baixa é feita com o valor do extrato.</p>
-        <div class="list">${C.map(o => `<div class="row" style="cursor:default"><span class="row-main"><strong>${esc(o.x.descricao)}${o.x.parcela ? " (" + esc(o.x.parcela) + ")" : ""}</strong><span class="sub">${o.x.pago ? (rec ? "recebido " : "pago ") + br(o.x.pagoEm) : "venc. " + br(o.x.venc)}${o.x.contato ? " · " + esc(o.x.contato) : ""}${o.x.categoria ? " · " + esc(o.x.categoria) : ""}</span>
-          <span class="chips">${o.dv === 0 ? '<span class="chip ok">Mesmo valor</span>' : `<span class="chip warn">Diferença ${money(o.dv)}</span>`}${o.dd === 0 ? '<span class="chip ok">Mesmo dia</span>' : `<span class="chip">${o.dd} ${o.dd === 1 ? "dia" : "dias"} de diferença</span>`}</span></span><span class="row-end" style="display:grid;gap:6px;justify-items:end"><b>${money(o.v)}</b><button type="button" class="btn primary" style="min-height:34px;padding:4px 12px" data-act="ext-vinc-ok" data-id="${esc(tid + "|" + o.x.id)}">${ic("check")}Conciliar com este</button></span></div>`).join("") || emptyBox("Nenhum lançamento parecido em aberto. Use “Lançar novo”.")}</div>`; }
+        <div class="card" style="padding:12px;margin:0 0 12px;display:grid;gap:8px"><strong>Um pagamento para vários lançamentos?</strong><span class="sub">Marque os lançamentos que foram pagos juntos (ex.: R$ 200 + R$ 50 + R$ 30). Quando a soma bater com o extrato, concilie todos de uma vez.</span>
+          <div id="multi-sum" style="font-weight:700">Selecionado: R$ 0,00 de ${money(abs)}</div><button type="button" class="btn primary" id="multi-ok" data-act="ext-multi-ok" data-id="${esc(tid)}" disabled>${ic("check")}Conciliar os selecionados</button></div>
+        <div class="list">${C.map(o => `<div class="row" style="cursor:default"><label style="display:flex;align-items:center;padding-right:8px"><input type="checkbox" class="multi-ck" value="${esc(o.x.id)}" data-v="${o.v}" aria-label="Marcar ${esc(o.x.descricao)}" style="width:20px;height:20px"></label><span class="row-main"><strong>${esc(o.x.descricao)}${o.x.parcela ? " (" + esc(o.x.parcela) + ")" : ""}</strong><span class="sub">${o.x.pago ? (rec ? "recebido " : "pago ") + br(o.x.pagoEm) : "venc. " + br(o.x.venc)}${o.x.contato ? " · " + esc(o.x.contato) : ""}${o.x.categoria ? " · " + esc(o.x.categoria) : ""}</span>
+          <span class="chips">${o.dv === 0 ? '<span class="chip ok">Mesmo valor</span>' : `<span class="chip warn">Diferença ${money(o.dv)}</span>`}${(t.combo || []).includes(o.x.id) ? '<span class="chip info">Faz parte da soma</span>' : ""}${o.dd === 0 ? '<span class="chip ok">Mesmo dia</span>' : `<span class="chip">${o.dd} ${o.dd === 1 ? "dia" : "dias"} de diferença</span>`}</span></span><span class="row-end" style="display:grid;gap:6px;justify-items:end"><b>${money(o.v)}</b><button type="button" class="btn primary" style="min-height:34px;padding:4px 12px" data-act="ext-vinc-ok" data-id="${esc(tid + "|" + o.x.id)}">${ic("check")}Conciliar com este</button></span></div>`).join("") || emptyBox("Nenhum lançamento parecido em aberto. Use “Lançar novo”.")}</div>`; }
   };
 }
 async function extConciliarCom(tid, xid) {
   const t = cadById(tid), x = allLanc().find(k => k.id === xid); if (!t || !x || !can("editarFinanceiro") || !canWrite()) return false;
   await putRec("cadastros", { ...t, vinc: xid, naoSug: false });
   return extConciliarSug(tid);
+}
+async function extAplicar(t, x, valor, silencioso) {
+  if (!x.pago) return baixar(x.id, true, { data: t.data, valor, conta: t.conta, fitid: t.fitid });
+  if (x.virtual) {
+    const p2 = ped(x.pedido); if (!p2) return false;
+    const ps = parcelasOf(p2).map(k => ({ ...k })); if (!ps[x.idx]) return false; ps[x.idx].fitid = t.fitid;
+    return guard(() => saveRec("pedidos", { ...p2, pagamento: { ...p2.pagamento, parcelas: ps } }, "Conciliou recebimento com o extrato"), silencioso ? undefined : "Conciliado.");
+  }
+  const r = S.data.lancamentos.find(k => k.id === x.id);
+  return guard(() => saveRec("lancamentos", { ...r, fitid: t.fitid }, "Conciliou com o extrato"), silencioso ? undefined : "Conciliado.");
+}
+const valLanc = x => centOf(x.pago ? (x.valorPagoCent ?? x.valorCent) : x.valorCent);
+function extCombo(t) {
+  const abs = Math.abs(t.valor), tipo = t.valor > 0 ? "receita" : "despesa", pad = contaPadrao();
+  const C = allLanc().filter(x => x.tipo === tipo && !x.fitid && (!x.pago || (x.conta || pad) === t.conta) && valLanc(x) > 0 && valLanc(x) < abs && Math.abs(diffDays(x.pago ? x.pagoEm : x.venc, t.data)) <= 15)
+    .sort((a, b) => Math.abs(diffDays(a.pago ? a.pagoEm : a.venc, t.data)) - Math.abs(diffDays(b.pago ? b.pagoEm : b.venc, t.data))).slice(0, 16);
+  let best = null;
+  const go = (i, sel, sum) => {
+    if (sum === abs && sel.length >= 2) { const ct = new Set(sel.map(x => normTxt(x.contato))).size; const sc = sel.length * 10 + ct; if (!best || sc < best.sc) best = { ls: [...sel], sc }; return; }
+    if (sel.length >= 5 || sum >= abs || i >= C.length) return;
+    for (let j = i; j < C.length; j++) { const v = valLanc(C[j]); if (sum + v <= abs) { sel.push(C[j]); go(j + 1, sel, sum + v); sel.pop(); } }
+  };
+  go(0, [], 0);
+  return best ? best.ls : null;
+}
+async function extConciliarVarios(tid, ids) {
+  const t = cadById(tid); if (!t || !can("editarFinanceiro") || !canWrite()) return false;
+  const L = allLanc(), xs = ids.map(i => L.find(k => k.id === i)).filter(Boolean); if (!xs.length) return false;
+  for (const x of xs) { const ok = await extAplicar(t, x, valLanc(x), true); if (!ok) return false; }
+  await putRec("cadastros", { ...cadById(tid), vinc: "", naoSug: false, varios: ids });
+  return true;
 }
 async function extConciliarSug(id, silencioso) {
   const t = cadById(id), x = t && extSugestoes().get(id); if (!t || !x || !can("editarFinanceiro") || !canWrite()) return false;
@@ -2741,11 +2782,12 @@ function finConciliacao(ed) {
   const nPreenchidos = T.filter(t => st(t) === "pendente" && !sug.get(t.id) && t.categoria).length, nSug = T.filter(t => st(t) === "pendente" && sug.get(t.id)).length;
   const row = t => { const rec = t.valor > 0, tipo = rec ? "receita" : "despesa", s = st(t), x = sug.get(t.id), lx = s === "conciliado" ? lancByFitid(t.fitid) : null;
     let acao;
-    if (s === "conciliado") acao = `<span class="chip ok">Conciliado</span> ${lx ? `<button type="button" class="link" style="padding:0" data-act="fin-open" data-id="${esc(lx.id)}">${esc(lx.descricao)}</button>${lx.categoria ? ` <span class="sub">· ${esc(lx.categoria)}</span>` : ""}` : ""}`;
+    if (s === "conciliado") acao = `<span class="chip ok">Conciliado</span> ${lx ? `<button type="button" class="link" style="padding:0" data-act="fin-open" data-id="${esc(lx.id)}">${esc(lx.descricao)}</button>${(t.varios || []).length > 1 ? ` <span class="sub">e mais ${t.varios.length - 1} ${t.varios.length - 1 === 1 ? "lançamento" : "lançamentos"}</span>` : ""}${lx.categoria ? ` <span class="sub">· ${esc(lx.categoria)}</span>` : ""}` : ""}`;
     else if (s === "ignorado") acao = `<span class="chip">Ignorado</span> ${ed ? `<button type="button" class="link" data-act="ext-desig" data-id="${esc(t.id)}">voltar para pendente</button>` : ""}`;
     else if (x) acao = `<div style="display:grid;gap:6px"><span><span class="chip info">Encontrado no CRM</span> <button type="button" class="link" style="padding:0" data-act="fin-open" data-id="${esc(x.id)}">${esc(x.descricao)}${x.parcela ? " (" + esc(x.parcela) + ")" : ""}</button> <span class="sub">${x.pago ? (rec ? "recebido " : "pago ") + br(x.pagoEm) : "venc. " + br(x.venc)}${x.contato ? " · " + esc(x.contato) : ""}</span></span>${ed ? `<span><button type="button" class="btn primary" style="min-height:34px;padding:4px 12px" data-act="ext-conc" data-id="${esc(t.id)}">${ic("check")}Conciliar com este</button> <button type="button" class="link" data-act="ext-vinc" data-id="${esc(t.id)}">Escolher outro</button> <button type="button" class="link" data-act="ext-nao" data-id="${esc(t.id)}">Não é esse · lançar novo</button> <button type="button" class="link" data-act="ext-ign" data-id="${esc(t.id)}">Desconsiderar</button></span>` : ""}</div>`;
     else if (ed) { const sCt = t.contato ? "" : extSugContato(t), ct = t.contato || sCt, sCa = t.categoria ? "" : extSugCat(t, ct), ca = t.categoria || sCa;
-      acao = `<div style="display:grid;gap:6px"><span class="chips" style="justify-self:start"><span class="chip warn">Pendente de conciliação</span>${sCt || sCa ? `<span class="chip info">Sugestão do CRM${sCt ? ": " + esc(sCt) : ""}</span>` : ""}</span>
+      const cb = t.naoSug ? null : extCombo(t); t.combo = cb ? cb.map(x => x.id) : [];
+      acao = `${cb ? `<div class="note" style="margin-bottom:8px;display:grid;gap:6px"><span><span class="chip info">Encontrados ${cb.length} lançamentos que somam o valor</span></span><span class="sub">${cb.map(x => esc(x.descricao) + " (" + money(valLanc(x)) + ")").join(" + ")}</span><span><button type="button" class="btn primary" style="min-height:34px;padding:4px 12px" data-act="ext-combo" data-id="${esc(t.id)}">${ic("check")}Conciliar os ${cb.length} juntos</button> <button type="button" class="link" data-act="ext-vinc" data-id="${esc(t.id)}">Escolher quais</button></span></div>` : ""}<div style="display:grid;gap:6px"><span class="chips" style="justify-self:start"><span class="chip warn">Pendente de conciliação</span>${sCt || sCa ? `<span class="chip info">Sugestão do CRM${sCt ? ": " + esc(sCt) : ""}</span>` : ""}</span>
         <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"><select data-ext-f="categoria" data-ext-id="${esc(t.id)}" style="min-height:34px;max-width:230px">${catOpts(tipo, ca)}</select><select data-ext-f="centro" data-ext-id="${esc(t.id)}" style="min-height:34px;max-width:180px">${ccOpts(t.centro)}</select></div>
         <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"><input data-ext-f="descricao" data-ext-id="${esc(t.id)}" value="${esc(t.descricao || t.memo)}" placeholder="Descrição" style="min-height:34px;flex:1;min-width:160px"><input data-ext-f="contato" data-ext-id="${esc(t.id)}" list="ext-contatos" autocomplete="off" value="${esc(ct)}" placeholder="${rec ? "Cliente / quem pagou" : "Fornecedor / quem recebeu"}" style="min-height:34px;flex:1;min-width:140px"></div>
         <span><button type="button" class="btn primary" style="min-height:34px;padding:4px 12px" data-act="ext-criar" data-id="${esc(t.id)}">${ic("plus")}Lançar novo e conciliar</button> <button type="button" class="link" data-act="ext-vinc" data-id="${esc(t.id)}">Já está lançado? Procurar</button> <button type="button" class="link" data-act="ext-ign" data-id="${esc(t.id)}">Desconsiderar</button></span></div>`; }
@@ -5270,7 +5312,9 @@ document.addEventListener("click", async e => {
     case "ext-pdf": concPdf(el); break;
     case "extrato-pdf": extratoPdf(el); break;
     case "ext-conc": if (await extConciliarSug(id)) render(); break;
-    case "ext-vinc": if (cadById(id)) openSheet(shExtVincular(id)); break;
+    case "ext-vinc": if (cadById(id)) { const t0 = cadById(id); if (!t0.combo) { const cb = extCombo(t0); t0.combo = cb ? cb.map(x => x.id) : []; } openSheet(shExtVincular(id)); } break;
+    case "ext-combo": { const t0 = cadById(id), cb = t0 && extCombo(t0); if (cb && await ask(`Conciliar ${money(Math.abs(t0.valor))} do extrato com ${cb.length} lançamentos: ${cb.map(x => x.descricao + " (" + money(valLanc(x)) + ")").join(", ")}?`, "Conciliar")) { if (await extConciliarVarios(id, cb.map(x => x.id))) { toast(`${cb.length} lançamentos conciliados com um pagamento só.`); render(); } } break; }
+    case "ext-multi-ok": { const ids = [...document.querySelectorAll(".multi-ck:checked")].map(c => c.value); if (ids.length >= 2 && await extConciliarVarios(id, ids)) { closeSheet(); toast(`${ids.length} lançamentos conciliados com um pagamento só.`); render(); } break; }
     case "ext-vinc-ok": { const [tid, xid] = id.split("|"); if (await extConciliarCom(tid, xid)) { closeSheet(); toast("Conciliado com o lançamento que já existia."); render(); } break; }
     case "ext-nao": { const t = cadById(id); if (t && can("editarFinanceiro") && canWrite()) { await guard(() => putRec("cadastros", { ...t, naoSug: true, vinc: "" })); render(); } break; }
     case "ext-criar": if (await extCriar(id)) render(); break;
