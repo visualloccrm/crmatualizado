@@ -1448,6 +1448,7 @@ function renderChrome() {
   renderBell();
   if (map) { fab.dataset.target = map[0]; fab.setAttribute("aria-label", map[1]); fab.innerHTML = `${ic("plus")}<span>${map[1]}</span>`; }
 }
+document.addEventListener("focusin", e => { const t = e.target; if (t?.matches?.("input[data-busca]") && t.value) setTimeout(() => { try { t.select(); } catch {} }, 0); });
 document.addEventListener("focusout", e => {
   const t = e.target; if (!t?.matches?.("input[data-money]") || !t.value.trim()) return;
   const c = parseMoney(t.value); if (!Number.isFinite(c)) return;
@@ -2391,6 +2392,9 @@ const CAD = {
 const cadById = id => S.data.cadastros.find(c => c.id === id);
 const cadAtivos = tipo => S.data.cadastros.filter(c => c.tipo === tipo && !c.inativo).sort((a, b) => String(a.nome).localeCompare(String(b.nome), "pt-BR"));
 const catsExtra = () => S.data.cadastros.filter(c => c.tipo === "categoria").map(c => c.nome).sort((a, b) => a.localeCompare(b, "pt-BR"));
+const catsRec = () => CAT_REC.filter(c => c !== "Vendas e locações (pedidos)");
+const catAcha = (v, tipo) => { const n = normTxt(v); if (!n) return ""; const L = tipo === "receita" ? [...CAT_REC] : catsDesp(); return L.find(c => normTxt(c) === n) || L.find(c => normTxt(c).startsWith(n)) || (L.filter(c => normTxt(c).includes(n)).length === 1 ? L.find(c => normTxt(c).includes(n)) : ""); };
+const catDatalists = () => `<datalist id="cats-receita">${catsRec().map(c => `<option value="${esc(c)}"></option>`).join("")}</datalist><datalist id="cats-despesa">${catsDesp().map(c => `<option value="${esc(c)}"></option>`).join("")}</datalist>`;
 const catsDesp = () => [...CAT_DESP.slice(0, -1), ...catsExtra().filter(c => !CAT_DESP.includes(c)), CAT_DESP.at(-1)];
 const cadNome = id => { const c = cadById(id); return c ? `${CAD[c.tipo]?.ic || ""} ${c.nome}`.trim() : ""; };
 const ymOf = iso => String(iso || "").slice(0, 7);
@@ -2685,6 +2689,51 @@ function extCands(t) {
     .map(x => { const v = centOf(x.pago ? (x.valorPagoCent ?? x.valorCent) : x.valorCent), dv = Math.abs(v - abs), dd = Math.abs(diffDays(x.pago ? x.pagoEm : x.venc, t.data)); return { x, v, dv, dd, sc: (dv === 0 ? 0 : 1000 + Math.min(dv / Math.max(abs, 1) * 1000, 5000)) + dd }; })
     .sort((a, b) => a.sc - b.sc).slice(0, 25);
 }
+function shExtDividir(tid) {
+  const t0 = cadById(tid), tipo = t0 && t0.valor > 0 ? "receita" : "despesa";
+  const st = { linhas: [{ desc: "", cat: t0?.categoria || "", ct: t0?.contato || extSugContato(t0 || { memo: "" }), val: "" }, { desc: "", cat: "", ct: "", val: "" }] };
+  return {
+    form: true,
+    title: () => "Dividir em vários lançamentos",
+    body: () => { const t = cadById(tid); if (!t) return gone(); const abs = Math.abs(t.valor);
+      return `<form id="sheet-form" class="form" novalidate><div class="hero wide"><span class="sub">${br(t.data)} · ${esc(contaNome(t.conta))} · ${esc(t.memo)}</span><div class="big" style="font-size:20px;color:${tipo === "receita" ? "var(--ok)" : "var(--late)"}">${tipo === "receita" ? "+ " : "− "}${money(abs)}</div></div>
+        <p class="tip wide" style="margin:0">Um pagamento no banco que foi de várias coisas (ex.: reembolso de 3 compras). Lance cada uma com a sua categoria e valor. Quando a soma bater, tudo é lançado e conciliado com esse pagamento.</p>
+        <div class="wide" id="div-rows" style="display:grid;gap:8px"></div>
+        <div class="wide" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><button type="button" class="btn" id="div-add">${ic("plus")}Mais um lançamento</button><strong id="div-sum"></strong></div>${catDatalists()}<datalist id="div-contatos">${extContatos().map(n => `<option value="${esc(n)}"></option>`).join("")}</datalist></form>`; },
+    foot: () => saveFoot("Lançar e conciliar"),
+    mount: w => {
+      const f = w.querySelector("#sheet-form"); if (!f) return; const t = cadById(tid), abs = Math.abs(t.valor);
+      const draw = () => { w.querySelector("#div-rows").innerHTML = st.linhas.map((l, i) => `<div class="cp-row" data-i="${i}" style="display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) 120px 40px;gap:6px;padding:8px;border:1px solid var(--line);border-radius:10px">
+          <input data-k="desc" value="${esc(l.desc)}" placeholder="O que foi (ex.: Gasolina Saveiro)" style="grid-column:1/3"><input data-k="val" data-money inputmode="decimal" value="${esc(l.val)}" placeholder="R$ 0,00"><button type="button" class="icon-btn" data-rm="${i}" aria-label="Remover" ${st.linhas.length <= 2 ? "disabled" : ""}>${ic("x")}</button>
+          <input data-k="cat" data-busca list="cats-${tipo}" autocomplete="off" value="${esc(l.cat)}" placeholder="Categoria (digite para buscar)"><input data-k="ct" list="div-contatos" autocomplete="off" value="${esc(l.ct)}" placeholder="${tipo === "receita" ? "Cliente" : "Fornecedor / pessoa"}" style="grid-column:2/4"></div>`).join(""); sum(); };
+      const sum = () => { const sm = st.linhas.reduce((a, l) => { const v = parseMoney(l.val || ""); return a + (Number.isFinite(v) ? v : 0); }, 0), el2 = w.querySelector("#div-sum"); el2.textContent = `Soma: ${money(sm)} de ${money(abs)}` + (sm === abs ? " · bate certinho" : sm < abs ? ` · faltam ${money(abs - sm)}` : ` · passou ${money(sm - abs)}`); el2.style.color = sm === abs ? "var(--ok)" : "var(--late)"; };
+      w.querySelector("#div-rows").addEventListener("input", e => { const r0 = e.target.closest(".cp-row"); if (!r0 || !e.target.dataset.k) return; st.linhas[Number(r0.dataset.i)][e.target.dataset.k] = e.target.value; sum(); });
+      w.querySelector("#div-rows").addEventListener("click", e => { const b = e.target.closest("[data-rm]"); if (!b || st.linhas.length <= 2) return; st.linhas.splice(Number(b.dataset.rm), 1); draw(); });
+      w.querySelector("#div-add").addEventListener("click", () => { const sm = st.linhas.reduce((a, l) => a + (parseMoney(l.val || "") || 0), 0); st.linhas.push({ desc: "", cat: "", ct: st.linhas[0]?.ct || "", val: abs > sm ? money(abs - sm) : "" }); draw(); });
+      draw();
+      f.addEventListener("submit", async e => {
+        e.preventDefault(); if (!can("editarFinanceiro") || !canWrite()) return;
+        const ls = st.linhas.filter(l => l.desc || l.val);
+        if (ls.length < 2) { toast("Preencha pelo menos 2 lançamentos.", true); return; }
+        const out = [];
+        for (const l of ls) { const v = parseMoney(l.val || ""), c = catAcha(l.cat, tipo);
+          if (!l.desc) { toast("Escreva o que foi cada lançamento.", true); return; }
+          if (!Number.isFinite(v) || v <= 0) { toast(`Valor de "${l.desc}" inválido.`, true); return; }
+          if (!c) { toast(`Escolha a categoria de "${l.desc}" da lista.`, true); return; }
+          out.push({ ...l, v, c }); }
+        const sm = out.reduce((a, l) => a + l.v, 0); if (sm !== abs) { toast(`A soma (${money(sm)}) precisa ser igual ao valor do banco (${money(abs)}).`, true); return; }
+        const tt = cadById(tid); if (!tt || extStatus(tt) !== "pendente") return;
+        const ok = await guard(async () => {
+          const ids = [];
+          for (const l of out) { const vf = tipo === "despesa" && l.ct ? (cadAtivos("fornecedor").concat(cadAtivos("funcionario")).find(c => normTxt(c.nome) === normTxt(l.ct))?.id || "") : "";
+            const r = await saveRec("lancamentos", { tipo, descricao: l.desc, categoria: l.c, centro: "", vinculo: vf, contato: l.ct || "", forma: "", conta: tt.conta, obs: "Conciliado pelo extrato (dividido)" + (tt.arquivo ? " (" + tt.arquivo + ")" : ""), valorCent: l.v, venc: tt.data, pago: true, pagoEm: tt.data, valorPagoCent: l.v, fitid: tt.fitid, grupo: "", parcela: "", recorrente: false }, "Lançou pela conciliação (dividido)"); ids.push(r?.id); }
+          await saveRec("cadastros", { ...cadById(tid), varios: ids.filter(Boolean), naoSug: false, vinc: "" }, "Conciliou dividido em " + out.length);
+        });
+        if (ok) { closeSheet(); toast(`${out.length} lançamentos criados e conciliados.`); render(); }
+      });
+    }
+  };
+}
 function shExtVincular(tid) {
   return {
     title: () => "Conciliar com um lançamento que já existe",
@@ -2757,12 +2806,13 @@ async function extCriar(id, silencioso) {
   const row = document.querySelector(`[data-ext-row="${id}"]`);
   const val = k => row?.querySelector(`[data-ext-f="${k}"]`)?.value ?? t[k] ?? "";
   const cat = val("categoria"), desc = String(val("descricao") || t.memo).trim(), cc = val("centro"), contato = String(val("contato") || "").trim();
-  if (!cat) { if (!silencioso) toast("Escolha a categoria (o que é) antes de conciliar.", true); return false; }
   const tipo = t.valor > 0 ? "receita" : "despesa", abs = Math.abs(t.valor);
+  const catOk = catAcha(cat, tipo);
+  if (!catOk) { if (!silencioso) toast(cat ? `Categoria "${cat}" não existe. Escolha uma da lista (ou cadastre em Financeiro › Cadastros).` : "Escolha a categoria (o que é) antes de conciliar.", true); return false; }
   return guard(async () => {
     const vf = tipo === "despesa" && contato ? (cadAtivos("fornecedor").concat(cadAtivos("funcionario")).find(c => normTxt(c.nome) === normTxt(contato))?.id || "") : "";
-    await saveRec("lancamentos", { tipo, descricao: desc, categoria: cat, centro: cc, vinculo: vf, contato, forma: "", conta: t.conta, obs: "Conciliado pelo extrato" + (t.arquivo ? " (" + t.arquivo + ")" : ""), valorCent: abs, venc: t.data, pago: true, pagoEm: t.data, valorPagoCent: abs, fitid: t.fitid, grupo: "", parcela: "", recorrente: false }, "Lançou pela conciliação do extrato");
-    await saveRec("cadastros", { ...t, descricao: desc, categoria: cat, centro: cc, contato }, "Conciliou");
+    await saveRec("lancamentos", { tipo, descricao: desc, categoria: catOk, centro: cc, vinculo: vf, contato, forma: "", conta: t.conta, obs: "Conciliado pelo extrato" + (t.arquivo ? " (" + t.arquivo + ")" : ""), valorCent: abs, venc: t.data, pago: true, pagoEm: t.data, valorPagoCent: abs, fitid: t.fitid, grupo: "", parcela: "", recorrente: false }, "Lançou pela conciliação do extrato");
+    await saveRec("cadastros", { ...t, descricao: desc, categoria: catOk, centro: cc, contato }, "Conciliou");
     return true;
   }, silencioso ? undefined : (tipo === "receita" ? "Receita lançada e conciliada." : "Despesa lançada e conciliada."));
 }
@@ -2793,9 +2843,9 @@ function finConciliacao(ed) {
     else if (ed) { const sCt = t.contato ? "" : extSugContato(t), ct = t.contato || sCt, sCa = t.categoria ? "" : extSugCat(t, ct), ca = t.categoria || sCa;
       const cb = t.naoSug ? null : extCombo(t); t.combo = cb ? cb.map(x => x.id) : [];
       acao = `${cb ? `<div class="note" style="margin-bottom:8px;display:grid;gap:6px"><span><span class="chip info">Encontrados ${cb.length} lançamentos que somam o valor</span></span><span class="sub">${cb.map(x => esc(x.descricao) + " (" + money(valLanc(x)) + ")").join(" + ")}</span><span><button type="button" class="btn primary" style="min-height:34px;padding:4px 12px" data-act="ext-combo" data-id="${esc(t.id)}">${ic("check")}Conciliar os ${cb.length} juntos</button> <button type="button" class="link" data-act="ext-vinc" data-id="${esc(t.id)}">Escolher quais</button></span></div>` : ""}<div style="display:grid;gap:6px"><span class="chips" style="justify-self:start"><span class="chip warn">Pendente de conciliação</span>${sCt || sCa ? `<span class="chip info">Sugestão do CRM${sCt ? ": " + esc(sCt) : ""}</span>` : ""}</span>
-        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"><select data-ext-f="categoria" data-ext-id="${esc(t.id)}" style="min-height:34px;max-width:230px">${catOpts(tipo, ca)}</select><select data-ext-f="centro" data-ext-id="${esc(t.id)}" style="min-height:34px;max-width:180px">${ccOpts(t.centro)}</select></div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"><input data-ext-f="categoria" data-ext-id="${esc(t.id)}" data-busca list="cats-${tipo}" autocomplete="off" value="${esc(ca)}" placeholder="O que é? Digite para buscar" style="min-height:34px;width:240px"><select data-ext-f="centro" data-ext-id="${esc(t.id)}" style="min-height:34px;max-width:180px">${ccOpts(t.centro)}</select></div>
         <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"><input data-ext-f="descricao" data-ext-id="${esc(t.id)}" value="${esc(t.descricao || t.memo)}" placeholder="Descrição" style="min-height:34px;flex:1;min-width:160px"><input data-ext-f="contato" data-ext-id="${esc(t.id)}" list="ext-contatos" autocomplete="off" value="${esc(ct)}" placeholder="${rec ? "Cliente / quem pagou" : "Fornecedor / quem recebeu"}" style="min-height:34px;flex:1;min-width:140px"></div>
-        <span><button type="button" class="btn primary" style="min-height:34px;padding:4px 12px" data-act="ext-criar" data-id="${esc(t.id)}">${ic("plus")}Lançar novo e conciliar</button> <button type="button" class="link" data-act="ext-vinc" data-id="${esc(t.id)}">Já está lançado? Procurar</button> <button type="button" class="link" data-act="ext-ign" data-id="${esc(t.id)}">Desconsiderar</button></span></div>`; }
+        <span><button type="button" class="btn primary" style="min-height:34px;padding:4px 12px" data-act="ext-criar" data-id="${esc(t.id)}">${ic("plus")}Lançar novo e conciliar</button> <button type="button" class="link" data-act="ext-vinc" data-id="${esc(t.id)}">Já está lançado? Procurar</button> <button type="button" class="link" data-act="ext-div" data-id="${esc(t.id)}">Dividir em vários lançamentos</button> <button type="button" class="link" data-act="ext-ign" data-id="${esc(t.id)}">Desconsiderar</button></span></div>`; }
     else acao = '<span class="chip warn">Pendente de conciliação</span>';
     return `<tr data-ext-row="${esc(t.id)}"><td style="white-space:nowrap">${br(t.data)}</td><td>${esc(t.memo)}<div class="sub">${esc(contaNome(t.conta))}</div></td><td class="r" style="font-weight:700;white-space:nowrap;color:${rec ? "var(--ok)" : "var(--late)"}">${rec ? "+ " : "− "}${money(Math.abs(t.valor))}</td><td>${acao}</td></tr>`; };
   const fbtn = (k, t, n) => `<button type="button" data-act="ext-filtro" data-v="${k}" aria-pressed="${fl === k}">${t}${n != null ? " · " + n : ""}</button>`;
@@ -2804,6 +2854,7 @@ function finConciliacao(ed) {
       <button type="button" class="btn" data-act="ext-pdf">${ic("clip")}Exportar PDF</button>
       <label class="search" for="ext-conta" style="flex:0 1 220px;min-width:160px">Conta<select id="ext-conta" style="border:0;background:none;padding:10px 0;width:100%;color:var(--ink)"><option value="todas">Todas</option>${cs.map(c => `<option value="${esc(c.id)}"${fc === c.id ? " selected" : ""}>${esc(c.nome)}</option>`).join("")}</select></label></div>
     ${ed && fl === "pendente" && (nSug || nPreenchidos) ? `<div class="fbulk">${nSug ? `<button type="button" class="btn primary" data-act="ext-conc-todos">${ic("check")}Conciliar ${pl(nSug, "encontrada", "encontradas")} no CRM</button>` : ""}${nPreenchidos ? `<button type="button" class="btn primary" data-act="ext-criar-todos">${ic("check")}Conciliar ${pl(nPreenchidos, "preenchida", "preenchidas")}</button>` : ""}<span class="sub">O que você preenche fica salvo, mesmo sem conciliar. Valor que já estava previsto no CRM aparece como “Encontrado no CRM”: é só conciliar, sem lançar de novo.</span></div>` : ""}
+    ${ed ? catDatalists() : ""}
     ${ed ? `<datalist id="ext-contatos">${extContatos().map(n => `<option value="${esc(n)}"></option>`).join("")}</datalist>` : ""}
     <section class="card" style="padding:0;overflow:hidden"><div style="overflow-x:auto"><table class="ftab"><thead><tr><th>Data</th><th>Descrição no banco</th><th class="r">Valor</th><th>No CRM</th></tr></thead><tbody>${L.map(row).join("") || `<tr><td colspan="4" style="text-align:center;padding:28px" class="muted">${fl === "pendente" ? "Nenhuma movimentação pendente de conciliação. Tudo em dia!" : "Nada aqui."}</td></tr>`}</tbody></table></div></section>`;
 }
@@ -2947,7 +2998,7 @@ function shLanc(tipo, id, preset = {}) {
       ${fld("Descrição *", "descricao", r.descricao, `required maxlength="120" placeholder="${rec ? "Ex.: Locação de painel para evento" : "Ex.: Compra de módulos P3"}"`, "wide")}
       ${fld(id ? "Valor (R$) *" : "Valor total (R$) *", "valor", r.valorCent ? fmtInput(r.valorCent) : "", 'required inputmode="decimal" placeholder="0,00"')}
       ${fld("Vencimento *", "venc", r.venc, 'type="date" required')}
-      ${sel("Categoria", "categoria", [["", "Escolha a categoria"], ...[...new Set([...cats, ...(r.categoria ? [r.categoria] : [])])].map(c => [c, c])], r.categoria || "")}
+      ${fld("Categoria (digite para buscar)", "categoria", r.categoria || "", `list="cats-${rec ? "receita" : "despesa"}" data-busca autocomplete="off" placeholder="Ex.: pró-labore, combustível"`)}${catDatalists()}
       ${rec ? "" : vincSel(r.vinculo)}
       ${can("pedidos") ? sel(rec ? "Pedido / locação (opcional)" : "Custo de qual pedido / locação? (opcional)", "pedido", [["", "Nenhum"], ...pedsLig.map(p => [p.id, `Nº ${p.numero} · ${cliName(p.cliente)}${temLoc(p) ? " · locação" : ""}`])], r.pedido || "", "", "wide") : ""}
       ${sel("Centro de custo", "centro", [["", centros().length ? "Nenhum" : "Nenhum (cadastre em Cadastros)"], ...centros().map(c => [c.id, c.nome]), ...(r.centro && !centros().some(c => c.id === r.centro) && centroNome(r.centro) ? [[r.centro, centroNome(r.centro)]] : [])], r.centro || "")}
@@ -2967,6 +3018,7 @@ function shLanc(tipo, id, preset = {}) {
       f.addEventListener("submit", async e => {
         e.preventDefault();
         const v = formVals(f), val = parseMoney(v.valor);
+        if (v.categoria) { const ck = catAcha(v.categoria, t); if (!ck) { toast(`Categoria "${v.categoria}" não existe. Escolha uma da lista.`, true); f.elements.categoria.focus(); return; } v.categoria = ck; }
         if (!v.descricao) { toast("Escreva a descrição.", true); return; }
         if (!Number.isFinite(val) || val <= 0) { toast("Informe o valor, por exemplo 1.500,00.", true); return; }
         if (!isoOk(v.venc)) { toast("Informe o vencimento.", true); return; }
@@ -5317,6 +5369,7 @@ document.addEventListener("click", async e => {
     case "ext-pdf": concPdf(el); break;
     case "extrato-pdf": extratoPdf(el); break;
     case "ext-conc": if (await extConciliarSug(id)) render(); break;
+    case "ext-div": if (cadById(id) && can("editarFinanceiro") && canWrite()) openSheet(shExtDividir(id)); break;
     case "ext-vinc": if (cadById(id)) { const t0 = cadById(id); if (!t0.combo) { const cb = extCombo(t0); t0.combo = cb ? cb.map(x => x.id) : []; } openSheet(shExtVincular(id)); } break;
     case "ext-combo": { const t0 = cadById(id), cb = t0 && extCombo(t0); if (cb && await ask(`Conciliar ${money(Math.abs(t0.valor))} do extrato com ${cb.length} lançamentos: ${cb.map(x => x.descricao + " (" + money(valLanc(x)) + ")").join(", ")}?`, "Conciliar")) { if (await extConciliarVarios(id, cb.map(x => x.id))) { toast(`${cb.length} lançamentos conciliados com um pagamento só.`); render(); } } break; }
     case "ext-multi-ok": { const ids = [...document.querySelectorAll(".multi-ck:checked")].map(c => c.value); if (ids.length >= 2 && await extConciliarVarios(id, ids)) { closeSheet(); toast(`${ids.length} lançamentos conciliados com um pagamento só.`); render(); } break; }
