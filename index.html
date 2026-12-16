@@ -3405,7 +3405,7 @@ const horaDe = iso => { const d = new Date(iso); return isNaN(d) ? "" : new Intl
 const diaDe = iso => { const d = new Date(iso); return isNaN(d) ? "" : new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Sao_Paulo" }).format(d); };
 async function geoSave(extra = {}) {
   const me = memberOf(S.uid), p = GEO.last;
-  const rec = { id: "loc-" + S.uid, tipo: "localizacao", uid: S.uid, nome: me?.nome || window.claude?.email || "Funcionário", papel: role(), estado: GEO.estado || "aguardando", em: new Date().toISOString(), ...(p ? { lat: p.lat, lng: p.lng, acc: p.acc, posEm: p.em } : {}), ...extra };
+  const rec = { id: "loc-" + S.uid, tipo: "localizacao", uid: S.uid, email: String(S.user?.email || "").toLowerCase(), nome: me?.nome || S.user?.email || "Funcionário", papel: role(), estado: GEO.estado || "aguardando", em: new Date().toISOString(), ...(p ? { lat: p.lat, lng: p.lng, acc: p.acc, posEm: p.em } : {}), ...extra };
   GEO.sent = Date.now(); GEO.sentPos = p;
   try { await putRec("cadastros", rec); } catch {}
 }
@@ -3435,8 +3435,17 @@ function geoBanner() {
   return `<p class="tip" style="margin:0 0 10px">${ic("pin").replace("<svg ", '<svg style="width:13px;height:13px;vertical-align:-2px" ')} ${GEO.estado === "ativo" ? "Sua localização está sendo compartilhada com a empresa enquanto o CRM está aberto." : "O CRM vai pedir sua localização: ela é compartilhada com a empresa enquanto o CRM está aberto, no horário de trabalho."}</p>`;
 }
 /* ----- visão do administrador ----- */
-const eqLocs = () => S.data.cadastros.filter(c => c.tipo === "localizacao").sort((a, b) => String(a.nome).localeCompare(String(b.nome), "pt-BR"));
+/* nome de cada pessoa = o nome cadastrado no acesso (o master controla); quem tem acesso aparece mesmo sem localização */
+const eqEmailDe = l => String(l.email || S.members.find(m => m.id === l.uid)?.email || "").toLowerCase();
+const eqLocs = () => {
+  const L = S.data.cadastros.filter(c => c.tipo === "localizacao").map(l => { const em = eqEmailDe(l); return { ...l, email: em, nome: S.acessos[em]?.nome || l.nome || em || "Sem nome" }; });
+  const tem = new Set(L.map(l => l.email).filter(Boolean));
+  if (S.owner) Object.entries(S.acessos || {}).forEach(([em, a]) => { em = em.toLowerCase(); if (tem.has(em)) return; const m = S.members.find(x => String(x.email || "").toLowerCase() === em); L.push({ id: "acc-" + em, tipo: "localizacao", uid: m?.id || "", email: em, nome: a.nome || em, estado: m ? "semloc" : "nunca", em: null }); });
+  return L.sort((a, b) => String(a.nome).localeCompare(String(b.nome), "pt-BR"));
+};
 function eqStatus(l) {
+  if (l.estado === "nunca") return { on: false, alerta: false, cls: "warn", txt: "Nunca entrou no CRM" };
+  if (l.estado === "semloc" || !l.em) return { on: false, alerta: false, cls: "warn", txt: "Entrou, mas ainda não enviou a localização" };
   const min = Math.max(0, Math.round((Date.now() - Date.parse(l.em)) / 60000));
   const desde = diaDe(l.em) === today() ? "às " + horaDe(l.em) : "em " + br(diaDe(l.em)) + " " + horaDe(l.em);
   if (l.estado === "negado") return { on: false, alerta: true, cls: "late", txt: "Bloqueou a localização " + desde };
@@ -3471,7 +3480,7 @@ function viewEquipe() {
     const d = alvo && l.lat != null ? distM(l, agGeo(alvo)) : null;
     const cheg = hoje.flatMap(a => (a.chegadas || []).filter(c => c.uid === l.uid).map(c => ({ ...c, a })));
     return `<div class="row" style="cursor:default"><span class="avatar">${esc(initials(l.nome))}</span><span class="row-main"><strong>${esc(l.nome)}</strong>
-      <span class="sub">${hoje.length ? "Hoje: " + hoje.map(a => esc((a.hora || "") + " " + (a.tipo || "") + " · " + cliName(a.cliente))).join(" | ") : "Sem atendimento hoje na agenda"}</span>
+      <span class="sub">${l.email ? esc(l.email) + " · " : ""}${hoje.length ? "Hoje: " + hoje.map(a => esc((a.hora || "") + " " + (a.tipo || "") + " · " + cliName(a.cliente))).join(" | ") : "Sem atendimento hoje na agenda"}</span>
       ${cheg.length ? `<span class="sub">Chegada: ${cheg.map(c => `${esc(String(c.em).slice(11, 16))}${c.dist != null ? " (a " + fmtDist(c.dist) + ")" : ""}`).join(", ")}</span>` : ""}
       <span class="chips"><span class="chip ${st.cls}">${esc(st.txt)}</span>${d != null ? `<span class="chip ${d <= 500 ? "ok" : "late"}">${d <= 500 ? "No local do atendimento" : "A " + fmtDist(d) + " do atendimento"}</span>` : ""}${l.acc && st.on ? `<span class="chip">precisão ${fmtDist(l.acc)}</span>` : ""}</span></span>
       ${l.lat != null ? `<a class="btn" href="https://www.google.com/maps?q=${l.lat},${l.lng}" target="_blank" rel="noopener">${ic("pin")}Mapa</a>` : ""}</div>`;
