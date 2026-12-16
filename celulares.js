@@ -111,7 +111,7 @@ function celMapa() {
     resumo = h.pts.length ? `<p class="tip">${h.pts.length} posições, das ${esc(horaDe(h.pts[0].capturada_em))} às ${esc(horaDe(h.pts[h.pts.length - 1].capturada_em))}, cerca de ${esc(fmtDist(km))} percorridos.</p>` : `<p class="tip">Nenhuma posição nesse dia.</p>`;
   }
   const trajeto = sel ? `<section class="card"><div class="sec-h"><h2>Trajeto: ${esc(sel.nome)}</h2><button type="button" class="link" data-act="cel-trajeto-fechar">Fechar</button></div>
-    <div class="toolbar"><label>Dia <input type="date" id="cel-dia" value="${esc(CEL.dia)}" max="${esc(celHoje())}"></label></div>${resumo}
+    <div class="form cel-form"><label>Dia<input type="date" id="cel-dia" value="${esc(CEL.dia)}" max="${esc(celHoje())}"></label></div>${resumo}
     <p class="muted" style="font-size:12px">Cada trajeto aberto fica registrado.</p></section>` : "";
   return `<section class="card"><div class="sec-h"><h2>Celulares no mapa</h2><span class="sub">${vivos} de ${ap.length} enviando agora</span></div>
     <div id="cel-mapa-slot" style="height:440px;border-radius:12px;overflow:hidden;background:var(--surface-2,#eef1f5)"></div>
@@ -123,8 +123,8 @@ function celMapa() {
 
 function celLista() {
   const form = `<section class="card"><h2>Cadastrar celular</h2>
-    <div class="toolbar"><label>Nome <input id="cel-novo-nome" maxlength="40" placeholder="Ex.: Celular 3"></label><label>Com quem está <input id="cel-novo-resp" maxlength="60" placeholder="Ex.: Ana (técnica)"></label>
-    <button type="button" class="btn primary" data-act="cel-novo"${CEL.salvando ? " disabled" : ""}>${ic("plus")}Cadastrar e gerar código</button></div>
+    <div class="form cel-form"><label>Nome do celular<input id="cel-novo-nome" maxlength="40" placeholder="Ex.: Celular 3"></label><label>Com quem está<input id="cel-novo-resp" maxlength="60" placeholder="Ex.: Ana (técnica)"></label></div>
+    <div class="toolbar" style="margin-top:12px"><button type="button" class="btn primary" data-act="cel-novo"${CEL.salvando ? " disabled" : ""}>${ic("plus")}Cadastrar e gerar código</button></div>
     <p class="tip">Instale o app no celular, abra e digite o código. O funcionário lê o aviso, aceita e libera a localização uma vez só.</p></section>`;
   const itens = CEL.aparelhos.map(a => {
     const st = celStatus(a), cod = CEL.codigo && CEL.codigo.id === a.id ? CEL.codigo : null;
@@ -132,7 +132,7 @@ function celLista() {
     const app = [a.modelo, a.versao_app ? "app " + a.versao_app : ""].filter(Boolean).join(" · ");
     return `<section class="card"><div class="sec-h"><h2>${esc(a.nome)}</h2><span class="chip ${st.cls}">${esc(st.txt)}</span></div>
       ${app ? `<p class="sub">${esc(app)}</p>` : ""}
-      <div class="toolbar"><label>Com quem está <input id="cel-resp-${esc(a.id)}" value="${esc(a.responsavel || "")}" maxlength="60"></label><button type="button" class="btn" data-act="cel-resp" data-id="${esc(a.id)}">Salvar</button></div>
+      <div class="cel-linha"><label>Com quem está<input id="cel-resp-${esc(a.id)}" value="${esc(a.responsavel || "")}" maxlength="60"></label><button type="button" class="btn" data-act="cel-resp" data-id="${esc(a.id)}">Salvar</button></div>
       ${cod ? `<div class="banner" style="margin:10px 0"><p>Código para o app: <strong style="font-size:26px;letter-spacing:3px;font-family:ui-monospace,monospace">${esc(celCod(cod.cod))}</strong></p><p class="tip" style="margin:0">Vale por 24 horas e serve uma vez só. Ele não aparece de novo depois que você sair desta tela.</p></div>` : ""}
       ${a.consentimento !== "pendente" || a.aceito_em ? `<p class="tip">${a.aceito_em ? `Aviso aceito por ${esc(a.aceito_por)} em ${esc(celHora(a.aceito_em))} (versão ${esc(a.aviso_versao_aceita)}).` : ""}</p>` : ""}
       ${hist.length ? `<details><summary class="muted">Histórico do consentimento</summary><ul>${hist.map(k => `<li>${esc(celHora(k.em))}: ${k.acao === "aceitou" ? "aceitou" : "retirou"}${k.nome ? " (" + esc(k.nome) + ")" : ""}, aviso versão ${esc(k.aviso_versao)}</li>`).join("")}</ul></details>` : ""}
@@ -148,13 +148,15 @@ function celRegras() {
   const c = CEL.config;
   if (!c) return `<section class="card"><p class="muted">Configuração não encontrada. Rode o supabase-localizacao.sql de novo.</p></section>`;
   return `<section class="card"><h2>Quando o app envia a localização</h2>
-    <fieldset class="toolbar" style="border:0;padding:0"><legend class="sub">Dias de trabalho</legend>${CEL_DIAS.map(([n, t]) => `<label style="display:inline-flex;gap:4px;align-items:center"><input type="checkbox" class="cel-dia" value="${n}"${(c.dias || []).includes(n) ? " checked" : ""}>${t}</label>`).join("")}</fieldset>
-    <div class="toolbar"><label>Das <input type="time" id="cel-ini" value="${esc(String(c.hora_inicio).slice(0, 5))}"></label><label>Às <input type="time" id="cel-fim" value="${esc(String(c.hora_fim).slice(0, 5))}"></label>
-    <label>A cada <select id="cel-int">${[1, 2, 5, 10, 15, 30].map(m => `<option value="${m}"${c.intervalo_min === m ? " selected" : ""}>${m} min</option>`).join("")}</select></label>
-    <label>Guardar por <select id="cel-ret">${[30, 60, 90, 180, 365].map(d => `<option value="${d}"${c.retencao_dias === d ? " selected" : ""}>${d} dias</option>`).join("")}</select></label></div>
-    <h3>Aviso que o funcionário lê e aceita no app</h3>
-    <textarea id="cel-aviso" rows="12" style="width:100%">${esc(c.aviso_texto)}</textarea>
-    <p class="tip">{dias}, {inicio}, {fim}, {intervalo} e {retencao} são trocados pelos valores acima. Versão atual do aviso: ${esc(c.aviso_versao)}.</p>
+    <div class="form cel-form">
+    <fieldset class="wide"><legend>Dias de trabalho</legend><div class="radios cel-dias">${CEL_DIAS.map(([n, t]) => `<label><input type="checkbox" class="cel-dia" value="${n}"${(c.dias || []).includes(n) ? " checked" : ""}>${t}</label>`).join("")}</div></fieldset>
+    <label>Começa às<input type="time" id="cel-ini" value="${esc(String(c.hora_inicio).slice(0, 5))}"></label>
+    <label>Termina às<input type="time" id="cel-fim" value="${esc(String(c.hora_fim).slice(0, 5))}"></label>
+    <label>Envia a posição a cada<select id="cel-int">${[1, 2, 5, 10, 15, 30].map(m => `<option value="${m}"${c.intervalo_min === m ? " selected" : ""}>${m} min</option>`).join("")}</select></label>
+    <label>Guarda as posições por<select id="cel-ret">${[30, 60, 90, 180, 365].map(d => `<option value="${d}"${c.retencao_dias === d ? " selected" : ""}>${d} dias</option>`).join("")}</select></label>
+    <label class="wide">Aviso que o funcionário lê e aceita no app<textarea id="cel-aviso" rows="12">${esc(c.aviso_texto)}</textarea></label>
+    </div>
+    <p class="tip" style="margin-top:10px">{dias}, {inicio}, {fim}, {intervalo} e {retencao} são trocados pelos valores acima. Versão atual do aviso: ${esc(c.aviso_versao)}.</p>
     <p class="tip">Ao salvar uma mudança, cada celular mostra o aviso de novo e só volta a enviar depois que o funcionário aceitar.</p>
     <button type="button" class="btn primary" data-act="cel-regras"${CEL.salvando ? " disabled" : ""}>Salvar</button></section>`;
 }
@@ -271,4 +273,10 @@ new MutationObserver(() => { if (S.route === "celulares" && document.getElementB
 (window.VL_READY || Promise.resolve()).then(() => { if (celDono()) celCarregar().then(celTempoReal).catch(() => {}); });
 
 /* cores das situações */
-(() => { const st = document.createElement("style"); st.textContent = `.chip.ok{--tone:var(--ok)}.chip.warn{--tone:var(--warn)}.chip.late{--tone:var(--late)}`; document.head.appendChild(st); })();
+(() => { const st = document.createElement("style"); st.textContent = `.chip.ok{--tone:var(--ok)}.chip.warn{--tone:var(--warn)}.chip.late{--tone:var(--late)}
+.cel-form{margin:4px 0 0}.cel-form textarea{min-height:240px;line-height:1.5}
+.cel-dias label{flex:1 1 64px;min-width:64px}
+.cel-linha{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:10px 0}
+.cel-linha label{flex:1 1 220px;display:grid;gap:6px;font-size:13px;font-weight:600;color:var(--muted)}
+.cel-linha input{width:100%;min-width:0;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:10px 11px;color:var(--ink);min-height:44px;font-weight:500}
+@media(max-width:640px){.cel-form{grid-template-columns:1fr}}`; document.head.appendChild(st); })();
