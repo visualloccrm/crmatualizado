@@ -15,7 +15,7 @@ const waDono = () => !!S.owner && S.mode === "cloud";
 const waLinha = id => WA.linhas.find(l => l.phone_number_id === id);
 // número que continua no app do celular (coexistência): o CRM só mostra, não envia
 const waSoLeitura = id => waLinha(id)?.modo === "coexistencia";
-const WA_WEBHOOK = (window.VL_CONFIG?.supabaseUrl || "").replace(/\/+$/, "") + "/functions/v1/whatsapp-telnyx";
+const WA_WEBHOOK = (window.VL_CONFIG?.supabaseUrl || "").replace(/\/+$/, "") + "/functions/v1/whatsapp-cosend";
 const waNomeLinha = id => { const l = waLinha(id); return l ? (l.apelido || l.numero_exibicao || id) : id; };
 const waPodeResponder = linha => !waSoLeitura(linha) && (waDono() || WA.perms.some(p => p.linha_id === linha && p.email === (window.claude?.email || "").toLowerCase() && p.nivel === "responde"));
 const waHora = iso => { if (!iso) return ""; const d = new Date(iso); return d.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); };
@@ -85,11 +85,11 @@ function waConectar() {
     <p class="tip">O WhatsApp Business continua no celular. O CRM só mostra as conversas, sem enviar nada.</p>
     <ol class="wa-passos">
       <li>Avise por escrito quem usa o número: as conversas ficam registradas, inclusive as apagadas.</li>
-      <li>Na Telnyx, abra <strong>Keys &amp; Credentials › Public Key</strong> e salve a chave no Supabase como <code>TELNYX_PUBLIC_KEY</code>.</li>
-      <li>Crie um Messaging Profile e cole este endereço como webhook:<br><code class="wa-url">${esc(WA_WEBHOOK)}</code> <button type="button" class="btn" data-act="wa-copiar-url">Copiar</button></li>
-      <li>Em <strong>WhatsApp Messaging › Add Account</strong>, marque <strong>Enable WhatsApp Business App coexistence</strong> e confirme pelo celular. Depois, associe o número ao Messaging Profile.</li>
+      <li>Na Cosend, clique em <strong>Conectar o WhatsApp</strong>, escolha o número que está no app WhatsApp Business e confirme pelo celular.</li>
+      <li>No número conectado, abra a aba de desenvolvedor, mantenha a entrega em modo <strong>armazenado (Stored)</strong> e cole este endereço como webhook:<br><code class="wa-url">${esc(WA_WEBHOOK)}</code> <button type="button" class="btn" data-act="wa-copiar-url">Copiar</button></li>
+      <li>Copie o segredo de assinatura que aparece ali e salve no Supabase como <code>COSEND_WEBHOOK_SECRET</code>.</li>
     </ol>
-    <p class="tip">As conversas aparecem aqui a partir da primeira mensagem nova. As antigas não são importadas.</p></section>`;
+    <p class="tip">As conversas aparecem aqui a partir da primeira mensagem nova.</p></section>`;
 }
 
 function waLista() {

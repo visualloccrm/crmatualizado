@@ -44,3 +44,11 @@ A função `supabase/functions/whatsapp-telnyx` recebe as conversas de um númer
 4. Em WhatsApp Messaging › Add Account, marque **Enable WhatsApp Business App coexistence**, conclua pelo celular e associe o número ao profile.
 
 Limites: grupos e conversas antigas não chegam. A Telnyx não documenta o aviso de quando o atendente apaga ou edita pelo app: o texto original fica guardado, mas pode não vir marcado. O mesmo vale para fotos e áudios, que podem aparecer como "não baixado".
+
+## Opção em uso: Cosend (grátis, só leitura)
+
+Substitui a Telnyx, que exige conta paga para o WhatsApp. A função `supabase/functions/whatsapp-cosend` recebe os eventos que a Cosend repassa no formato da Meta, no modo **Stored**.
+
+- Webhook do número: `https://rtwpzypfdatidwfktobh.supabase.co/functions/v1/whatsapp-cosend`
+- Secret no Supabase: `COSEND_WEBHOOK_SECRET` (signing secret do número, na aba Developer da Cosend). Sem ele, a função recusa tudo.
+- Avise por escrito quem usa o número antes de conectar.
