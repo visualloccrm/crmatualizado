@@ -250,9 +250,9 @@ svg { width: 20px; height: 20px; flex: none; }
 .msg-box { width: 100%; font-size: 15px; line-height: 1.5; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); resize: none; overflow-wrap: anywhere; field-sizing: content; }
 .desl { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
 .desl > summary { cursor: pointer; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding: 6px 0; }
-.desl-l { flex-wrap: wrap; }
-.desl-l > div { flex: 1; min-width: 160px; overflow-wrap: anywhere; }
-@media (max-width: 760px) { .desl-l > div { flex: 1 0 calc(100% - 60px); } .desl-l > .btn { flex: 1; min-height: 44px; } }
+.member.desl-l { flex-wrap: wrap; }
+.member.desl-l > div { flex: 1; min-width: 160px; overflow-wrap: anywhere; }
+@media (max-width: 760px) { .member.desl-l > div { flex: 1 0 calc(100% - 60px); } .member.desl-l > .btn { flex: 1; min-height: 44px; } }
 .msg-box + .cbar .cbtn { min-height: 48px; font-size: 15px; }
 @media (max-width: 760px) { .msg-box { font-size: 16px; } }
 .cbtn { flex: 1; min-width: 120px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 12px; border-radius: 11px; border: 1px solid var(--line); background: var(--surface); text-decoration: none; color: var(--ink); font-weight: 600; font-size: 14px; min-height: 44px; }
