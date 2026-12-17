@@ -37,6 +37,17 @@ async function expCarregar(forcar) {
       EXP.lista = l.data || []; EXP.abertos = ab.data || [];
     }
     EXP.erro = ""; EXP.carregado = mes;
+    /* técnico entrou no CRM sem dia aberto: abre o dia sozinho (uma vez por abertura; não reabre se já encerrou hoje) */
+    if (!S.owner && !EXP.meu && !EXP.autoFeito) {
+      EXP.autoFeito = true;
+      const ini = new Date(today() + "T00:00:00-03:00").toISOString();
+      const enc = await sb.from("expedientes").select("id").eq("email", expEmail()).gte("inicio", ini).not("fim", "is", null).limit(1);
+      if (!enc.error && !(enc.data || []).length) {
+        const pos = await expPosicao();
+        const r = await sb.rpc("exp_iniciar", { p_nome: expMeuNome(), p_lat: pos?.lat ?? null, p_lng: pos?.lng ?? null });
+        if (!r.error && r.data) { EXP.meu = r.data; setTimeout(() => toast("Dia de trabalho iniciado. Só encerre no fim do expediente."), 300); }
+      }
+    }
   } catch (e) { EXP.erro = e?.message || "erro"; if (EXP.meu === undefined) EXP.meu = null; }
   EXP.ocupado = false; EXP.ultimo = Date.now();
   if (S.route === "inicio" || S.route === "equipe") scheduleRender();
@@ -58,12 +69,12 @@ function expCardInicio() {
   expCarregar();
   const m = EXP.meu;
   if (!m) return `<section class="card exp-card"><div class="sec-h"><h2>Seu dia de trabalho</h2><span class="chip">Não iniciado</span></div>
-    <p class="tip" style="margin:0 0 12px">Toque em <b>Iniciar dia</b> quando começar a trabalhar. Enquanto o dia estiver aberto, a localização do celular da empresa fica registrada, mesmo com a tela apagada. No fim do expediente, entre aqui e toque em <b>Encerrar dia</b>.</p>
+    <p class="tip" style="margin:0 0 12px">O dia abre sozinho quando você entra no CRM (ou toque em <b>Iniciar dia</b>). Enquanto o dia estiver aberto, a localização do celular da empresa fica registrada, mesmo com a tela apagada. No fim do expediente, entre aqui e toque em <b>Encerrar dia</b>.</p>
     <button type="button" class="btn primary exp-big" data-act="exp-iniciar"${EXP.ocupado ? " disabled" : ""}>${ic("pin")}Iniciar dia</button></section>`;
   const velho = expDia(m.inicio) !== today();
   return `<section class="card exp-card"${velho ? ' style="border-color:var(--late)"' : ""}><div class="sec-h"><h2>Seu dia de trabalho</h2><span class="chip ${velho ? "late" : "ok"}">Dia aberto</span></div>
     <p style="margin:0 0 4px"><b>Começou ${esc(expQuando(m.inicio))}</b> · ${esc(expHoras(expMin(m.inicio)))} trabalhando</p>
-    ${velho ? `<p class="tip" style="margin:0 0 10px;color:var(--late)">Você esqueceu de encerrar o dia anterior. Encerre agora e avise o responsável do horário em que terminou.</p>` : `<p class="tip" style="margin:0 0 10px">Pode fechar o CRM e apagar a tela: o dia continua aberto até você encerrar.</p>`}
+    ${velho ? `<p class="tip" style="margin:0 0 10px;color:var(--late)">Você esqueceu de encerrar o dia anterior. Encerre agora e avise o responsável do horário em que terminou.</p>` : `<p class="tip" style="margin:0 0 10px">Pode minimizar ou fechar o CRM: você continua em expediente (e no mapa da equipe) até tocar em Encerrar dia.</p>`}
     <button type="button" class="btn danger exp-big" data-act="exp-encerrar"${EXP.ocupado ? " disabled" : ""}>Encerrar dia</button></section>`;
 }
 
