@@ -6,7 +6,8 @@
 //   • messages            cliente escreveu, editou ou apagou
 //   • smb_message_echoes  atendente escreveu, editou ou apagou pelo celular
 //   • history             conversas antigas, se forem repassadas
-// Grava cru em wa_eventos e depois nas tabelas da tela WhatsApp. Não cria lead.
+// Grava cru em wa_eventos e depois nas tabelas da tela WhatsApp.
+// Cliente que escreve vira lead "Novo" nos Leads (uma vez a cada 24 h por telefone).
 //
 // Secret: COSEND_WEBHOOK_SECRET (Cosend > número > Developer > signing secret)
 // "Verify JWT" desligado: quem chama é a Cosend, conferida pela assinatura.
@@ -106,6 +107,26 @@ async function tratar(l: Linha, m: J, op: Op) {
   await garantirLinha(l);
   const conversa = await tocar(l, op.cliente, op.nome, quando(m.timestamp), conteudo(m).previa, !op.saida);
   await rest("mensagem", "wa_mensagens?on_conflict=wamid", "POST", registro(l, conversa, m, op.saida, op.saida ? "app" : "cliente"), IGNORA);
+  if (!op.saida) { try { await salvarLead(op.cliente, op.nome, conteudo(m).previa); } catch (e) { console.error("whatsapp-cosend lead", String(e)); } }
+}
+
+// ---------- lead: cliente escreveu → aparece nos Leads como "Novo" ----------
+const agoraSP = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(new Date());
+async function salvarLead(cliente: string, nome: string, mensagem: string) {
+  const d = cliente.replace(/\D/g, ""); if (d.length < 8) return;
+  const telKey = d.slice(-9), agora = agoraSP(), tel = "+" + d;
+  const desde = new Date(Date.now() - 24 * 3600e3).toISOString();
+  const rows = await (await rest("lead?", "docs?select=id,data&col=eq.leads&data->>telKey=eq." + telKey + "&updated_at=gte." + encodeURIComponent(desde) + "&order=updated_at.desc&limit=1")).json();
+  if (rows.length) {
+    const x = rows[0].data ?? {};
+    const novo = { ...x, mensagem: [x.mensagem, mensagem].filter(Boolean).join("\n").slice(0, 3000), log: [...(Array.isArray(x.log) ? x.log : []), { em: agora, por: "", txt: "Nova mensagem no WhatsApp" }].slice(-25) };
+    await rest("lead+", "docs?col=eq.leads&id=eq." + encodeURIComponent(rows[0].id), "PATCH", { data: novo, updated_at: new Date().toISOString() });
+    return;
+  }
+  const id = crypto.randomUUID();
+  const data = { nome: nome || tel, telefone: tel, email: "", telKey, empresa: "", cidade: "", tipo: "WhatsApp", canal: "WhatsApp", formato: "", dataEvento: "", mensagem, comoChegou: "Direto", paginaEntrada: "", paginaEnvio: "", utm: { source: "", medium: "", campaign: "", term: "", content: "" }, referrer: "", gclid: "", variacao: "", etapa: "Novo", etapaEm: agora, criadoEm: agora, criadoPor: "", origemDado: "whatsapp", log: [{ em: agora, por: "", txt: "Chegou pelo WhatsApp" }] };
+  await rest("lead", "docs", "POST", { col: "leads", id, data });
+  await rest("lead-contato", "wa_contatos?wa_id=eq." + encodeURIComponent(cliente), "PATCH", { lead_id: id }).catch(() => {});
 }
 
 async function historico(l: Linha, v: J) {
