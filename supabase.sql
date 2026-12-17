@@ -55,7 +55,7 @@ $$;
 create or replace function public.pode_gravar(c text, i text) returns boolean
 language sql stable security definer set search_path = public as $$
   select public.e_membro() and (
-    c not in ('config', 'convites', 'membros', 'acessos')
+    c not in ('config', 'convites', 'membros', 'acessos', 'desligados')
     or public.e_dono()
     or (c = 'membros' and i = auth.uid()::text)
   );
@@ -67,7 +67,7 @@ drop policy if exists "membros inserem"  on public.docs;
 drop policy if exists "membros alteram"  on public.docs;
 drop policy if exists "membros apagam"   on public.docs;
 
-create policy "membros leem"    on public.docs for select to authenticated using (public.e_membro() and (col <> 'acessos' or public.e_dono()));
+create policy "membros leem"    on public.docs for select to authenticated using (public.e_membro() and (col not in ('acessos', 'desligados') or public.e_dono()));
 create policy "membros inserem" on public.docs for insert to authenticated with check (public.pode_gravar(col, id));
 create policy "membros alteram" on public.docs for update to authenticated using (public.pode_gravar(col, id)) with check (public.pode_gravar(col, id));
 create policy "membros apagam"  on public.docs for delete to authenticated using (public.pode_gravar(col, id));
@@ -127,6 +127,11 @@ begin
   if tg_op = 'DELETE' then
     if old.col <> 'acessos' then return null; end if;
     em := old.id;
+    -- quem sai vai para a lista de Desligados (uma linha por saída, mesmo com e-mail repetido)
+    insert into public.docs (col, id, data) values ('desligados', gen_random_uuid()::text,
+      (old.data - 'login') || jsonb_build_object('email', em,
+        'desligadoEm', to_char(now() at time zone 'America/Sao_Paulo', 'YYYY-MM-DD HH24:MI'),
+        'por', coalesce((select m.data ->> 'nome' from public.docs m where m.col = 'membros' and m.id = auth.uid()::text), '')));
   else
     if new.col <> 'acessos' then return null; end if;
     em := new.id;

@@ -248,6 +248,11 @@ svg { width: 20px; height: 20px; flex: none; }
 /* dentro da grade do painel o textarea encolhe até sumir se não tiver altura mínima */
 .sh-b > textarea { min-height: 160px; }
 .msg-box { width: 100%; font-size: 15px; line-height: 1.5; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); resize: none; overflow-wrap: anywhere; field-sizing: content; }
+.desl { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
+.desl > summary { cursor: pointer; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding: 6px 0; }
+.desl-l { flex-wrap: wrap; }
+.desl-l > div { flex: 1; min-width: 160px; overflow-wrap: anywhere; }
+@media (max-width: 760px) { .desl-l > div { flex: 1 0 calc(100% - 60px); } .desl-l > .btn { flex: 1; min-height: 44px; } }
 .msg-box + .cbar .cbtn { min-height: 48px; font-size: 15px; }
 @media (max-width: 760px) { .msg-box { font-size: 16px; } }
 .cbtn { flex: 1; min-width: 120px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 12px; border-radius: 11px; border: 1px solid var(--line); background: var(--surface); text-decoration: none; color: var(--ink); font-weight: 600; font-size: 14px; min-height: 44px; }
@@ -1104,7 +1109,7 @@ const baseCent = p => p.produtoCent !== undefined ? centOf(p.produtoCent) : Math
 const S = {
   data: { leads: [], clientes: [], agenda: [], pedidos: [], tarefas: [], sugestoes: [], produtos: [], movimentos: [], lancamentos: [], contas: [], cadastros: [] }, lembrados: new Set(), avisoTarefas: false,
   mode: "loading", ready: false, got: new Set(), db: null, user: null, uid: null, owner: false,
-  readOnly: false, role: "admin", viewAs: null, papeis: {}, perms: {}, empresa: {}, convites: {}, acessos: {}, finalizing: new Set(), inviteShown: false, members: [], names: {}, asked: new Set(),
+  readOnly: false, role: "admin", viewAs: null, papeis: {}, perms: {}, empresa: {}, convites: {}, acessos: {}, desligados: [], finalizing: new Set(), inviteShown: false, members: [], names: {}, asked: new Set(),
   localFotos: {}, downloads: null, syncNote: "", localWarn: "",
   route: "inicio", pedidosView: "quadro", stageFilter: "", alertFilter: "", search: "",
   agendaDay: today(), agendaMode: "dia", kindFilter: ""
@@ -1302,6 +1307,7 @@ async function boot() {
   db.doc("config/permissoes").onSnapshot(s => { S.perms = (s.exists && s.data()) || {}; scheduleRender(); }, () => {});
   db.collection("membros").onSnapshot(s => { S.members = s.docs.map(d => ({ ...d.data(), id: d.id })); computeRole(); wantNames(); finalizeInvites(); maybeShowInvite(); scheduleRender(); }, () => {});
   db.collection("convites").onSnapshot(s => { S.convites = Object.fromEntries(s.docs.map(d => [d.id, d.data()])); S.convitesLoaded = true; computeRole(); finalizeInvites(); maybeShowInvite(); scheduleRender(); }, () => { S.convitesLoaded = true; maybeShowInvite(); });
+  if (S.owner) db.collection("desligados").onSnapshot(s => { S.desligados = s.docs.map(d => ({ ...d.data(), id: d.id })); scheduleRender(); }, () => {});
   if (S.owner) db.collection("acessos").onSnapshot(s => { S.acessos = Object.fromEntries(s.docs.map(d => [d.id, d.data()])); scheduleRender(); }, () => {});
   if (S.uid && !S.readOnly) {
     try { const me = db.collection("membros").doc(S.uid); const s = await me.get(); if (!s.exists && !INVITE_HASH) await me.set({ desde: today() }); }
@@ -1394,8 +1400,8 @@ async function chamarAcesso(corpo) {
   return false;
 }
 const senhaCampo = val => `<div class="wide" style="display:flex;gap:8px;align-items:flex-end">${fld("Senha *", "senha", val, 'autocomplete="off" autocapitalize="off" spellcheck="false" minlength="8" maxlength="72" style="width:100%"', "").replace('<label class=""', '<label style="flex:1;min-width:0"')}<button type="button" class="btn" data-act="gen-senha">Gerar outra</button></div>`;
-function shNovoAcesso(em0 = "") {
-  const a0 = S.acessos[em0] || {};
+function shNovoAcesso(em0 = "", base = null) {
+  const a0 = base || S.acessos[em0] || {};
   return {
     form: true,
     title: () => em0 ? "Criar login com senha" : "Novo acesso",
@@ -1485,7 +1491,7 @@ function shAcesso(em) {
         <div class="cbar"><button type="button" class="cbtn" data-act="copy-acc">Copiar mensagem</button><a class="cbtn" href="${esc(wa)}" target="_blank" rel="noopener">${ic("chat")}<span>Enviar no WhatsApp</span></a></div>
         <p class="tip">A pessoa precisa entrar exatamente com este e-mail. Mudar o perfil ou remover o acesso vale na hora.</p>`;
     },
-    foot: () => S.acessos[em] ? saveFoot("Salvar", `<button type="button" class="btn danger" data-act="del-acc" data-id="${esc(em)}">Remover acesso</button>`) : "",
+    foot: () => S.acessos[em] ? saveFoot("Salvar", `<button type="button" class="btn danger" data-act="del-acc" data-id="${esc(em)}">Desligar</button>`) : "",
     mount: w => w.querySelector("#sheet-form")?.addEventListener("submit", async e => {
       e.preventDefault();
       const v = formVals(e.target), cur = S.acessos[em];
@@ -3815,11 +3821,16 @@ function viewMais() {
     : "Modo de teste: os dados ficam só neste navegador.";
   const pend = Object.entries(S.convites).filter(([, c]) => !c.usadoPor).sort((a, b) => String(b[1].criadoEm).localeCompare(String(a[1].criadoEm)));
   const accList = Object.entries(S.acessos).sort((a, b) => (acessoEntrou(a[0]) - acessoEntrou(b[0])) || String(a[1].nome || a[0]).localeCompare(String(b[1].nome || b[0]), "pt-BR"));
+  const desl = [...S.desligados].sort((a, b) => String(b.desligadoEm || "").localeCompare(String(a.desligadoEm || "")));
+  const deslData = v => { const [d, h] = String(v).split(" "); return d.split("-").reverse().join("/") + (h ? " às " + h : ""); };
   const meNm = memberOf(S.uid)?.nome || "Você";
   const members = cloud && S.owner ? `<section class="card"><div class="sec-h"><h2>Acesso ao CRM</h2><button type="button" class="btn primary" data-act="new-inv">${ic("plus")}Criar acesso</button></div>
-      <p class="tip" style="margin:0 0 10px">Só entram no CRM os e-mails desta lista. Você pode criar o login e a senha da pessoa ou liberar a conta que ela já tem. Para tirar alguém, abra o nome e toque em Remover acesso: a pessoa sai na hora.</p>
+      <p class="tip" style="margin:0 0 10px">Só entram no CRM os e-mails desta lista. Você pode criar o login e a senha da pessoa ou liberar a conta que ela já tem. Para tirar alguém, abra o nome e toque em Desligar: a pessoa sai na hora e vai para Desligados.</p>
+      <h3 class="sec" style="margin:16px 0 8px">Ativos · ${accList.length + 1}</h3>
       <div class="member"><span class="avatar">${esc(initials(meNm))}</span><div><strong>${esc(meNm)} (master)</strong><div class="sub">${esc(window.claude?.email || "")}</div></div><span class="chip s1">Administrador</span></div>
-      ${accList.map(([em, a]) => `<button type="button" class="row" data-act="open-acc" data-id="${esc(em)}" style="margin-bottom:6px"><span class="avatar">${esc(initials(a.nome || em))}</span><span class="row-main"><strong>${esc(a.nome || em)}</strong><span class="sub">${esc(em)} · ${esc(ROLE_NAME[a.papel] || "Técnico")}</span><span class="chips">${acessoEntrou(em) ? '<span class="chip ok">Ativo</span>' : `<span class="chip warn">Pendente${a.criadoEm ? " desde " + esc(String(a.criadoEm).slice(0, 10).split("-").reverse().join("/")) : ""}</span>`}</span></span>${ic("chevR")}</button>`).join("") || '<p class="muted">Nenhum e-mail autorizado ainda.</p>'}</section>` : "";
+      ${accList.map(([em, a]) => `<button type="button" class="row" data-act="open-acc" data-id="${esc(em)}" style="margin-bottom:6px"><span class="avatar">${esc(initials(a.nome || em))}</span><span class="row-main"><strong>${esc(a.nome || em)}</strong><span class="sub">${esc(em)} · ${esc(ROLE_NAME[a.papel] || "Técnico")}</span><span class="chips">${acessoEntrou(em) ? '<span class="chip ok">Ativo</span>' : `<span class="chip warn">Pendente${a.criadoEm ? " desde " + esc(String(a.criadoEm).slice(0, 10).split("-").reverse().join("/")) : ""}</span>`}</span></span>${ic("chevR")}</button>`).join("") || '<p class="muted">Nenhum e-mail autorizado ainda.</p>'}
+      <details class="desl"${S.deslAberto ? " open" : ""}><summary data-act="desl-abrir">Desligados · ${desl.length}</summary>
+      ${desl.map(d => { const em = String(d.email || ""), uso = !!S.acessos[em]; return `<div class="member desl-l"><span class="avatar">${esc(initials(d.nome || em))}</span><div><strong>${esc(d.nome || em)}</strong><div class="sub">${esc(em)} · ${esc(ROLE_NAME[d.papel] || "Técnico")}</div><div class="sub">${d.desligadoEm ? "Desligado em " + esc(deslData(d.desligadoEm)) : "Desligado antes deste registro"}${d.por ? " por " + esc(d.por) : ""}</div></div>${uso ? '<span class="chip ok">E-mail em uso de novo</span>' : `<button type="button" class="btn" data-act="desl-novo" data-id="${esc(d.id)}">Criar novo login</button>`}</div>`; }).join("") || '<p class="muted">Ninguém desligado.</p>'}</details></section>` : "";
   const viewAs = (S.owner || !cloud) ? `<section class="card"><h2>Ver o aplicativo como</h2><p class="tip" style="margin:6px 0 10px">Confira o que cada perfil enxerga. Só muda a sua tela.</p>
       <div class="seg wide" role="group" aria-label="Perfil">${Object.entries(ROLE_NAME).map(([k, v]) => `<button type="button" data-act="view-as" data-v="${k}" aria-pressed="${role() === k}">${v}</button>`).join("")}</div></section>` : "";
   const permCard = canEditPerms() ? `<section class="card"><h2>O que cada perfil pode usar</h2>
@@ -5844,12 +5855,14 @@ document.addEventListener("click", async e => {
     case "doc-pdf": pdfDoc(id, el); break;
     case "send-ped": if (ped(id) && can("valores") && canWrite()) { closeDoc(); openSheet(shEnviar(id)); } break;
     case "empresa": if (canEditPerms()) openSheet(shEmpresa()); break;
+    case "desl-abrir": S.deslAberto = !S.deslAberto; break; // lembra se a lista está aberta quando a tela redesenha
+    case "desl-novo": { const d = S.desligados.find(x => x.id === id); if (S.owner && d && !S.acessos[d.email]) openSheet(shNovoAcesso(d.email, d)); break; }
     case "acc-login": if (S.owner && S.acessos[id]) openSheet(shNovoAcesso(id)); break;
     case "acc-senha": if (S.owner && S.acessos[id]) openSheet(shNovaSenha(id)); break;
     case "gen-senha": { const c = document.getElementById("f-senha"); if (c) c.value = gerarSenha(); break; }
     case "new-inv": if (S.owner && S.mode === "cloud") openSheet(shNovoAcesso()); break;
     case "open-acc": if (S.acessos[id]) openSheet(shAcesso(id)); break;
-    case "del-acc": if (S.owner && S.acessos[id] && (await ask(`Remover o acesso de ${S.acessos[id].nome || id}? A pessoa não consegue mais entrar, e o e-mail fica livre para um novo login.`, "Remover acesso", true))) { if (await guard(() => S.db.collection("acessos").doc(id).delete(), "Acesso removido.")) closeAll(); } break;
+    case "del-acc": if (S.owner && S.acessos[id] && (await ask(`Desligar ${S.acessos[id].nome || id}? A pessoa não consegue mais entrar e vai para a lista de Desligados. O e-mail fica livre para um novo login.`, "Desligar", true))) { if (await guard(() => S.db.collection("acessos").doc(id).delete(), "Pessoa desligada.")) closeAll(); } break;
     case "copy-acc": { const t = $("#acc-msg"); try { await navigator.clipboard.writeText(t.value); toast("Mensagem copiada."); } catch { t.select(); toast("Pressione Ctrl+C para copiar."); } break; }
     case "open-inv": if (S.convites[id]) openSheet(shConviteLink(id)); break;
     case "copy-inv": { const inp = $("#inv-link"); try { await navigator.clipboard.writeText(inp.value); toast("Link copiado."); } catch { inp.select(); toast("Pressione Ctrl+C para copiar."); } break; }
