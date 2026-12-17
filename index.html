@@ -2450,11 +2450,12 @@ const CAD = {
 };
 const cadById = id => S.data.cadastros.find(c => c.id === id);
 const cadAtivos = tipo => S.data.cadastros.filter(c => c.tipo === tipo && !c.inativo).sort((a, b) => String(a.nome).localeCompare(String(b.nome), "pt-BR"));
-const catsExtra = () => S.data.cadastros.filter(c => c.tipo === "categoria").map(c => c.nome).sort((a, b) => a.localeCompare(b, "pt-BR"));
-const catsRec = () => CAT_REC.filter(c => c !== "Vendas e locações (pedidos)");
+const catsExtra = () => S.data.cadastros.filter(c => c.tipo === "categoria" && !c.inativo && c.tipoCat !== "receita").map(c => c.nome).sort((a, b) => a.localeCompare(b, "pt-BR"));
+const catsExtraRec = () => S.data.cadastros.filter(c => c.tipo === "categoria" && !c.inativo && c.tipoCat === "receita").map(c => c.nome).sort((a, b) => a.localeCompare(b, "pt-BR"));
+const catsRec = () => [...CAT_REC.filter(c => c !== "Vendas e locações (pedidos)"), ...catsExtraRec().filter(c => !CAT_REC.includes(c))];
 /* palavras do dia a dia que levam à categoria certa */
 const CAT_APELIDO = [[/gasolina|combust|posto|etanol|diesel|pedagio|estacion/, "Combustível e frota"], [/equipamento|painel|led|tv|caixa de som|projetor/, "Compra de equipamentos"], [/material|parafuso|ferragem|cabo/, "Compra de material / fornecedores"], [/diaria|salario|folha|tecnico/, "Folha e diárias"], [/aluguel/, "Aluguel"], [/aliment|refei|almoc|lanche|restaurante|marmita|mercado/, "Alimentação"], [/luz|energia|agua|internet|telefone|celular/, "Água, luz, telefone e internet"], [/imposto|das\b|taxa|darf|iss\b/, "Impostos e taxas"], [/tarifa|ted|doc\b|anuidade/, "Tarifas bancárias"], [/pro.?labore|retirada/, "Pró-labore"], [/comiss/, "Comissões"], [/marketing|anuncio|instagram|google|facebook/, "Marketing"]];
-const catAcha = (v, tipo) => { const n = normTxt(v); if (!n) return ""; const L = tipo === "receita" ? [...CAT_REC] : catsDesp(); return L.find(c => normTxt(c) === n) || L.find(c => normTxt(c).startsWith(n)) || (L.filter(c => normTxt(c).includes(n)).length === 1 ? L.find(c => normTxt(c).includes(n)) : "") || (tipo === "receita" ? "" : (CAT_APELIDO.find(([re, c]) => re.test(n.toLowerCase()) && L.includes(c)) || [])[1] || ""); };
+const catAcha = (v, tipo) => { const n = normTxt(v); if (!n) return ""; const L = tipo === "receita" ? [...CAT_REC, ...catsExtraRec()] : catsDesp(); return L.find(c => normTxt(c) === n) || L.find(c => normTxt(c).startsWith(n)) || (L.filter(c => normTxt(c).includes(n)).length === 1 ? L.find(c => normTxt(c).includes(n)) : "") || (tipo === "receita" ? "" : (CAT_APELIDO.find(([re, c]) => re.test(n.toLowerCase()) && L.includes(c)) || [])[1] || ""); };
 const catDatalists = () => `<datalist id="cats-receita">${catsRec().map(c => `<option value="${esc(c)}"></option>`).join("")}</datalist><datalist id="cats-despesa">${catsDesp().map(c => `<option value="${esc(c)}"></option>`).join("")}</datalist>`;
 const catsDesp = () => [...CAT_DESP.slice(0, -1), ...catsExtra().filter(c => !CAT_DESP.includes(c)), CAT_DESP.at(-1)];
 const cadNome = id => { const c = cadById(id); return c ? `${CAD[c.tipo]?.ic || ""} ${c.nome}`.trim() : ""; };
@@ -2760,7 +2761,7 @@ function extCands(t) {
 function shExtDividir(tid) {
   const t0 = cadById(tid), tipo = t0 && t0.valor > 0 ? "receita" : "despesa";
   const st = { linhas: [{ desc: "", cat: t0?.categoria || "", ct: t0?.contato || extSugContato(t0 || { memo: "" }), val: "", cc: t0?.centro || "" }, { desc: "", cat: "", ct: "", val: "", cc: "" }] };
-  const ccSel = v => `<select data-k="cc" style="grid-column:1/-1"><option value="">Sem centro de custo</option>${centros().map(c => `<option value="${esc(c.id)}"${v === c.id ? " selected" : ""}>${esc(c.nome)}</option>`).join("")}</select>`;
+  const ccSel = v => `<select data-k="cc" style="grid-column:1/-1"><option value="">Sem centro de custo</option>${centros().map(c => `<option value="${esc(c.id)}"${v === c.id ? " selected" : ""}>${esc(c.nome)}</option>`).join("")}<option value="__novo_cc">+ Novo centro de custo…</option></select>`;
   return {
     form: true,
     title: () => "Dividir em vários lançamentos",
@@ -2894,7 +2895,7 @@ async function extSalvarCampo(id, k, v) {
 function shExtClassificar(id) {
   const t = cadById(id), tipo = t && t.valor > 0 ? "receita" : "despesa";
   const ct0 = t ? (t.contato || extSugContato(t)) : "", ca0 = t ? (catAcha(t.categoria, tipo) || catAcha(extSugCat(t, ct0), tipo)) : "";
-  const cats = () => tipo === "receita" ? CAT_REC.filter(c => c !== "Vendas e locações (pedidos)") : catsDesp();
+  const cats = () => tipo === "receita" ? catsRec() : catsDesp();
   return {
     form: true,
     title: () => "O que é essa movimentação?",
@@ -2928,11 +2929,11 @@ function shExtClassificar(id) {
 function extLinhasHtml(t) {
   const L = S.extLinhas[t.id], rec = t.valor > 0, tipo = rec ? "receita" : "despesa", abs = Math.abs(t.valor);
   const sm = L.reduce((a, l) => a + (parseMoney(l.val || "") || 0), 0), dif = abs - sm;
-  const cc = v => `<option value="">Sem centro de custo</option>${centros().map(c => `<option value="${esc(c.id)}"${v === c.id ? " selected" : ""}>${esc(c.nome)}</option>`).join("")}`;
+  const cc = v => `<option value="">Sem centro de custo</option>${centros().map(c => `<option value="${esc(c.id)}"${v === c.id ? " selected" : ""}>${esc(c.nome)}</option>`).join("")}<option value="__novo_cc">+ Novo centro de custo…</option>`;
   return `<div class="el-box" style="display:grid;gap:8px"><span class="chips"><span class="chip warn">Pendente</span><span class="chip info">${L.length} lançamentos neste valor</span></span>
     ${L.map((l, i) => `<div class="el-lin" style="display:grid;grid-template-columns:minmax(150px,1.3fr) minmax(130px,1fr) 110px 34px;gap:6px;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2)">
       <input data-el="${esc(t.id)}" data-i="${i}" data-k="desc" value="${esc(l.desc)}" placeholder="O que foi (ex.: Gasolina)" style="min-height:34px">
-      <select data-el="${esc(t.id)}" data-i="${i}" data-k="cat" style="min-height:34px" aria-label="Categoria"><option value="">Categoria (o que é)</option>${(tipo === "receita" ? CAT_REC.filter(c => c !== "Vendas e locações (pedidos)") : catsDesp()).map(c => `<option value="${esc(c)}"${catAcha(l.cat, tipo) === c ? " selected" : ""}>${esc(c)}</option>`).join("")}</select>
+      <select data-el="${esc(t.id)}" data-i="${i}" data-k="cat" data-tipo="${tipo}" style="min-height:34px" aria-label="Categoria / descrição"><option value="">Categoria / descrição</option>${(tipo === "receita" ? catsRec() : catsDesp()).map(c => `<option value="${esc(c)}"${catAcha(l.cat, tipo) === c ? " selected" : ""}>${esc(c)}</option>`).join("")}<option value="__nova_cat">+ Nova categoria / descrição…</option></select>
       <input data-el="${esc(t.id)}" data-i="${i}" data-k="val" data-money inputmode="decimal" value="${esc(l.val)}" placeholder="R$ 0,00" style="min-height:34px;text-align:right">
       <button type="button" class="icon-btn" data-act="el-rm" data-id="${esc(t.id)}" data-i="${i}" aria-label="Remover lançamento" ${L.length <= 2 ? "disabled" : ""}>${ic("x")}</button>
       <select data-el="${esc(t.id)}" data-i="${i}" data-k="cc" style="min-height:34px">${cc(l.cc)}</select>
@@ -2981,8 +2982,8 @@ function finConciliacao(ed) {
   if (!T.length && fc === "todas") return head;
   const sug = extSugestoes();
   const L = T.filter(t => fl === "todos" || st(t) === fl).sort((a, b) => fl === "pendente" ? a.data.localeCompare(b.data) : b.data.localeCompare(a.data));
-  const catOpts = (tipo, cur) => `<option value="">O que é? (categoria)</option>` + (tipo === "receita" ? CAT_REC.filter(c => c !== "Vendas e locações (pedidos)") : catsDesp()).map(c => `<option value="${esc(c)}"${cur === c ? " selected" : ""}>${esc(c)}</option>`).join("");
-  const ccOpts = cur => `<option value="">Sem centro de custo</option>${centros().map(c => `<option value="${esc(c.id)}"${cur === c.id ? " selected" : ""}>${esc(c.nome)}</option>`).join("")}`;
+  const catOpts = (tipo, cur) => `<option value="">O que é? (categoria / descrição)</option>` + (tipo === "receita" ? catsRec() : catsDesp()).map(c => `<option value="${esc(c)}"${cur === c ? " selected" : ""}>${esc(c)}</option>`).join("") + `<option value="__nova_cat">+ Nova categoria / descrição…</option>`;
+  const ccOpts = cur => `<option value="">Sem centro de custo</option>${centros().map(c => `<option value="${esc(c.id)}"${cur === c.id ? " selected" : ""}>${esc(c.nome)}</option>`).join("")}<option value="__novo_cc">+ Novo centro de custo…</option>`;
   const nPreenchidos = T.filter(t => st(t) === "pendente" && !sug.get(t.id) && t.categoria).length, nSug = T.filter(t => st(t) === "pendente" && sug.get(t.id)).length;
   const row = t => { const rec = t.valor > 0, tipo = rec ? "receita" : "despesa", s = st(t), x = sug.get(t.id), lx = s === "conciliado" ? lancByFitid(t.fitid) : null;
     let acao;
@@ -2993,7 +2994,7 @@ function finConciliacao(ed) {
     else if (ed) { const sCt = t.contato ? "" : extSugContato(t), ct = t.contato || sCt, sCa = t.categoria ? "" : extSugCat(t, ct), ca = t.categoria || sCa;
       const cb = t.naoSug ? null : extCombo(t); t.combo = cb ? cb.map(x => x.id) : [];
       acao = `${cb ? `<div class="note" style="margin-bottom:8px;display:grid;gap:6px"><span><span class="chip info">Encontrados ${cb.length} lançamentos que somam o valor</span></span><span class="sub">${cb.map(x => esc(x.descricao) + " (" + money(valLanc(x)) + ")").join(" + ")}</span><span><button type="button" class="btn primary" style="min-height:34px;padding:4px 12px" data-act="ext-combo" data-id="${esc(t.id)}">${ic("check")}Conciliar os ${cb.length} juntos</button> <button type="button" class="link" data-act="ext-vinc" data-id="${esc(t.id)}">Escolher quais</button></span></div>` : ""}<div style="display:grid;gap:6px"><span class="chips" style="justify-self:start"><span class="chip warn">Pendente de conciliação</span>${sCt || sCa ? `<span class="chip info">Sugestão do CRM${sCt ? ": " + esc(sCt) : ""}</span>` : ""}</span>
-        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"><select data-ext-f="categoria" data-ext-id="${esc(t.id)}" style="min-height:34px;width:240px" aria-label="Categoria (o que é)">${catOpts(tipo, catAcha(ca, tipo))}</select>${sCa ? `<span class="sub" style="width:100%">Categoria sugerida pelo histórico. Se não for, troque na lista.</span>` : ""}<select data-ext-f="centro" data-ext-id="${esc(t.id)}" style="min-height:34px;max-width:180px">${ccOpts(t.centro)}</select></div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"><select data-ext-f="categoria" data-ext-id="${esc(t.id)}" data-tipo="${tipo}" style="min-height:34px;width:240px" aria-label="Categoria / descrição">${catOpts(tipo, catAcha(ca, tipo))}</select>${sCa ? `<span class="sub" style="width:100%">Categoria sugerida pelo histórico. Se não for, troque na lista.</span>` : ""}<select data-ext-f="centro" data-ext-id="${esc(t.id)}" style="min-height:34px;max-width:180px">${ccOpts(t.centro)}</select></div>
         <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"><input data-ext-f="descricao" data-ext-id="${esc(t.id)}" value="${esc(t.descricao || t.memo)}" placeholder="Descrição" style="min-height:34px;flex:1;min-width:160px"><input data-ext-f="contato" data-ext-id="${esc(t.id)}" list="ext-contatos" autocomplete="off" value="${esc(ct)}" placeholder="${rec ? "Cliente / quem pagou" : "Fornecedor / quem recebeu"}" style="min-height:34px;flex:1;min-width:140px"></div>
         <span><button type="button" class="btn" style="min-height:34px;padding:4px 12px" data-act="ext-classif" data-id="${esc(t.id)}">${ic("list")}Classificar…</button> <button type="button" class="btn primary" style="min-height:34px;padding:4px 12px" data-act="ext-criar" data-id="${esc(t.id)}">${ic("plus")}Lançar novo e conciliar</button> <button type="button" class="btn" style="min-height:34px;padding:4px 12px" data-act="el-ini" data-id="${esc(t.id)}">${ic("plus")}Mais de um lançamento</button> <button type="button" class="link" data-act="ext-vinc" data-id="${esc(t.id)}">Já está lançado? Procurar</button> <button type="button" class="link" data-act="ext-ign" data-id="${esc(t.id)}">Desconsiderar</button></span></div>`; }
     else acao = '<span class="chip warn">Pendente de conciliação</span>';
@@ -3140,7 +3141,7 @@ function shLanc(tipo, id, preset = {}) {
   const r = id ? S.data.lancamentos.find(x => x.id === id) : { tipo, venc: today(), conta: contaPadrao(), categoria: preset.categoria || (preset.vinculo && cadById(preset.vinculo) ? CAD[cadById(preset.vinculo).tipo]?.cat || "" : ""), vinculo: preset.vinculo || "", pedido: preset.pedido || "", descricao: preset.descricao || "" };
   const pedsLig = S.data.pedidos.filter(p => (fechado(p) && !finalizado(p)) || p.id === r.pedido || (fechado(p) && String(p.concluidoEm || p.dia || "") >= addDays(today(), -120))).sort((a, b) => String(b.dia || "").localeCompare(String(a.dia || "")));
   const t = r.tipo || tipo, rec = t === "receita";
-  const cats = rec ? CAT_REC.filter(c => c !== "Vendas e locações (pedidos)") : catsDesp();
+  const cats = rec ? catsRec() : catsDesp();
   const contatos = [...new Set(S.data.lancamentos.filter(x => x.tipo === t).map(x => x.contato).filter(Boolean).concat(rec ? S.data.clientes.map(c => c.nome) : []))].sort();
   return {
     form: true,
@@ -3152,7 +3153,7 @@ function shLanc(tipo, id, preset = {}) {
       ${fld("Categoria (digite para buscar)", "categoria", r.categoria || "", `list="cats-${rec ? "receita" : "despesa"}" data-busca autocomplete="off" placeholder="Ex.: pró-labore, combustível"`)}${catDatalists()}
       ${rec ? "" : vincSel(r.vinculo)}
       ${can("pedidos") ? sel(rec ? "Pedido / locação (opcional)" : "Custo de qual pedido / locação? (opcional)", "pedido", [["", "Nenhum"], ...pedsLig.map(p => [p.id, `Nº ${p.numero} · ${cliName(p.cliente)}${temLoc(p) ? " · locação" : ""}`])], r.pedido || "", "", "wide") : ""}
-      ${sel("Centro de custo", "centro", [["", centros().length ? "Nenhum" : "Nenhum (cadastre em Cadastros)"], ...centros().map(c => [c.id, c.nome]), ...(r.centro && !centros().some(c => c.id === r.centro) && centroNome(r.centro) ? [[r.centro, centroNome(r.centro)]] : [])], r.centro || "")}
+      ${sel("Centro de custo", "centro", [["", centros().length ? "Nenhum" : "Nenhum (cadastre em Cadastros)"], ...centros().map(c => [c.id, c.nome]), ...(r.centro && !centros().some(c => c.id === r.centro) && centroNome(r.centro) ? [[r.centro, centroNome(r.centro)]] : []), ...(can("editarFinanceiro") ? [["__novo_cc", "+ Novo centro de custo…"]] : [])], r.centro || "")}
       ${fld(rec ? "Cliente / origem" : "Fornecedor / favorecido", "contato", r.contato, 'list="fin-contatos" autocomplete="off"')}<datalist id="fin-contatos">${contatos.map(n => `<option value="${esc(n)}"></option>`).join("")}</datalist>
       ${sel("Forma de pagamento", "forma", [["", "—"], ...FORMAS_PAG.map(x => [x, x])], r.forma || "")}
       ${sel("Conta", "conta", contasFin().map(c => [c.id, c.nome]), r.conta || contaPadrao())}
@@ -5498,6 +5499,48 @@ function ask(msg, ok = "Confirmar", danger = false) {
     $("#dlg-yes").focus();
   });
 }
+function askTexto(msg, rotulo, ok = "Salvar", ph = "") {
+  return new Promise(res => {
+    const c = $("#confirm"), prev = document.activeElement;
+    c.hidden = false;
+    c.innerHTML = `<div class="scrim"></div><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlg-t"><p id="dlg-t"><b>${esc(msg)}</b></p><label for="dlg-txt" style="display:grid;gap:6px;font-size:14px;margin:8px 0">${esc(rotulo)}<input id="dlg-txt" maxlength="60" placeholder="${esc(ph)}" autocomplete="off"></label><div class="dlg-a"><button type="button" class="btn" id="dlg-no">Cancelar</button><button type="button" class="btn primary" id="dlg-yes">${esc(ok)}</button></div></div>`;
+    const done = v => { c.hidden = true; c.innerHTML = ""; c.onkeydown = null; prev?.focus?.({ preventScroll: true }); res(v); };
+    $("#dlg-no").onclick = () => done(null);
+    $("#dlg-yes").onclick = () => { const v = $("#dlg-txt").value.trim(); if (v.length < 2) { toast("Escreva o nome.", true); $("#dlg-txt").focus(); return; } done(v); };
+    c.onkeydown = e => { if (e.key === "Escape") { e.stopPropagation(); done(null); } else if (e.key === "Enter") { e.preventDefault(); $("#dlg-yes").click(); } };
+    $("#dlg-txt").focus();
+  });
+}
+/* "+ Nova categoria / descrição…": cria na hora e já deixa escolhida */
+document.addEventListener("change", async e => {
+  const sel = e.target; if (sel.tagName !== "SELECT" || sel.value !== "__nova_cat") return;
+  e.stopImmediatePropagation(); sel.value = sel.dataset.prev && sel.dataset.prev !== "__nova_cat" ? sel.dataset.prev : "";
+  if (!can("editarFinanceiro") || !canWrite()) { toast("Você não tem permissão para criar categoria.", true); return; }
+  const rec = sel.dataset.tipo === "receita";
+  const n = await askTexto(rec ? "Nova categoria de receita" : "Nova categoria / descrição de despesa", "Nome", "Criar", rec ? "Ex.: Reembolso de cliente" : "Ex.: Compra de estrutura, Hospedagem");
+  if (!n) return;
+  const L = rec ? [...CAT_REC, ...catsExtraRec()] : catsDesp(), ja = L.find(c => normTxt(c) === normTxt(n));
+  if (!ja) { const r = await guard(() => saveRec("cadastros", { tipo: "categoria", nome: n, tipoCat: rec ? "receita" : "despesa", detalhe: "", obs: "", inativo: false }, "Cadastrou categoria")); if (!r) return; }
+  const nome = ja || n;
+  if (![...sel.options].some(o => o.value === nome)) sel.querySelector('option[value="__nova_cat"]').insertAdjacentHTML("beforebegin", `<option value="${esc(nome)}">${esc(nome)}</option>`);
+  sel.value = nome; sel.dataset.prev = nome; sel.dispatchEvent(new Event("change", { bubbles: true }));
+  toast(ja ? "Essa categoria já existia e foi escolhida." : "Categoria criada.");
+}, true);
+/* "+ Novo centro de custo…" em qualquer lista de centro: cria na hora e já deixa escolhido */
+document.addEventListener("focusin", e => { if (e.target.tagName === "SELECT") e.target.dataset.prev = e.target.value; }, true);
+document.addEventListener("change", async e => {
+  const sel = e.target; if (sel.tagName !== "SELECT" || sel.value !== "__novo_cc") return;
+  e.stopImmediatePropagation(); sel.value = sel.dataset.prev && sel.dataset.prev !== "__novo_cc" ? sel.dataset.prev : "";
+  if (!can("editarFinanceiro") || !canWrite()) { toast("Você não tem permissão para criar centro de custo.", true); return; }
+  const n = await askTexto("Novo centro de custo", "Nome do centro de custo", "Criar", "Ex.: Eventos, Frota, Obra Notco");
+  if (!n) return;
+  const ja = centros().find(c => normTxt(c.nome) === normTxt(n));
+  const r = ja || await guard(() => saveRec("cadastros", { tipo: "centro", nome: n, detalhe: "", obs: "", inativo: false }, "Cadastrou centro de custo"));
+  if (!r?.id) return;
+  if (!sel.querySelector(`option[value="${r.id}"]`)) sel.querySelector('option[value="__novo_cc"]').insertAdjacentHTML("beforebegin", `<option value="${esc(r.id)}">${esc(r.nome || n)}</option>`);
+  sel.value = r.id; sel.dataset.prev = r.id; sel.dispatchEvent(new Event("change", { bubbles: true }));
+  toast(ja ? "Esse centro já existia e foi escolhido." : "Centro de custo criado.");
+}, true);
 function askMotivo(msg, ok = "Excluir") {
   return new Promise(res => {
     const c = $("#confirm"), prev = document.activeElement;
