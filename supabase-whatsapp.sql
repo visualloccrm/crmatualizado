@@ -146,20 +146,21 @@ create trigger wa_edicoes_sem_delete before delete or update on public.wa_edicoe
   for each row execute function public.wa_bloqueia_apagar();
 
 -- 10) Quem vê
+-- Técnico não vê o WhatsApp, nem que alguém libere por engano (e_tecnico está em supabase.sql)
 create or replace function public.wa_pode_ver(linha text) returns boolean
 language sql stable security definer set search_path = public as $$
-  select public.e_dono() or exists (
+  select public.e_dono() or (not public.e_tecnico() and exists (
     select 1 from public.wa_permissoes p
      where p.linha_id = linha and p.email = public.meu_email()
-  );
+  ));
 $$;
 
 create or replace function public.wa_pode_responder(linha text) returns boolean
 language sql stable security definer set search_path = public as $$
-  select public.e_dono() or exists (
+  select public.e_dono() or (not public.e_tecnico() and exists (
     select 1 from public.wa_permissoes p
      where p.linha_id = linha and p.email = public.meu_email() and p.nivel = 'responde'
-  );
+  ));
 $$;
 
 revoke all on function public.wa_pode_ver(text)        from public, anon;

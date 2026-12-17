@@ -1142,7 +1142,7 @@ const permOf = (r, k) => { const v = S.perms?.[r]?.[k]; return typeof v === "boo
 const can = k => role() === "admin" || permOf(role(), k);
 const canKind = t => can("tipo:" + t);
 const visAg = () => S.data.agenda.filter(a => canKind(a.tipo));
-const routeOk = r => r === "mais" || (r === "whatsapp" ? S.mode === "cloud" && (S.owner || (typeof WA !== "undefined" && WA.visivel)) : r === "celulares" ? S.mode === "cloud" && !!S.owner : r === "cadastros" ? cadSecoes().length > 0 : can(r));
+const routeOk = r => r === "mais" || (r === "whatsapp" ? S.mode === "cloud" && role() !== "tecnico" && (S.owner || (typeof WA !== "undefined" && WA.visivel)) : r === "celulares" ? S.mode === "cloud" && !!S.owner : r === "cadastros" ? cadSecoes().length > 0 : can(r));
 const canEditPerms = () => S.mode === "local" || (S.mode === "cloud" && S.owner);
 const isAdmin = () => role() === "admin";
 const canWrite = () => S.ready && !S.readOnly;

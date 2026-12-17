@@ -198,13 +198,13 @@ function waNumeros() {
   const emails = Object.keys(S.acessos || {}).sort();
   return WA.linhas.map(l => {
     const ps = WA.perms.filter(p => p.linha_id === l.phone_number_id);
-    const livres = emails.filter(e => !ps.some(p => p.email === e));
+    const livres = emails.filter(e => !ps.some(p => p.email === e) && ["admin", "gerente", "vendedor", "financeiro"].includes(S.acessos[e]?.papel)); // técnico nunca vê: o banco também barra
     return `<section class="card"><div class="sec-h"><h2>${esc(waNomeLinha(l.phone_number_id))}</h2><span class="sub">${esc(l.numero_exibicao || "")}</span></div>
       <div class="toolbar"><label>Apelido <input id="wa-ap-${esc(l.phone_number_id)}" value="${esc(l.apelido || "")}" maxlength="40"></label><button type="button" class="btn" data-act="wa-apelido" data-id="${esc(l.phone_number_id)}">Salvar</button></div>
       <h3>Quem vê este número</h3>
       ${ps.map(p => `<div class="member"><span class="avatar">${esc(initials(S.acessos?.[p.email]?.nome || p.email))}</span><div><strong>${esc(S.acessos?.[p.email]?.nome || p.email)}</strong><div class="sub">${esc(p.email)} · ${p.nivel === "responde" ? "vê e responde" : "só vê"}</div></div><button type="button" class="btn" data-act="wa-perm-del" data-id="${esc(l.phone_number_id)}" data-v="${esc(p.email)}">Remover</button></div>`).join("") || '<p class="muted">Só você (master) vê este número.</p>'}
       ${livres.length ? `<div class="toolbar"><select id="wa-pe-${esc(l.phone_number_id)}">${livres.map(e => `<option value="${esc(e)}">${esc(S.acessos[e]?.nome ? S.acessos[e].nome + " (" + e + ")" : e)}</option>`).join("")}</select><select id="wa-pn-${esc(l.phone_number_id)}">${waSoLeitura(l.phone_number_id) ? "" : '<option value="responde">Vê e responde</option>'}<option value="ve">Só vê</option></select><button type="button" class="btn primary" data-act="wa-perm-add" data-id="${esc(l.phone_number_id)}">${ic("plus")}Liberar</button></div>` : ""}
-      <p class="tip">As conversas deste número ficam registradas. Avise por escrito quem atende por ele.</p></section>`;
+      <p class="tip">Técnicos não podem ver o WhatsApp. As conversas deste número ficam registradas. Avise por escrito quem atende por ele.</p></section>`;
   }).join("") || waConectar();
 }
 

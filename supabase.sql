@@ -61,13 +61,25 @@ language sql stable security definer set search_path = public as $$
   );
 $$;
 
+-- Técnico = autorizado sem um dos outros perfis (mesma regra do sincronizar_acesso)
+create or replace function public.e_tecnico() returns boolean
+language sql stable security definer set search_path = public as $$
+  select not public.e_dono() and exists (
+    select 1 from public.docs d where d.col = 'acessos' and d.id = public.meu_email()
+       and coalesce(d.data ->> 'papel', '') not in ('admin', 'gerente', 'vendedor', 'financeiro'));
+$$;
+revoke all on function public.e_tecnico() from public, anon;
+grant execute on function public.e_tecnico() to authenticated;
+
 -- 4) Políticas de segurança (RLS)
 drop policy if exists "membros leem"     on public.docs;
 drop policy if exists "membros inserem"  on public.docs;
 drop policy if exists "membros alteram"  on public.docs;
 drop policy if exists "membros apagam"   on public.docs;
 
-create policy "membros leem"    on public.docs for select to authenticated using (public.e_membro() and (col not in ('acessos', 'desligados') or public.e_dono()));
+create policy "membros leem"    on public.docs for select to authenticated using (public.e_membro() and (col not in ('acessos', 'desligados') or public.e_dono())
+  -- o lead que nasce do WhatsApp traz o texto da conversa: técnico não vê
+  and not (col = 'leads' and data ->> 'origemDado' = 'whatsapp' and public.e_tecnico()));
 create policy "membros inserem" on public.docs for insert to authenticated with check (public.pode_gravar(col, id));
 create policy "membros alteram" on public.docs for update to authenticated using (public.pode_gravar(col, id)) with check (public.pode_gravar(col, id));
 create policy "membros apagam"  on public.docs for delete to authenticated using (public.pode_gravar(col, id));
