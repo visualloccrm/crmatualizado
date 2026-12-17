@@ -3604,6 +3604,8 @@ function eqStatus(l) {
   if (l.estado === "semloc" || !l.em) return { on: false, alerta: false, cls: "warn", txt: "Entrou, mas ainda não enviou a localização" };
   const min = Math.max(0, Math.round((Date.now() - Date.parse(l.em)) / 60000));
   const desde = diaDe(l.em) === today() ? "às " + horaDe(l.em) : "em " + br(diaDe(l.em)) + " " + horaDe(l.em);
+  const exAb = typeof EXP !== "undefined" && (EXP.abertos || []).find(x => x.email && x.email === String(l.email || "").toLowerCase());
+  if (exAb && l.estado !== "negado" && !(l.estado === "ativo" && min <= 3)) return { on: true, alerta: false, cls: "ok", minim: true, txt: "Em expediente · CRM minimizado, último local " + desde };
   if (l.estado === "negado") return { on: false, alerta: true, cls: "late", txt: "Bloqueou a localização " + desde };
   if (l.estado === "saiu") return { on: false, alerta: true, cls: "late", txt: "Saiu do CRM " + desde };
   if (l.estado === "pausado") return { on: false, alerta: true, cls: "late", txt: "Fechou o CRM " + desde };
@@ -3672,7 +3674,7 @@ async function eqMapInit() {
   EQM.camada.clearLayers();
   const pts = [];
   S.data.agenda.filter(a => a.dia === today() && a.status !== "Cancelado").forEach(a => { const g = agGeo(a); if (!g) return; pts.push([g.lat, g.lng]); L.marker([g.lat, g.lng], { icon: L.divIcon({ className: "", html: '<div style="width:14px;height:14px;background:#15DED8;border:2px solid #05080b;border-radius:3px"></div>', iconSize: [14, 14] }) }).addTo(EQM.camada).bindTooltip(esc((a.hora || "") + " " + (a.tipo || "") + " · " + cliName(a.cliente))); });
-  eqLocs().filter(l => l.lat != null).forEach(l => { const st = eqStatus(l); pts.push([l.lat, l.lng]); L.circleMarker([l.lat, l.lng], { radius: 9, color: "#fff", weight: 2, fillColor: st.on ? "#16a34a" : "#9ca3af", fillOpacity: 1 }).addTo(EQM.camada).bindTooltip(esc(l.nome) + (st.on ? "" : " · " + esc(st.txt)), { permanent: true, direction: "top", offset: [0, -8] }); });
+  eqLocs().filter(l => l.lat != null).forEach(l => { const st = eqStatus(l); pts.push([l.lat, l.lng]); L.circleMarker([l.lat, l.lng], { radius: 9, color: "#fff", weight: 2, fillColor: st.on ? "#16a34a" : "#9ca3af", fillOpacity: 1 }).addTo(EQM.camada).bindTooltip(esc(l.nome) + (st.on && !st.minim ? "" : " · " + esc(st.minim ? "último local " + horaDe(l.em) : st.txt)), { permanent: true, direction: "top", offset: [0, -8] }); });
   if (!EQM.ajustou && pts.length) { EQM.map.fitBounds(pts, { padding: [40, 40], maxZoom: 15 }); EQM.ajustou = true; }
 }
 function eqHomeAlert() {
