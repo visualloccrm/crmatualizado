@@ -114,6 +114,31 @@ function waBalao(m) {
   return `<div class="wa-msg ${saida ? "wa-out" : "wa-in"}${m.apagada_em ? " wa-apagada" : ""}">${apagada}${atual ? `<p>${esc(atual)}</p>` : ""}${midia}${historico}<small class="muted">${esc(quem)} · ${esc(waHora(m.enviada_em))}${st}</small></div>`;
 }
 
+/* o contato já é lead ou cliente? (pelo telefone, últimos 9 dígitos) */
+function waLigacao(c) {
+  const tk = typeof telKey === "function" ? telKey(c.wa_id) : String(c.wa_id).slice(-9);
+  const lead = (S.data.leads || []).filter(l => !l.excluido && tk && telKey(l.telefone || "") === tk).sort((a, b) => String(b.criadoEm || "").localeCompare(String(a.criadoEm || "")))[0];
+  const cli = (S.data.clientes || []).find(x => tk && telKey(x.telefone || "") === tk);
+  return { lead, cli };
+}
+function waLigacaoHtml(c) {
+  const { lead, cli } = waLigacao(c), podeLead = typeof can === "function" && can("leads") && canWrite();
+  const partes = [];
+  if (cli) partes.push(`<span class="chip ok">Cliente: ${esc(cli.nome)}</span>`);
+  if (lead) partes.push(`<button type="button" class="chip info" style="cursor:pointer;border:0" data-act="ld-open" data-id="${esc(lead.id)}">Lead · ${esc(typeof lStage === "function" ? lStage(lead) : lead.etapa || "Novo")} › abrir</button>`);
+  if (!lead && podeLead) partes.push(`<button type="button" class="btn primary" style="min-height:32px;padding:4px 12px" data-act="wa-lead" data-id="${esc(c.id)}">${ic("plus")}Mandar para Leads (cliente novo)</button>`);
+  return partes.length ? `<div class="toolbar" style="margin:0 0 8px;gap:6px;flex-wrap:wrap">${partes.join("")}</div>` : "";
+}
+async function waMandarLead(id) {
+  const c = WA.conversas.find(x => x.id === id); if (!c) return;
+  if (waLigacao(c).lead) { toast("Esse contato já está nos Leads."); return; }
+  const nome = c.wa_contatos?.nome || waFone(c.wa_id);
+  const msgs = (WA.aberta === id ? WA.msgs : []).filter(m => m.direcao !== "saida" && !m.apagada_em && m.texto).map(m => m.texto);
+  const agora = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(new Date());
+  const tel = "+" + String(c.wa_id).replace(/\D/g, "");
+  const r = await guard(() => saveRec("leads", { nome, telefone: tel, email: "", telKey: telKey(tel), empresa: "", cidade: "", tipo: "WhatsApp", canal: "WhatsApp", formato: "", dataEvento: "", mensagem: (msgs.join("\n") || c.ultima_previa || "").slice(0, 3000), comoChegou: "Direto", etapa: "Novo", etapaEm: agora, criadoEm: agora, origemDado: "whatsapp", waConversa: c.id }, "Mandou do WhatsApp para os Leads"));
+  if (r) { toast(`${nome} foi para os Leads como cliente novo.`); render(); }
+}
 function waConversa() {
   const c = WA.conversas.find(x => x.id === WA.aberta);
   if (!c) return `<section class="card wa-conv wa-vazia"><p class="muted">Escolha uma conversa.</p></section>`;
@@ -131,7 +156,7 @@ function waConversa() {
   });
   return `<section class="card wa-conv"><div class="sec-h"><h2><button type="button" class="link wa-voltar" data-act="wa-fechar" aria-label="Voltar">${ic("chevL")}</button>${esc(nome)}</h2><span class="sub">${esc(waFone(c.wa_id))} · ${esc(waNomeLinha(c.linha_id))}</span></div>
     ${waDono() && nApag ? `<p class="tip">${nApag} mensage${nApag > 1 ? "ns apagadas aparecem" : "m apagada aparece"} marcada${nApag > 1 ? "s" : ""} em vermelho. Só o master vê.</p>` : ""}
-    <div class="wa-msgs">${WA.msgs.map(waBalao).join("") || '<p class="muted">Carregando…</p>'}</div>${caixa}</section>`;
+    ${waLigacaoHtml(c)}<div class="wa-msgs">${WA.msgs.map(waBalao).join("") || '<p class="muted">Carregando…</p>'}</div>${caixa}</section>`;
 }
 
 function waNumeros() {
@@ -156,6 +181,7 @@ document.addEventListener("click", async e => {
   switch (a) {
     case "wa-aba": WA.aba = el.dataset.v; render(); break;
     case "wa-abrir": waAbrir(id); break;
+    case "wa-lead": waMandarLead(id); break;
     case "wa-fechar": WA.aberta = null; WA.foco = false; render(); break;
     case "wa-copiar-url":
       try { await navigator.clipboard.writeText(WA_WEBHOOK); toast("Endereço copiado."); } catch { toast("Selecione o endereço e copie.", true); }
