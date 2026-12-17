@@ -291,3 +291,9 @@ begin
         select 1 from public.wa_mensagens m where m.midia ->> 'arquivo' = 'whatsapp-midia/' || storage.objects.name))$p$;
   end if;
 end $$;
+
+-- 18) As funções do servidor (chave de serviço) gravam nas tabelas do WhatsApp.
+--     Sem isso o webhook responde erro e a tela fica vazia. Ninguém pode apagar.
+grant select, insert, update on public.wa_linhas, public.wa_contatos, public.wa_conversas, public.wa_mensagens to service_role;
+grant select, insert on public.wa_eventos, public.wa_edicoes, public.wa_log to service_role;
+grant usage on sequence public.wa_eventos_id_seq, public.wa_edicoes_id_seq, public.wa_log_id_seq to service_role;

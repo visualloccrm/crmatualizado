@@ -33,3 +33,14 @@ Só o número WhatsApp Business **da empresa**, pela API Cloud da Meta, com aten
 - Mandar modelo aprovado depois das 24 h, e mandar foto ou arquivo pelo CRM.
 - Ligar a conversa ao lead ou cliente na ficha.
 - LGPD: definir por quanto tempo guardar e incluir o WhatsApp no aviso de privacidade aos clientes.
+
+## Número que continua no celular (só leitura, via Telnyx)
+
+A função `supabase/functions/whatsapp-telnyx` recebe as conversas de um número que continua no app WhatsApp Business (coexistência). O CRM mostra e não envia.
+
+1. Avise por escrito quem usa o número.
+2. Salve a chave pública da Telnyx (Keys & Credentials › Public Key) no secret `TELNYX_PUBLIC_KEY`. Sem ela, a função recusa tudo.
+3. Na Telnyx, crie um Messaging Profile com o webhook `https://rtwpzypfdatidwfktobh.supabase.co/functions/v1/whatsapp-telnyx`.
+4. Em WhatsApp Messaging › Add Account, marque **Enable WhatsApp Business App coexistence**, conclua pelo celular e associe o número ao profile.
+
+Limites: grupos e conversas antigas não chegam. A Telnyx não documenta o aviso de quando o atendente apaga ou edita pelo app: o texto original fica guardado, mas pode não vir marcado. O mesmo vale para fotos e áudios, que podem aparecer como "não baixado".

@@ -13,8 +13,11 @@ const WA = {
 const waSB = () => window.VL_SB || null;
 const waDono = () => !!S.owner && S.mode === "cloud";
 const waLinha = id => WA.linhas.find(l => l.phone_number_id === id);
+// número que continua no app do celular (coexistência): o CRM só mostra, não envia
+const waSoLeitura = id => waLinha(id)?.modo === "coexistencia";
+const WA_WEBHOOK = (window.VL_CONFIG?.supabaseUrl || "").replace(/\/+$/, "") + "/functions/v1/whatsapp-telnyx";
 const waNomeLinha = id => { const l = waLinha(id); return l ? (l.apelido || l.numero_exibicao || id) : id; };
-const waPodeResponder = linha => waDono() || WA.perms.some(p => p.linha_id === linha && p.email === (window.claude?.email || "").toLowerCase() && p.nivel === "responde");
+const waPodeResponder = linha => !waSoLeitura(linha) && (waDono() || WA.perms.some(p => p.linha_id === linha && p.email === (window.claude?.email || "").toLowerCase() && p.nivel === "responde"));
 const waHora = iso => { if (!iso) return ""; const d = new Date(iso); return d.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); };
 const waFone = id => { const d = String(id || ""); return d.length >= 12 ? `+${d.slice(0, 2)} ${d.slice(2, 4)} ${d.slice(4, -4)}-${d.slice(-4)}` : "+" + d; };
 const WA_STATUS = { sent: "enviada", delivered: "entregue", read: "lida", failed: "falhou" };
@@ -73,8 +76,20 @@ function viewWhatsapp() {
   if (WA.aba === "numeros" && waDono()) return `<div class="toolbar">${abas}</div>${waNumeros()}`;
   const filtro = WA.linhas.length > 1 ? `<label class="wa-sel">Número <select id="wa-linha"><option value="">Todos</option>${WA.linhas.map(l => `<option value="${esc(l.phone_number_id)}"${WA.filtroLinha === l.phone_number_id ? " selected" : ""}>${esc(waNomeLinha(l.phone_number_id))}</option>`).join("")}</select></label>` : "";
   const search = `<label class="search" for="q">${ic("search")}<input id="q" type="search" placeholder="Buscar por nome ou telefone" value="${esc(S.search)}" autocomplete="off"></label>`;
-  if (!WA.linhas.length) return `<div class="toolbar">${abas}</div><section class="card"><h2>Nenhum número conectado ainda</h2><p class="tip">Assim que o número WhatsApp Business da empresa for ligado à API da Meta, as conversas aparecem aqui.</p></section>`;
+  if (!WA.linhas.length) return `<div class="toolbar">${abas}</div>${waDono() ? waConectar() : '<section class="card"><p class="muted">Nenhum número conectado ainda.</p></section>'}`;
   return `<div class="toolbar">${abas}${search}${filtro}</div><div class="wa-grid${WA.aberta ? " wa-com-aberta" : ""}">${waLista()}${waConversa()}</div>`;
+}
+
+function waConectar() {
+  return `<section class="card"><h2>Conectar o número da empresa</h2>
+    <p class="tip">O WhatsApp Business continua no celular. O CRM só mostra as conversas, sem enviar nada.</p>
+    <ol class="wa-passos">
+      <li>Avise por escrito quem usa o número: as conversas ficam registradas, inclusive as apagadas.</li>
+      <li>Na Telnyx, abra <strong>Keys &amp; Credentials › Public Key</strong> e salve a chave no Supabase como <code>TELNYX_PUBLIC_KEY</code>.</li>
+      <li>Crie um Messaging Profile e cole este endereço como webhook:<br><code class="wa-url">${esc(WA_WEBHOOK)}</code> <button type="button" class="btn" data-act="wa-copiar-url">Copiar</button></li>
+      <li>Em <strong>WhatsApp Messaging › Add Account</strong>, marque <strong>Enable WhatsApp Business App coexistence</strong> e confirme pelo celular. Depois, associe o número ao Messaging Profile.</li>
+    </ol>
+    <p class="tip">As conversas aparecem aqui a partir da primeira mensagem nova. As antigas não são importadas.</p></section>`;
 }
 
 function waLista() {
@@ -106,7 +121,8 @@ function waConversa() {
   const aberta = c.janela_ate && new Date(c.janela_ate).getTime() > Date.now();
   const pode = waPodeResponder(c.linha_id);
   const nApag = WA.msgs.filter(m => m.apagada_em).length;
-  const caixa = !pode ? `<p class="tip">Você pode ver esta conversa, mas não responder por este número.</p>`
+  const caixa = waSoLeitura(c.linha_id) ? `<p class="tip">Somente leitura. As respostas são enviadas pelo WhatsApp do celular.</p>`
+    : !pode ? `<p class="tip">Você pode ver esta conversa, mas não responder por este número.</p>`
     : !aberta ? `<p class="tip">Passaram 24 h desde a última mensagem do cliente. Pela regra da Meta, agora só dá para mandar um modelo aprovado.</p>`
     : `<div class="wa-caixa"><textarea id="wa-txt" rows="2" placeholder="Escreva a resposta" maxlength="4096">${esc(WA.rascunho)}</textarea><button type="button" class="btn primary" data-act="wa-enviar" data-id="${esc(c.id)}"${WA.enviando ? " disabled" : ""}>${WA.enviando ? "Enviando…" : "Enviar"}</button></div>`;
   queueMicrotask(() => {
@@ -127,9 +143,9 @@ function waNumeros() {
       <div class="toolbar"><label>Apelido <input id="wa-ap-${esc(l.phone_number_id)}" value="${esc(l.apelido || "")}" maxlength="40"></label><button type="button" class="btn" data-act="wa-apelido" data-id="${esc(l.phone_number_id)}">Salvar</button></div>
       <h3>Quem vê este número</h3>
       ${ps.map(p => `<div class="member"><span class="avatar">${esc(initials(S.acessos?.[p.email]?.nome || p.email))}</span><div><strong>${esc(S.acessos?.[p.email]?.nome || p.email)}</strong><div class="sub">${esc(p.email)} · ${p.nivel === "responde" ? "vê e responde" : "só vê"}</div></div><button type="button" class="btn" data-act="wa-perm-del" data-id="${esc(l.phone_number_id)}" data-v="${esc(p.email)}">Remover</button></div>`).join("") || '<p class="muted">Só você (master) vê este número.</p>'}
-      ${livres.length ? `<div class="toolbar"><select id="wa-pe-${esc(l.phone_number_id)}">${livres.map(e => `<option value="${esc(e)}">${esc(S.acessos[e]?.nome ? S.acessos[e].nome + " (" + e + ")" : e)}</option>`).join("")}</select><select id="wa-pn-${esc(l.phone_number_id)}"><option value="responde">Vê e responde</option><option value="ve">Só vê</option></select><button type="button" class="btn primary" data-act="wa-perm-add" data-id="${esc(l.phone_number_id)}">${ic("plus")}Liberar</button></div>` : ""}
+      ${livres.length ? `<div class="toolbar"><select id="wa-pe-${esc(l.phone_number_id)}">${livres.map(e => `<option value="${esc(e)}">${esc(S.acessos[e]?.nome ? S.acessos[e].nome + " (" + e + ")" : e)}</option>`).join("")}</select><select id="wa-pn-${esc(l.phone_number_id)}">${waSoLeitura(l.phone_number_id) ? "" : '<option value="responde">Vê e responde</option>'}<option value="ve">Só vê</option></select><button type="button" class="btn primary" data-act="wa-perm-add" data-id="${esc(l.phone_number_id)}">${ic("plus")}Liberar</button></div>` : ""}
       <p class="tip">As conversas deste número ficam registradas. Avise por escrito quem atende por ele.</p></section>`;
-  }).join("") || `<section class="card"><p class="muted">Nenhum número conectado ainda.</p></section>`;
+  }).join("") || waConectar();
 }
 
 /* ---------- ações ---------- */
@@ -141,6 +157,9 @@ document.addEventListener("click", async e => {
     case "wa-aba": WA.aba = el.dataset.v; render(); break;
     case "wa-abrir": waAbrir(id); break;
     case "wa-fechar": WA.aberta = null; WA.foco = false; render(); break;
+    case "wa-copiar-url":
+      try { await navigator.clipboard.writeText(WA_WEBHOOK); toast("Endereço copiado."); } catch { toast("Selecione o endereço e copie.", true); }
+      break;
     case "wa-midia": {
       const caminho = String(el.dataset.v || "").replace(/^whatsapp-midia\//, "");
       const { data, error } = await sb.storage.from("whatsapp-midia").createSignedUrl(caminho, 120);
@@ -199,7 +218,7 @@ document.addEventListener("keydown", e => { if (e.target.id === "wa-txt" && e.ke
 .wa-msg p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}.wa-in{align-self:flex-start}.wa-out{align-self:flex-end;background:var(--accent-soft)}
 .wa-apagada{border:1px dashed var(--late)}.wa-msg .chip.late{--tone:var(--late);align-self:flex-start}.wa-ed summary{cursor:pointer;font-size:12px;color:var(--muted)}.wa-ed ol{margin:4px 0 0;padding-left:18px;font-size:13px}
 .wa-caixa{display:flex;gap:8px;align-items:flex-end;border-top:1px solid var(--line);padding-top:10px}.wa-caixa textarea{flex:1;resize:vertical;min-height:44px}
-.wa-voltar{display:none}.wa-sel{display:inline-flex;gap:6px;align-items:center}
+.wa-passos{padding-left:20px;display:grid;gap:10px}.wa-url{overflow-wrap:anywhere;user-select:all}.wa-voltar{display:none}.wa-sel{display:inline-flex;gap:6px;align-items:center}
 @media (max-width:900px){.wa-grid{grid-template-columns:1fr}.wa-com-aberta .wa-lista{display:none}.wa-grid:not(.wa-com-aberta) .wa-conv{display:none}.wa-voltar{display:inline-flex}.wa-msg{max-width:90%}}`;
   document.head.appendChild(st);
 })();
