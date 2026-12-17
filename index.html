@@ -245,6 +245,11 @@ svg { width: 20px; height: 20px; flex: none; }
 .who strong { display: block; font-size: 17px; overflow-wrap: anywhere; }
 .big { font-family: var(--font-display); font-size: 28px; letter-spacing: -0.03em; }
 .cbar { display: flex; gap: 8px; flex-wrap: wrap; }
+/* dentro da grade do painel o textarea encolhe até sumir se não tiver altura mínima */
+.sh-b > textarea { min-height: 160px; }
+.msg-box { width: 100%; font-size: 15px; line-height: 1.5; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); resize: none; overflow-wrap: anywhere; field-sizing: content; }
+.msg-box + .cbar .cbtn { min-height: 48px; font-size: 15px; }
+@media (max-width: 760px) { .msg-box { font-size: 16px; } }
 .cbtn { flex: 1; min-width: 120px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 12px; border-radius: 11px; border: 1px solid var(--line); background: var(--surface); text-decoration: none; color: var(--ink); font-weight: 600; font-size: 14px; min-height: 44px; }
 .cbtn:first-child { color: var(--ok); }
 .sec { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-family: var(--font-body); font-weight: 700; margin-top: 4px; }
@@ -1436,7 +1441,7 @@ function shLoginPronto(d, titulo) {
     form: true,
     title: () => titulo,
     body: () => `<p>Passe estes dados para <strong>${esc(d.nome)}</strong>. Copie agora: a senha não aparece de novo.</p>
-      <textarea id="acc-msg" readonly rows="6" style="width:100%;font:inherit;font-size:14px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink)">${esc(msg)}</textarea>
+      <textarea id="acc-msg" class="msg-box" readonly rows="6" aria-label="Mensagem para a pessoa">${esc(msg)}</textarea>
       <div class="cbar"><button type="button" class="cbtn" data-act="copy-acc">Copiar mensagem</button><a class="cbtn" href="${esc(wa)}" target="_blank" rel="noopener">${ic("chat")}<span>Enviar no WhatsApp</span></a></div>`,
     foot: () => `<button type="button" class="btn primary" data-act="sheet-back">Pronto</button>`
   };
@@ -1476,7 +1481,7 @@ function shAcesso(em) {
         </form>
         ${a.login === "crm" ? `<button type="button" class="btn" data-act="acc-senha" data-id="${esc(em)}">Definir nova senha</button>` : acessoEntrou(em) ? "" : `<button type="button" class="btn" data-act="acc-login" data-id="${esc(em)}">Criar login com senha</button>`}
         <h3 class="sec">Avisar a pessoa</h3>
-        <textarea id="acc-msg" readonly rows="5" style="width:100%;font:inherit;font-size:13px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink)">${esc(msg)}</textarea>
+        <textarea id="acc-msg" class="msg-box" readonly rows="6" aria-label="Mensagem para a pessoa">${esc(msg)}</textarea>
         <div class="cbar"><button type="button" class="cbtn" data-act="copy-acc">Copiar mensagem</button><a class="cbtn" href="${esc(wa)}" target="_blank" rel="noopener">${ic("chat")}<span>Enviar no WhatsApp</span></a></div>
         <p class="tip">A pessoa precisa entrar exatamente com este e-mail. Mudar o perfil ou remover o acesso vale na hora.</p>`;
     },
@@ -3865,6 +3870,8 @@ function drawSheet() {
     form.addEventListener("input", e => { const t = e.target; if (t.name && t.type !== "file" && t.type !== "checkbox") top.vals[t.name] = t.value; saveDraft(top); });
     form.addEventListener("change", e => { const t = e.target; if (t.name && t.type !== "file" && t.type !== "checkbox") top.vals[t.name] = t.value; });
   }
+  const msgBox = w.querySelector(".msg-box"); // mensagem inteira à vista, sem rolagem interna
+  if (msgBox) msgBox.style.minHeight = Math.max(160, msgBox.scrollHeight + 2) + "px";
   top.mount?.(w);
   if (!top.shown) { top.shown = true; (form?.querySelector("input:not([type=hidden]):not([type=file]), select") || w.querySelector(".panel")).focus({ preventScroll: true }); }
 }
