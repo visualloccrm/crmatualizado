@@ -72,6 +72,9 @@ html.fin-claro.fin-claro .s1, html.fin-claro.fin-claro .k0, html.fin-claro.fin-c
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { height: 100%; margin: 0; }
+/* celular: a página não arrasta para os lados (o que precisa rolar de lado rola dentro do próprio quadro) */
+html, body { max-width: 100%; overflow-x: clip; overscroll-behavior-x: none; }
+@media (max-width: 760px) { input, select, textarea { font-size: 16px; } img, video, canvas, iframe, table { max-width: 100%; } }
 body { background: var(--bg); color: var(--ink); font: 15px/1.45 var(--font-body); -webkit-font-smoothing: antialiased; }
 body.locked { overflow: hidden; }
 h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; letter-spacing: -0.02em; }
