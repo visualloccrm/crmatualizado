@@ -1371,29 +1371,92 @@ function shNovoConvite() {
   };
 }
 /* ---------- acesso por e-mail (master) ---------- */
-const acessoEntrou = em => S.members.some(m => String(m.email || "").toLowerCase() === em);
-const acessoMsg = (a, em) => `Olá, ${a.nome}! Seu acesso ao CRM da VL como ${ROLE_NAME[a.papel] || "Técnico"} está liberado:\n${APP_URL}\n\nEntre com a sua conta Google ou crie uma senha usando este e-mail: ${em}`;
+const acessoEntrou = em => S.members.some(m => String(m.email || "").toLowerCase() === em && !m.aguardando);
+const acessoMsg = (a, em) => `Olá, ${a.nome}! Seu acesso ao CRM da VL como ${ROLE_NAME[a.papel] || "Técnico"} está liberado:\n${APP_URL}\n\n${a.login === "crm" ? `Entre com o e-mail ${em} e a senha que você recebeu.` : `Entre com a sua conta Google ou crie uma senha usando este e-mail: ${em}`}`;
 const papelRadios = cur => `<fieldset class="wide"><legend>Perfil</legend><div class="radios">${ROLE_ORDER.map(k => `<label><input type="radio" name="papel" value="${k}"${k === cur ? " checked" : ""}>${ROLE_NAME[k]}</label>`).join("")}</div></fieldset>`;
-function shNovoAcesso() {
+// senha fácil de ditar: sem letras e números que se confundem (0/O, 1/l/I)
+function gerarSenha() {
+  const L = "abcdefghjkmnpqrstuvwxyz", N = "23456789", n = crypto.getRandomValues(new Uint32Array(10));
+  const c = (a, i) => a[n[i] % a.length];
+  return c(L, 0).toUpperCase() + c(L, 1) + c(L, 2) + c(L, 3) + "-" + c(N, 4) + c(N, 5) + c(N, 6) + "-" + c(L, 7) + c(L, 8) + c(L, 9);
+}
+async function chamarAcesso(corpo) {
+  const { data, error } = await window.VL_SB.functions.invoke("criar-acesso", { body: corpo });
+  if (!error && data?.ok) return true;
+  let msg = data?.erro;
+  if (error) { try { msg = (await error.context?.json?.())?.erro || msg; } catch {} }
+  toast(msg || "Não foi possível concluir. Verifique a internet e tente de novo.", true);
+  return false;
+}
+const senhaCampo = val => `<div class="wide" style="display:flex;gap:8px;align-items:flex-end">${fld("Senha *", "senha", val, 'autocomplete="off" autocapitalize="off" spellcheck="false" minlength="8" maxlength="72" style="width:100%"', "").replace('<label class=""', '<label style="flex:1;min-width:0"')}<button type="button" class="btn" data-act="gen-senha">Gerar outra</button></div>`;
+function shNovoAcesso(em0 = "") {
+  const a0 = S.acessos[em0] || {};
   return {
     form: true,
-    title: () => "Autorizar e-mail",
+    title: () => em0 ? "Criar login com senha" : "Novo acesso",
     body: () => `<form id="sheet-form" class="form" novalidate>
-      ${fld("Nome da pessoa *", "nome", "", 'required autocomplete="off" maxlength="80"', "wide")}
-      ${fld("E-mail que ela vai usar para entrar *", "email", "", 'required type="email" inputmode="email" autocomplete="off" maxlength="160"', "wide")}
-      ${papelRadios("vendedor")}
-      ${fld("WhatsApp da pessoa (opcional)", "telefone", "", 'type="tel" inputmode="tel"', "wide")}
-      <p class="tip wide" style="margin:0">Para entrar com Google, use o e-mail da conta Google da pessoa (Gmail ou e-mail da empresa no Google).</p></form>`,
-    foot: () => saveFoot("Autorizar"),
+      ${em0 ? "" : `<fieldset class="wide"><legend>Como a pessoa vai entrar</legend><div class="radios"><label><input type="radio" name="modo" value="senha" checked>Login e senha que eu crio</label><label><input type="radio" name="modo" value="propria">Conta da própria pessoa (Google)</label></div></fieldset>`}
+      ${fld("Nome da pessoa *", "nome", a0.nome || "", 'required autocomplete="off" maxlength="80"', "wide")}
+      ${fld("E-mail de login *", "email", em0, `required type="email" inputmode="email" autocomplete="off" maxlength="160"${em0 ? " readonly" : ""}`, "wide")}
+      <div class="wide" id="acc-senha">${senhaCampo(gerarSenha())}<p class="tip" style="margin:6px 0 0">A conta já nasce liberada. Se a pessoa esquecer a senha, você cria outra aqui.</p></div>
+      <p class="tip wide" id="acc-google" style="margin:0" hidden>A pessoa entra com o Google ou cria a própria senha, usando exatamente este e-mail.</p>
+      ${papelRadios(a0.papel || "vendedor")}
+      ${fld("WhatsApp da pessoa (opcional)", "telefone", a0.telefone || "", 'type="tel" inputmode="tel"', "wide")}</form>`,
+    foot: () => saveFoot(em0 ? "Criar login" : "Criar acesso"),
+    mount: w => {
+      const f = w.querySelector("#sheet-form");
+      f.addEventListener("change", e => { if (e.target.name === "modo") { const g = e.target.value === "propria"; w.querySelector("#acc-senha").hidden = g; w.querySelector("#acc-google").hidden = !g; } });
+      f.addEventListener("submit", async e => {
+        e.preventDefault();
+        if (f.dataset.enviando) return;
+        const v = formVals(f), em = String(v.email || "").toLowerCase(), papel = v.papel || "vendedor";
+        if (!v.nome) { toast("Informe o nome da pessoa.", true); return; }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) { toast("Informe um e-mail válido.", true); return; }
+        if (!em0 && S.acessos[em]) { toast("Este e-mail já está na lista.", true); return; }
+        if (v.modo === "propria") {
+          const ok = await guard(() => S.db.collection("acessos").doc(em).set({ nome: v.nome, email: em, papel, telefone: v.telefone || "", criadoEm: nowStamp() }), "E-mail autorizado.");
+          if (ok) { closeSheet(); openSheet(shAcesso(em)); }
+          return;
+        }
+        if ((v.senha || "").length < 8) { toast("A senha precisa ter pelo menos 8 caracteres.", true); return; }
+        f.dataset.enviando = "1";
+        const ok = await chamarAcesso({ acao: "criar", nome: v.nome, email: em, senha: v.senha, papel, telefone: v.telefone || "" });
+        delete f.dataset.enviando;
+        if (!ok) return;
+        closeAll(); openSheet(shLoginPronto({ nome: v.nome, em, senha: v.senha, telefone: v.telefone }, "Login criado")); toast("Login criado e autorizado.");
+      });
+    }
+  };
+}
+// a senha só aparece aqui, logo depois de criada: ela não fica guardada em lugar nenhum
+function shLoginPronto(d, titulo) {
+  const msg = `Olá, ${d.nome}! Seu acesso ao CRM da VL:\n${APP_URL}\n\nE-mail: ${d.em}\nSenha: ${d.senha}`;
+  const wa = (digits(d.telefone).length >= 8 ? waLink(d.telefone) : "https://wa.me/") + "?text=" + encodeURIComponent(msg);
+  return {
+    form: true,
+    title: () => titulo,
+    body: () => `<p>Passe estes dados para <strong>${esc(d.nome)}</strong>. Copie agora: a senha não aparece de novo.</p>
+      <textarea id="acc-msg" readonly rows="6" style="width:100%;font:inherit;font-size:14px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink)">${esc(msg)}</textarea>
+      <div class="cbar"><button type="button" class="cbtn" data-act="copy-acc">Copiar mensagem</button><a class="cbtn" href="${esc(wa)}" target="_blank" rel="noopener">${ic("chat")}<span>Enviar no WhatsApp</span></a></div>`,
+    foot: () => `<button type="button" class="btn primary" data-act="sheet-back">Pronto</button>`
+  };
+}
+function shNovaSenha(em) {
+  const a = S.acessos[em] || {};
+  return {
+    form: true,
+    title: () => "Nova senha",
+    body: () => `<form id="sheet-form" class="form" novalidate><p class="wide" style="margin:0">A senha atual de <strong>${esc(a.nome || em)}</strong> deixa de funcionar.</p>${senhaCampo(gerarSenha())}</form>`,
+    foot: () => saveFoot("Trocar senha"),
     mount: w => w.querySelector("#sheet-form").addEventListener("submit", async e => {
       e.preventDefault();
-      const v = formVals(e.target), em = String(v.email || "").toLowerCase();
-      if (!v.nome) { toast("Informe o nome da pessoa.", true); return; }
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) { toast("Informe um e-mail válido.", true); return; }
-      if (S.acessos[em]) { toast("Este e-mail já está na lista.", true); return; }
-      const ok = await guard(() => S.db.collection("acessos").doc(em).set({ nome: v.nome, email: em, papel: v.papel || "vendedor", telefone: v.telefone || "", criadoEm: nowStamp() }), "E-mail autorizado.");
-      if (!ok) return;
-      closeSheet(); openSheet(shAcesso(em));
+      const f = e.target, senha = formVals(f).senha || "";
+      if (f.dataset.enviando) return;
+      if (senha.length < 8) { toast("A senha precisa ter pelo menos 8 caracteres.", true); return; }
+      f.dataset.enviando = "1";
+      const ok = await chamarAcesso({ acao: "senha", email: em, senha });
+      delete f.dataset.enviando;
+      if (ok) { closeAll(); openSheet(shLoginPronto({ nome: a.nome || em, em, senha, telefone: a.telefone }, "Senha trocada")); }
     })
   };
 }
@@ -1405,12 +1468,13 @@ function shAcesso(em) {
       const a = S.acessos[em]; if (!a) return gone();
       const msg = acessoMsg(a, em);
       const wa = digits(a.telefone).length >= 8 ? waLink(a.telefone) + "?text=" + encodeURIComponent(msg) : "https://wa.me/?text=" + encodeURIComponent(msg);
-      return `<div class="hero"><strong style="font-size:17px">${esc(a.nome || em)}</strong><div class="sub">${esc(em)}</div><div class="chips">${acessoEntrou(em) ? '<span class="chip ok">Ativo: já entrou no CRM</span>' : '<span class="chip warn">Pendente: ainda não aceitou o convite (não entrou)</span>'}</div></div>
+      return `<div class="hero"><strong style="font-size:17px">${esc(a.nome || em)}</strong><div class="sub">${esc(em)}</div><div class="chips">${acessoEntrou(em) ? '<span class="chip ok">Ativo: já entrou no CRM</span>' : '<span class="chip warn">Pendente: ainda não entrou</span>'}</div></div>
         <form id="sheet-form" class="form" novalidate>
           ${fld("Nome", "nome", a.nome || "", 'required maxlength="80"', "wide")}
           ${papelRadios(a.papel || "tecnico")}
           ${fld("WhatsApp (opcional)", "telefone", a.telefone || "", 'type="tel" inputmode="tel"', "wide")}
         </form>
+        ${a.login === "crm" ? `<button type="button" class="btn" data-act="acc-senha" data-id="${esc(em)}">Definir nova senha</button>` : acessoEntrou(em) ? "" : `<button type="button" class="btn" data-act="acc-login" data-id="${esc(em)}">Criar login com senha</button>`}
         <h3 class="sec">Avisar a pessoa</h3>
         <textarea id="acc-msg" readonly rows="5" style="width:100%;font:inherit;font-size:13px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink)">${esc(msg)}</textarea>
         <div class="cbar"><button type="button" class="cbtn" data-act="copy-acc">Copiar mensagem</button><a class="cbtn" href="${esc(wa)}" target="_blank" rel="noopener">${ic("chat")}<span>Enviar no WhatsApp</span></a></div>
@@ -3747,8 +3811,8 @@ function viewMais() {
   const pend = Object.entries(S.convites).filter(([, c]) => !c.usadoPor).sort((a, b) => String(b[1].criadoEm).localeCompare(String(a[1].criadoEm)));
   const accList = Object.entries(S.acessos).sort((a, b) => (acessoEntrou(a[0]) - acessoEntrou(b[0])) || String(a[1].nome || a[0]).localeCompare(String(b[1].nome || b[0]), "pt-BR"));
   const meNm = memberOf(S.uid)?.nome || "Você";
-  const members = cloud && S.owner ? `<section class="card"><div class="sec-h"><h2>Acesso ao CRM</h2><button type="button" class="btn primary" data-act="new-inv">${ic("plus")}Autorizar e-mail</button></div>
-      <p class="tip" style="margin:0 0 10px">Só entram no CRM os e-mails desta lista, com a conta Google ou com e-mail e senha. Para tirar alguém, abra o nome e toque em Remover acesso: a pessoa sai na hora.</p>
+  const members = cloud && S.owner ? `<section class="card"><div class="sec-h"><h2>Acesso ao CRM</h2><button type="button" class="btn primary" data-act="new-inv">${ic("plus")}Criar acesso</button></div>
+      <p class="tip" style="margin:0 0 10px">Só entram no CRM os e-mails desta lista. Você pode criar o login e a senha da pessoa ou liberar a conta que ela já tem. Para tirar alguém, abra o nome e toque em Remover acesso: a pessoa sai na hora.</p>
       <div class="member"><span class="avatar">${esc(initials(meNm))}</span><div><strong>${esc(meNm)} (master)</strong><div class="sub">${esc(window.claude?.email || "")}</div></div><span class="chip s1">Administrador</span></div>
       ${accList.map(([em, a]) => `<button type="button" class="row" data-act="open-acc" data-id="${esc(em)}" style="margin-bottom:6px"><span class="avatar">${esc(initials(a.nome || em))}</span><span class="row-main"><strong>${esc(a.nome || em)}</strong><span class="sub">${esc(em)} · ${esc(ROLE_NAME[a.papel] || "Técnico")}</span><span class="chips">${acessoEntrou(em) ? '<span class="chip ok">Ativo</span>' : `<span class="chip warn">Pendente${a.criadoEm ? " desde " + esc(String(a.criadoEm).slice(0, 10).split("-").reverse().join("/")) : ""}</span>`}</span></span>${ic("chevR")}</button>`).join("") || '<p class="muted">Nenhum e-mail autorizado ainda.</p>'}</section>` : "";
   const viewAs = (S.owner || !cloud) ? `<section class="card"><h2>Ver o aplicativo como</h2><p class="tip" style="margin:6px 0 10px">Confira o que cada perfil enxerga. Só muda a sua tela.</p>
@@ -5773,6 +5837,9 @@ document.addEventListener("click", async e => {
     case "doc-pdf": pdfDoc(id, el); break;
     case "send-ped": if (ped(id) && can("valores") && canWrite()) { closeDoc(); openSheet(shEnviar(id)); } break;
     case "empresa": if (canEditPerms()) openSheet(shEmpresa()); break;
+    case "acc-login": if (S.owner && S.acessos[id]) openSheet(shNovoAcesso(id)); break;
+    case "acc-senha": if (S.owner && S.acessos[id]) openSheet(shNovaSenha(id)); break;
+    case "gen-senha": { const c = document.getElementById("f-senha"); if (c) c.value = gerarSenha(); break; }
     case "new-inv": if (S.owner && S.mode === "cloud") openSheet(shNovoAcesso()); break;
     case "open-acc": if (S.acessos[id]) openSheet(shAcesso(id)); break;
     case "del-acc": if (S.owner && S.acessos[id] && (await ask(`Remover o acesso de ${S.acessos[id].nome || id}? A pessoa não consegue mais entrar.`, "Remover acesso", true))) { if (await guard(() => S.db.collection("acessos").doc(id).delete(), "Acesso removido.")) closeAll(); } break;

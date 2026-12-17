@@ -111,7 +111,7 @@ begin
   insert into public.docs (col, id, data)
   values ('membros', uid, jsonb_build_object('desde', hoje, 'nome', coalesce(a ->> 'nome', ''), 'email', em))
   on conflict (col, id) do update
-    set data = public.docs.data || jsonb_build_object('email', em)
+    set data = (public.docs.data - 'aguardando') || jsonb_build_object('email', em)  -- entrou: deixa de estar pendente
                || case when coalesce(public.docs.data ->> 'nome', '') = ''
                        then jsonb_build_object('nome', coalesce(a ->> 'nome', '')) else '{}'::jsonb end,
         updated_at = now();
