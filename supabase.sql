@@ -163,6 +163,24 @@ revoke all on function public.acessos_aplicar()    from public, anon, authentica
 grant execute on function public.sincronizar_acesso() to authenticated;
 grant execute on function public.meu_acesso()         to authenticated;
 
+-- Usada só pela função "criar-acesso" (chave de serviço): diz se um e-mail com conta
+-- pode ser liberado para um novo login. casa_membros é do Gestão CASA (mesmo login).
+create or replace function public.acesso_conta_por_email(p_email text) returns json
+language plpgsql stable security definer set search_path = public as $$
+declare u uuid; casa boolean := false;
+begin
+  select id into u from auth.users where lower(email) = lower(p_email) limit 1;
+  if u is null then return null; end if;
+  if to_regclass('public.casa_membros') is not null then
+    execute 'select exists (select 1 from public.casa_membros where lower(email) = lower($1))' into casa using p_email;
+  end if;
+  return json_build_object('id', u, 'casa', casa,
+    'dono', exists (select 1 from public.donos where user_id = u),
+    'autorizado', exists (select 1 from public.docs where col = 'acessos' and id = lower(p_email)));
+end $$;
+revoke all on function public.acesso_conta_por_email(text) from public, anon, authenticated;
+grant execute on function public.acesso_conta_por_email(text) to service_role;
+
 -- 6) Atualização em tempo real (mudanças aparecem na hora para toda a equipe)
 do $$
 begin

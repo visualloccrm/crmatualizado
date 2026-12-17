@@ -69,27 +69,39 @@ Deno.serve(async (req: Request) => {
   if (!nome) return resp(400, { erro: "Informe o nome da pessoa." });
   if (!PAPEIS.includes(papel)) return resp(400, { erro: "Escolha o perfil." });
 
-  let uid = "", nova = true;
-  const c = await admin("", "POST", { email, password: senha, email_confirm: true, user_metadata: { nome }, app_metadata: { criado_pelo_crm: true } });
-  const cj = await c.json().catch(() => ({}));
-  if (c.ok) uid = cj.id;
-  else if (cj?.error_code === "email_exists" || /already/i.test(String(cj?.msg ?? ""))) {
-    uid = (await contaDoCrm()) ?? ""; nova = false; // já teve login criado aqui e foi removido: reativa
-    if (!uid) return resp(409, { erro: "Este e-mail já tem uma conta própria. Use “Conta da própria pessoa”: ela entra com o Google ou com a senha que já tem." });
-    const r = await admin("/" + uid, "PUT", { password: senha });
-    if (!r.ok) return resp(400, { erro: erroSenha(await r.json().catch(() => ({}))) });
-  } else { console.error("criar-acesso", c.status, cj?.error_code ?? ""); return resp(400, { erro: erroSenha(cj) }); }
+  const gravar = (col: string, id: string, data: J) => como("docs?on_conflict=col,id", "POST", { col, id, data, updated_at: new Date().toISOString() });
+  const criarConta = async () => {
+    const c = await admin("", "POST", { email, password: senha, email_confirm: true, user_metadata: { nome }, app_metadata: { criado_pelo_crm: true } });
+    return { ok: c.ok, status: c.status, j: await c.json().catch(() => ({})) };
+  };
+  let c = await criarConta();
+  if (!c.ok && (c.j?.error_code === "email_exists" || /already/i.test(String(c.j?.msg ?? "")))) {
+    // o e-mail já teve conta. Se o acesso foi removido, a conta antiga sai e o e-mail fica livre:
+    // nasce outra do zero, sem a senha, as sessões nem o histórico da pessoa anterior.
+    const q = await fetch(SB_URL + "/rest/v1/rpc/acesso_conta_por_email", { method: "POST", headers: { apikey: SB_KEY, Authorization: "Bearer " + SB_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ p_email: email }) });
+    const v = q.ok ? await q.json() : null;
+    if (!v?.id) return resp(500, { erro: "Não foi possível conferir este e-mail. Tente de novo." });
+    if (v.dono) return resp(409, { erro: "Este é o e-mail do master." });
+    if (v.autorizado) return resp(409, { erro: "Este e-mail está em uso por alguém autorizado. Para recomeçar do zero, use antes “Remover acesso”." });
+    if (v.casa) return resp(409, { erro: "Este e-mail é usado no sistema Gestão CASA, e recriar a conta tiraria o acesso de lá. Use “Conta da própria pessoa” ou outro e-mail." });
+    const antigo = (await ler("membros", "id=eq." + v.id))?.data;
+    const d = await admin("/" + v.id, "DELETE");
+    if (!d.ok) { console.error("criar-acesso liberar", d.status); return resp(500, { erro: "Não foi possível liberar este e-mail. Tente de novo." }); }
+    // o nome antigo continua nos registros que a pessoa fez
+    if (antigo) await gravar("membros", v.id, { ...antigo, email: "", emailAntigo: email, removido: true });
+    c = await criarConta();
+  }
+  if (!c.ok) { console.error("criar-acesso", c.status, c.j?.error_code ?? ""); return resp(400, { erro: erroSenha(c.j) }); }
+  const uid = c.j.id;
 
   const agora = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(new Date());
-  const gravar = (col: string, id: string, data: J) => como("docs?on_conflict=col,id", "POST", { col, id, data, updated_at: new Date().toISOString() });
   const antes = (await ler("acessos", "id=eq." + encodeURIComponent(email)))?.data ?? {};
-  const perfil = (await ler("membros", "id=eq." + uid))?.data ?? {};
   // primeiro o perfil, depois a autorização: se falhar no meio, ninguém fica com acesso pela metade
-  const p = await gravar("membros", uid, { desde: agora.slice(0, 10), ...perfil, nome, email, aguardando: true });
+  const p = await gravar("membros", uid, { desde: agora.slice(0, 10), nome, email, aguardando: true });
   const a = p.ok ? await gravar("acessos", email, { criadoEm: agora, ...antes, nome, email, papel, telefone: txt(b?.telefone, 30), login: "crm" }) : p;
   if (!a.ok) {
     console.error("criar-acesso gravar", a.status, (await a.text()).slice(0, 200));
-    if (nova) { await como(`docs?col=eq.membros&id=eq.${uid}`, "DELETE"); await admin("/" + uid, "DELETE"); }
+    await como(`docs?col=eq.membros&id=eq.${uid}`, "DELETE"); await admin("/" + uid, "DELETE");
     return resp(500, { erro: "Não foi possível autorizar o acesso. Nada foi criado; tente de novo." });
   }
   return resp(200, { ok: true });

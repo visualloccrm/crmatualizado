@@ -2002,7 +2002,7 @@ function viewTarefas() {
     ${feitas.length ? `<details class="hist"><summary>Feitas recentemente (${feitas.length})</summary><div class="list" style="margin-top:10px">${feitas.map(tarRow).join("")}</div></details>` : ""}`;
 }
 function memberOptions() {
-  const ms = S.members.map(m => [m.id, m.id === S.uid ? `${m.nome || "Você"} (você)` : nameOf(m.id)]);
+  const ms = S.members.filter(m => !m.removido).map(m => [m.id, m.id === S.uid ? `${m.nome || "Você"} (você)` : nameOf(m.id)]);
   if (S.uid && !ms.some(([id]) => id === S.uid)) ms.unshift([S.uid, "Você"]);
   return ms.sort((a, b) => a[1].localeCompare(b[1], "pt-BR"));
 }
@@ -5849,7 +5849,7 @@ document.addEventListener("click", async e => {
     case "gen-senha": { const c = document.getElementById("f-senha"); if (c) c.value = gerarSenha(); break; }
     case "new-inv": if (S.owner && S.mode === "cloud") openSheet(shNovoAcesso()); break;
     case "open-acc": if (S.acessos[id]) openSheet(shAcesso(id)); break;
-    case "del-acc": if (S.owner && S.acessos[id] && (await ask(`Remover o acesso de ${S.acessos[id].nome || id}? A pessoa não consegue mais entrar.`, "Remover acesso", true))) { if (await guard(() => S.db.collection("acessos").doc(id).delete(), "Acesso removido.")) closeAll(); } break;
+    case "del-acc": if (S.owner && S.acessos[id] && (await ask(`Remover o acesso de ${S.acessos[id].nome || id}? A pessoa não consegue mais entrar, e o e-mail fica livre para um novo login.`, "Remover acesso", true))) { if (await guard(() => S.db.collection("acessos").doc(id).delete(), "Acesso removido.")) closeAll(); } break;
     case "copy-acc": { const t = $("#acc-msg"); try { await navigator.clipboard.writeText(t.value); toast("Mensagem copiada."); } catch { t.select(); toast("Pressione Ctrl+C para copiar."); } break; }
     case "open-inv": if (S.convites[id]) openSheet(shConviteLink(id)); break;
     case "copy-inv": { const inp = $("#inv-link"); try { await navigator.clipboard.writeText(inp.value); toast("Link copiado."); } catch { inp.select(); toast("Pressione Ctrl+C para copiar."); } break; }
@@ -6214,7 +6214,7 @@ function shLead(id) {
       const c = l.cliente ? cli(l.cliente) : null;
       const peds = c ? S.data.pedidos.filter(p => p.cliente === c.id).sort((a, b) => String(b.dia).localeCompare(String(a.dia))) : [];
       const fact = (k, v, wide) => v ? `<div${wide ? ' style="grid-column:1/-1"' : ""}><dt>${k}</dt><dd>${esc(v)}</dd></div>` : "";
-      const membros = S.members.filter(m => m.nome || m.id === S.uid);
+      const membros = S.members.filter(m => !m.removido && (m.nome || m.id === S.uid));
       return `<div class="hero">
           <div class="who"><span class="avatar lg">${esc(initials(lNome(l)))}</span><span><strong>${esc(lNome(l))}</strong><span class="sub">${esc([l.empresa, l.cidade].filter(Boolean).join(" · ") || "Lead")}</span></span></div>
           ${st === "Fechado" && can("valores") && centOf(l.valorCent) ? `<div class="big">${money(l.valorCent)}</div>` : ""}
