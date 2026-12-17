@@ -27,12 +27,15 @@ function waRecarregarLista() { clearTimeout(waRecarga); waRecarga = setTimeout((
 
 async function waCarregar() {
   const sb = waSB(); if (!sb) return;
-  const [l, c, p] = await Promise.all([
+  const desde = new Date(Date.now() - 30 * 864e5).toISOString();
+  const [l, c, p, t] = await Promise.all([
     sb.from("wa_linhas").select("*").order("criado_em"),
     sb.from("wa_conversas").select("*, wa_contatos(nome, lead_id, cliente_id)").order("ultima_msg_em", { ascending: false, nullsFirst: false }).limit(500),
-    sb.from("wa_permissoes").select("*")
+    sb.from("wa_permissoes").select("*"),
+    sb.from("wa_mensagens").select("conversa_id,direcao,enviada_em,origem").gte("enviada_em", desde).neq("origem", "historico").order("enviada_em").limit(20000)
   ]);
   WA.linhas = l.data || []; WA.conversas = c.data || []; WA.perms = p.data || [];
+  WA.tempos = waCalcTempos(t.data || []);
   WA.visivel = waDono() || WA.linhas.length > 0;
   WA.carregou = true;
   scheduleRender();
@@ -70,6 +73,35 @@ function waTempoReal() {
 }
 
 /* ---------- telas ---------- */
+/* ---------- tempo de resposta ----------
+   esperando: o cliente escreveu e ninguém respondeu ainda (conta desde a 1ª mensagem sem resposta)
+   média: tempo entre a 1ª mensagem do cliente e a resposta da empresa, nos últimos 30 dias */
+function waCalcTempos(ms) {
+  const por = {};
+  for (const m of ms) {
+    const o = por[m.conversa_id] || (por[m.conversa_id] = { aberto: null, resp: [] }), t = Date.parse(m.enviada_em);
+    if (m.direcao === "entrada") { if (o.aberto == null) o.aberto = t; }
+    else if (o.aberto != null) { o.resp.push({ ms: Math.max(0, t - o.aberto), em: t }); o.aberto = null; }
+  }
+  for (const o of Object.values(por)) o.media = o.resp.length ? o.resp.reduce((a, r) => a + r.ms, 0) / o.resp.length : null;
+  return por;
+}
+const waDur = ms => { const m = Math.round(ms / 60000); if (m < 1) return "menos de 1 min"; if (m < 60) return m + " min"; const h = Math.floor(m / 60), r = m % 60; if (h < 24) return h + " h" + (r ? " " + r + " min" : ""); const d = Math.floor(h / 24); return d + (d > 1 ? " dias" : " dia") + (h % 24 ? " " + (h % 24) + " h" : ""); };
+const waCorEspera = ms => ms < 15 * 60000 ? "ok" : ms < 60 * 60000 ? "warn" : "late";
+function waEspera(c) { const o = (WA.tempos || {})[c.id]; return o && o.aberto != null ? Date.now() - o.aberto : null; }
+function waResumoTempos(lista) {
+  const ids = new Set(lista.map(c => c.id)), hoje0 = new Date(); hoje0.setHours(0, 0, 0, 0);
+  const todos = Object.entries(WA.tempos || {}).filter(([k]) => ids.has(k)).flatMap(([, o]) => o.resp);
+  const hoje = todos.filter(r => r.em >= hoje0.getTime()), med = L => L.length ? L.reduce((a, r) => a + r.ms, 0) / L.length : null;
+  const esperando = lista.map(waEspera).filter(x => x != null), maior = esperando.length ? Math.max(...esperando) : null;
+  const k = (t, v, cor, sub) => `<div class="kpi"><span>${t}</span><strong${cor ? ` style="color:var(--${cor})"` : ""}>${v}</strong><small>${sub}</small></div>`;
+  return `<div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin-bottom:10px">
+    ${k("Esperando resposta", esperando.length, esperando.length ? "late" : "", maior != null ? "o mais antigo há " + waDur(maior) : "ninguém esperando")}
+    ${k("Tempo médio hoje", med(hoje) != null ? waDur(med(hoje)) : "—", med(hoje) != null ? waCorEspera(med(hoje)) : "", pl(hoje.length, "resposta", "respostas"))}
+    ${k("Tempo médio 30 dias", med(todos) != null ? waDur(med(todos)) : "—", med(todos) != null ? waCorEspera(med(todos)) : "", pl(todos.length, "resposta", "respostas"))}</div>`;
+}
+setInterval(() => { if (S.route === "whatsapp" && document.visibilityState === "visible" && !document.querySelector("#wa-txt:focus")) scheduleRender(); }, 60000);
+
 function viewWhatsapp() {
   if (!WA.carregou) return `<section class="card"><p class="muted">Carregando conversas…</p></section>`;
   const abas = waDono() ? `<div class="seg" role="group" aria-label="Visão">${[["conversas", "Conversas"], ["numeros", "Números e acessos"]].map(([k, t]) => `<button type="button" data-act="wa-aba" data-v="${k}" aria-pressed="${WA.aba === k}">${t}</button>`).join("")}</div>` : "";
@@ -77,7 +109,8 @@ function viewWhatsapp() {
   const filtro = WA.linhas.length > 1 ? `<label class="wa-sel">Número <select id="wa-linha"><option value="">Todos</option>${WA.linhas.map(l => `<option value="${esc(l.phone_number_id)}"${WA.filtroLinha === l.phone_number_id ? " selected" : ""}>${esc(waNomeLinha(l.phone_number_id))}</option>`).join("")}</select></label>` : "";
   const search = `<label class="search" for="q">${ic("search")}<input id="q" type="search" placeholder="Buscar por nome ou telefone" value="${esc(S.search)}" autocomplete="off"></label>`;
   if (!WA.linhas.length) return `<div class="toolbar">${abas}</div>${waDono() ? waConectar() : '<section class="card"><p class="muted">Nenhum número conectado ainda.</p></section>'}`;
-  return `<div class="toolbar">${abas}${search}${filtro}</div><div class="wa-grid${WA.aberta ? " wa-com-aberta" : ""}">${waLista()}${waConversa()}</div>`;
+  const visiveis = WA.conversas.filter(c => !WA.filtroLinha || c.linha_id === WA.filtroLinha);
+  return `<div class="toolbar">${abas}${search}${filtro}</div>${waResumoTempos(visiveis)}<div class="wa-grid${WA.aberta ? " wa-com-aberta" : ""}">${waLista()}${waConversa()}</div>`;
 }
 
 function waConectar() {
@@ -95,11 +128,13 @@ function waConectar() {
 function waLista() {
   const q = (S.search || "").toLowerCase().replace(/\s+/g, "");
   const lista = WA.conversas.filter(c => (!WA.filtroLinha || c.linha_id === WA.filtroLinha) && (!q || (c.wa_contatos?.nome || "").toLowerCase().replace(/\s+/g, "").includes(q) || c.wa_id.includes(q.replace(/\D/g, "") || "§")));
+  if (WA.ordem === "espera") lista.sort((a, b) => (waEspera(b) ?? -1) - (waEspera(a) ?? -1));
   const rows = lista.map(c => {
-    const nome = c.wa_contatos?.nome || waFone(c.wa_id);
-    return `<button type="button" class="row wa-row" data-act="wa-abrir" data-id="${esc(c.id)}"${WA.aberta === c.id ? ' aria-current="true"' : ""}><span class="avatar">${esc(initials(nome))}</span><span class="row-main"><strong>${esc(nome)}</strong><span class="sub">${esc(c.ultima_previa || "")}</span><span class="chips">${WA.linhas.length > 1 ? `<span class="chip s1">${esc(waNomeLinha(c.linha_id))}</span>` : ""}<span class="chip">${esc(waHora(c.ultima_msg_em))}</span>${c.nao_lidas ? `<span class="chip ok">${c.nao_lidas} nova${c.nao_lidas > 1 ? "s" : ""}</span>` : ""}</span></span></button>`;
+    const nome = c.wa_contatos?.nome || waFone(c.wa_id), esp = waEspera(c), med = (WA.tempos || {})[c.id]?.media;
+    const tempoChip = esp != null ? `<span class="chip ${waCorEspera(esp)}">Esperando há ${esc(waDur(esp))}</span>` : med != null ? `<span class="chip">Responde em ~${esc(waDur(med))}</span>` : "";
+    return `<button type="button" class="row wa-row" data-act="wa-abrir" data-id="${esc(c.id)}"${WA.aberta === c.id ? ' aria-current="true"' : ""}><span class="avatar">${esc(initials(nome))}</span><span class="row-main"><strong>${esc(nome)}</strong><span class="sub">${esc(c.ultima_previa || "")}</span><span class="chips">${WA.linhas.length > 1 ? `<span class="chip s1">${esc(waNomeLinha(c.linha_id))}</span>` : ""}<span class="chip">${esc(waHora(c.ultima_msg_em))}</span>${c.nao_lidas ? `<span class="chip ok">${c.nao_lidas} nova${c.nao_lidas > 1 ? "s" : ""}</span>` : ""}${tempoChip}</span></span></button>`;
   }).join("");
-  return `<section class="card wa-lista"><h2>Conversas${lista.length ? " · " + lista.length : ""}</h2>${rows || '<p class="muted">Nenhuma conversa.</p>'}</section>`;
+  return `<section class="card wa-lista"><div class="sec-h"><h2>Conversas${lista.length ? " · " + lista.length : ""}</h2><button type="button" class="link" data-act="wa-ordem">${WA.ordem === "espera" ? "Ordenar por mais recente" : "Ordenar por quem espera mais"}</button></div>${rows || '<p class="muted">Nenhuma conversa.</p>'}</section>`;
 }
 
 function waBalao(m) {
@@ -182,6 +217,7 @@ document.addEventListener("click", async e => {
     case "wa-aba": WA.aba = el.dataset.v; render(); break;
     case "wa-abrir": waAbrir(id); break;
     case "wa-lead": waMandarLead(id); break;
+    case "wa-ordem": WA.ordem = WA.ordem === "espera" ? "" : "espera"; render(); break;
     case "wa-fechar": WA.aberta = null; WA.foco = false; render(); break;
     case "wa-copiar-url":
       try { await navigator.clipboard.writeText(WA_WEBHOOK); toast("Endereço copiado."); } catch { toast("Selecione o endereço e copie.", true); }
